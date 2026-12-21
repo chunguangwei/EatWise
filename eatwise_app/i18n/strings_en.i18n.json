@@ -173,6 +173,9 @@
   },
   "record": {
     "page": {
+      "addAnother": "Log and add another",
+      "recent": "Recent entries",
+      "undoFailed": "Could not undo. Check today’s log.",
       "previousSaveFailed": "The previous entry could not be saved. Please log it again.",
       "saveFailed": "Could not save. Your input is kept; please try again.",
       "saving": "Logging…",

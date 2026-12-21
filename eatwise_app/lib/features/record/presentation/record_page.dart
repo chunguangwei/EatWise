@@ -5,6 +5,7 @@ import 'package:eatwise/core/analytics/analytics_context.dart';
 import 'package:eatwise/core/analytics/analytics_providers.dart';
 import 'package:eatwise/core/analytics/analytics_service.dart';
 import 'package:eatwise/core/analytics/scroll_depth_tracker.dart';
+import 'package:eatwise/core/network/network_providers.dart';
 import 'package:eatwise/core/storage/database.dart';
 import 'package:eatwise/core/storage/tables.dart';
 import 'package:eatwise/core/theme/app_colors.dart';
@@ -24,6 +25,7 @@ import 'package:eatwise/features/record/custom_food/presentation/custom_food_pro
 import 'package:eatwise/features/record/custom_food/presentation/custom_food_sheet.dart';
 import 'package:eatwise/features/record/custom_food/presentation/custom_food_strings.dart';
 import 'package:eatwise/features/record/data/record_repository.dart';
+import 'package:eatwise/features/record/domain/meal_type.dart';
 import 'package:eatwise/features/record/domain/placeholder_food.dart';
 import 'package:eatwise/features/record/domain/record_models.dart';
 import 'package:eatwise/features/record/presentation/food_detail_sheet.dart';
@@ -54,6 +56,15 @@ class RecordPage extends ConsumerStatefulWidget {
   ConsumerState<RecordPage> createState() => _RecordPageState();
 }
 
+typedef _Recent = ({
+  Food food,
+  String amount,
+  String id,
+  Timer timer,
+  int savedAt,
+});
+typedef _Portion = ({String amount, MealType? meal});
+
 class _RecordPageState extends ConsumerState<RecordPage> {
   final TextEditingController _searchController = TextEditingController();
   final TextEditingController _amountController = TextEditingController();
@@ -71,8 +82,27 @@ class _RecordPageState extends ConsumerState<RecordPage> {
   /// 有效交互步数（≤3 步口径 §2.5：入口点击/选中食物/确认，不含曝光）。
   int _stepCount = 0;
 
-  /// 上次确认入账时刻（`record_undo_click.after_ms`）。
-  int? _lastConfirmMs;
+  final _recent = <_Recent>[];
+  final _drafts = <String, _Portion>{};
+  MealType? _continueMeal;
+  final _pending = <int>{};
+  Future<void>? _tail;
+  bool get _confirming => _pending.contains(_draftRevision);
+  bool _detailOpen = false;
+  void _rememberDraft() {
+    final current = ref.read(recordSelectedFoodProvider);
+    if (current == null ||
+        _confirming ||
+        ref.read(recordEntrySourceProvider) != EntrySource.manual) {
+      return;
+    }
+    _drafts.remove(current.id);
+    _drafts[current.id] = (
+      amount: ref.read(recordAmountTextProvider),
+      meal: ref.read(recordMealTypeProvider),
+    );
+    if (_drafts.length > 20) _drafts.remove(_drafts.keys.first);
+  }
 
   int _searchRevision = 0;
   int _draftRevision = 0;
@@ -123,6 +153,9 @@ class _RecordPageState extends ConsumerState<RecordPage> {
   void initState() {
     super.initState();
     // 输入代际与 controller 同步推进，旧异步收尾不得清空更新的搜索。
+    _searchFocusNode.addListener(() {
+      if (mounted) setState(() {});
+    });
     _searchController.addListener(() {
       _searchRevision++;
       setState(() {});
@@ -215,7 +248,9 @@ class _RecordPageState extends ConsumerState<RecordPage> {
     }
     _syncFailureTimer?.cancel();
     unawaited(_syncFailureSub?.cancel());
-    _undoTimer?.cancel();
+    for (final item in _recent) {
+      item.timer.cancel();
+    }
     _searchController.dispose();
     _amountController.dispose();
     _searchFocusNode.dispose();
@@ -225,24 +260,56 @@ class _RecordPageState extends ConsumerState<RecordPage> {
   /// 阶段 E：搜索结果点击 → 食物详情弹层（热量/供能圆环/红绿灯/明细折叠）；
   /// 弹层内确认份量后回填既有选中态并走 `_confirm` 原链路入账
   /// （乐观更新 + D-11 撤销吐司 + 流程埋点不变）。
-  void _openFoodDetail(Food food) {
+  Future<void> _openFoodDetail(Food food) async {
+    if (_detailOpen) return;
+    _detailOpen = true;
     _stepCount++;
-    unawaited(
-      showFoodDetailSheet(
+    final repo = ref.read(recordRepositoryProvider);
+    final store = ref.read(tokenStoreProvider);
+    final epoch = store.sessionEpoch;
+    bool active() =>
+        mounted &&
+        epoch == store.sessionEpoch &&
+        identical(repo, ref.read(recordRepositoryProvider));
+    _rememberDraft();
+    final cached = _drafts[food.id];
+    final preview = ref.read(detailPreviewProvider.notifier);
+    FoodPreview current = (food: food, amount: cached?.amount ?? '');
+    preview.state = current;
+    try {
+      await showFoodDetailSheet(
         context: context,
         food: food,
-        onConfirm: (amountText) {
-          ref.read(recordSelectedFoodProvider.notifier).state = food;
-          // 份量必填：不再默认填 100g，留空由用户输入
-          // （避免「没写克数也能提交」的误导性默认值）。
-          ref.read(recordAmountTextProvider.notifier).state = amountText;
-          ref.read(recordEntrySourceProvider.notifier).state =
-              EntrySource.manual;
-          ref.read(recordLowConfidenceProvider.notifier).state = false;
-          unawaited(_confirm(RecordStrings.of(context)));
+        initialAmount: current.amount,
+        initialMeal: cached?.meal ?? _continueMeal,
+        onAmountChanged: (amount) {
+          if (active() && preview.state == current) {
+            current = (food: food, amount: amount);
+            preview.state = current;
+          }
         },
-      ),
-    );
+        onConfirm: (amount, meal, again) {
+          if (!active()) return;
+          _drafts.remove(food.id);
+          _setManualDraft(food, amount, meal);
+          unawaited(_confirm(RecordStrings.of(context), again: again));
+        },
+      );
+    } finally {
+      _detailOpen = false;
+      if (mounted && preview.state == current) preview.state = null;
+    }
+  }
+
+  void _setManualDraft(Food food, String amount, MealType? meal) {
+    // Opening a new editor is a new intent even for an identical food/portion.
+    _draftRevision++;
+    ref.read(recordSelectedFoodProvider.notifier).state = food;
+    ref.read(recordAmountTextProvider.notifier).state = amount;
+    if (_amountController.text != amount) _amountController.text = amount;
+    ref.read(recordMealTypeProvider.notifier).state = meal;
+    ref.read(recordLowConfidenceProvider.notifier).state = false;
+    ref.read(recordEntrySourceProvider.notifier).state = EntrySource.manual;
   }
 
   void _selectFood(Food food) {
@@ -251,11 +318,9 @@ class _RecordPageState extends ConsumerState<RecordPage> {
     }
     _stepCount++;
     _searchFocusNode.unfocus();
-    ref.read(recordSelectedFoodProvider.notifier).state = food;
-    ref.read(recordAmountTextProvider.notifier).state = '';
-    _amountController.clear();
-    ref.read(recordLowConfidenceProvider.notifier).state = false;
-    ref.read(recordEntrySourceProvider.notifier).state = EntrySource.manual;
+    _rememberDraft();
+    final cached = _drafts.remove(food.id);
+    _setManualDraft(food, cached?.amount ?? '', cached?.meal ?? _continueMeal);
   }
 
   /// 三入口点击（§3.3 record_entry_click；更新 flow 最终入口）。
@@ -276,30 +341,33 @@ class _RecordPageState extends ConsumerState<RecordPage> {
   }
 
   /// 一键确认：乐观更新入账（UI 立即经流展示）+「已记录·撤销」吐司（D-11）。
-  Future<void> _confirm(RecordStrings s) async {
-    if (_confirming) return; // 防连点重复入账
-    setState(() {
-      _confirming = true;
-      _failedDraftRevision = null;
-    });
+  Future<void> _confirm(RecordStrings s, {bool again = false}) async {
+    final revision = _draftRevision;
+    if (!_pending.add(revision)) return;
+    setState(() => _failedDraftRevision = null);
+    final task = _doConfirm(s, _tail, again);
+    _tail = task;
     try {
-      await _doConfirm(s);
+      await task;
     } finally {
-      if (mounted) setState(() => _confirming = false);
+      if (identical(_tail, task)) _tail = null;
+      _pending.remove(revision);
+      if (mounted) setState(() {});
     }
   }
 
-  bool _confirming = false;
-  Timer? _undoTimer;
-  VoidCallback? _undoLatest;
-  void _dismissUndo() {
-    _undoTimer?.cancel();
-    setState(() => _undoLatest = null);
+  void _dismissUndo(_Recent item) {
+    item.timer.cancel();
+    if (mounted) setState(() => _recent.remove(item));
   }
 
   int? _failedDraftRevision;
 
-  Future<void> _doConfirm(RecordStrings s) async {
+  Future<void> _doConfirm(
+    RecordStrings s,
+    Future<void>? previous,
+    bool again,
+  ) async {
     final food = ref.read(recordSelectedFoodProvider);
     if (food == null) return;
     final messenger = ScaffoldMessenger.of(context);
@@ -314,23 +382,33 @@ class _RecordPageState extends ConsumerState<RecordPage> {
     final confirmedDraftRevision = _draftRevision;
     final repo = ref.read(recordRepositoryProvider);
     final entrySource = ref.read(recordEntrySourceProvider);
-    final isEdited = ref.read(recordAmountTextProvider) != '100';
+    final amountText = ref.read(recordAmountTextProvider);
+    final isEdited = amountText != '100';
+    final store = ref.read(tokenStoreProvider);
+    final epoch = store.sessionEpoch;
+    final now = DateTime.now();
+    final meal = ref.read(recordMealTypeProvider) ?? suggestMealType(now.hour);
+    final draft = RecordDraft(
+      foodId: food.id,
+      amountG: amount,
+      mealUtc: now.toUtc(),
+      source: entrySource,
+      duringFast: ref.read(isFastingInProgressProvider),
+      mealType: meal,
+    );
+    bool active() =>
+        mounted &&
+        epoch == store.sessionEpoch &&
+        identical(repo, ref.read(recordRepositoryProvider));
     final FoodEntry entry;
     try {
-      entry = await repo.addEntry(
-        RecordDraft(
-          foodId: food.id,
-          amountG: amount,
-          mealUtc: DateTime.now().toUtc(),
-          source: entrySource,
-          // 阶段 C：断食计时进行中的用餐打「断食期用餐」本地标记（不上行）。
-          duringFast: ref.read(isFastingInProgressProvider),
-          // 餐次（优化点 2）：chips 未手动选择时为 null，仓储按当前时间智能预判。
-          mealType: ref.read(recordMealTypeProvider),
-        ),
-      );
+      // Freeze everything before waiting. An earlier rejected write does not
+      // invalidate the following confirmed draft.
+      if (previous != null) await previous;
+      if (repo.isDisposed || store.sessionEpoch != epoch) return;
+      entry = await repo.addEntry(draft);
     } on Object {
-      if (mounted) {
+      if (mounted && active()) {
         setState(() => _failedDraftRevision = confirmedDraftRevision);
         // Inline feedback can be below the fold inside the result card,
         // especially after dismissing the details sheet or with the keyboard.
@@ -349,12 +427,13 @@ class _RecordPageState extends ConsumerState<RecordPage> {
       }
       return;
     }
+    if (!active()) return;
     // 确认记录成功（§3.3 record_flow_success，核心事件 §1.5 立即上报；
     // 健康明细不上报，仅枚举与计数 §1.6-3）。
     final flowId = _flowId;
     final flow = flowId == null ? null : _analytics.endRecordFlow(flowId);
     _flowId = null;
-    _lastConfirmMs = DateTime.now().millisecondsSinceEpoch;
+
     if (flowId != null) {
       _analytics.track(
         'record_flow_success',
@@ -387,54 +466,117 @@ class _RecordPageState extends ConsumerState<RecordPage> {
         identical(FocusManager.instance.primaryFocus, confirmFocus)) {
       confirmFocus?.unfocus();
     }
-    if (_draftRevision == confirmedDraftRevision) {
+    final current = _draftRevision == confirmedDraftRevision;
+    if (current) {
+      _continueMeal = again ? meal : null;
+      _drafts.remove(food.id);
       ref.read(recordSelectedFoodProvider.notifier).state = null;
       ref.read(recordEntrySourceProvider.notifier).state = EntrySource.manual;
       ref.read(recordLowConfidenceProvider.notifier).state = false;
       ref.read(recordMealTypeProvider.notifier).state = null;
     }
-    if (_searchRevision == confirmedSearchRevision) {
+    final unchangedSearch = _searchRevision == confirmedSearchRevision;
+    if (current && unchangedSearch) {
       ref.read(recordSearchQueryProvider.notifier).state = '';
       _searchController.clear();
     }
-    // 连续入账：新吐司顶替旧的（不排队），与饮水流一致（D-11）。
-    messenger.hideCurrentSnackBar();
-    _undoTimer?.cancel();
-    setState(() {
-      _undoLatest = () {
-        _dismissUndo();
-        if (identical(repo, ref.read(recordRepositoryProvider))) {
-          unawaited(_undo(repo, entry.localId, s));
+    if (current && again && unchangedSearch) {
+      final clearedRevision = _searchRevision;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (active() &&
+            mounted &&
+            clearedRevision == _searchRevision &&
+            ref.read(recordSelectedFoodProvider) == null &&
+            TickerMode.valuesOf(context).enabled) {
+          _searchFocusNode.requestFocus();
         }
-      };
-    });
-    _undoTimer = Timer(repo.undoWindow, _dismissUndo);
+      });
+    }
+    if (previous == null) messenger.hideCurrentSnackBar();
+    late final _Recent item;
+    item = (
+      food: food,
+      amount: amountText,
+      id: entry.localId,
+      savedAt: DateTime.now().millisecondsSinceEpoch,
+      timer: Timer(repo.undoWindow, () => _dismissUndo(item)),
+    );
+    setState(() => _recent.add(item));
+  }
+
+  String _label(_Recent item) {
+    final t = Translations.of(context);
+    final name = displayFoodName(
+      t,
+      item.food,
+      isEn: LocaleSettings.currentLocale == AppLocale.en,
+    );
+    return '$name · ${item.amount} ${t.record.nutrition.gramUnit}';
+  }
+
+  Future<void> _pickUndo() async {
+    final options = _recent.reversed.toList();
+    final selected = await showModalBottomSheet<_Recent>(
+      context: context,
+      useSafeArea: true,
+      useRootNavigator: true,
+      builder: (ctx) => ListView(
+        shrinkWrap: true,
+        children: [
+          for (final item in options)
+            ListTile(
+              title: Text(_label(item)),
+              trailing: Text(RecordStrings.of(ctx).toastUndo),
+              onTap: () => Navigator.pop(ctx, item),
+            ),
+        ],
+      ),
+    );
+    if (mounted && selected != null) await _undo(selected);
   }
 
   /// D-11 撤销：撤回该条（乐观更新回滚）。
-  Future<void> _undo(
-    RecordRepository repo,
-    String localId,
-    RecordStrings s,
-  ) async {
-    final ok = await repo.undo(localId);
-    if (ok) {
-      // 撤销埋点（§3.3 record_undo_click；ID 哈希仅用于事件配对 §1.6-4）。
-      _analytics.track(
-        'record_undo_click',
-        properties: <String, Object?>{
-          'record_id_hash': anonymizedContentId(localId),
-          'after_ms': _lastConfirmMs == null
-              ? 0
-              : DateTime.now().millisecondsSinceEpoch - _lastConfirmMs!,
-        },
+  Future<void> _undo(_Recent item) async {
+    final repo = ref.read(recordRepositoryProvider);
+    final s = RecordStrings.of(context);
+    final localId = item.id;
+    if (!_recent.contains(item)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(Translations.of(context).record.page.undoFailed),
+        ),
       );
+      return;
     }
-    if (ok && mounted) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(s.toastUndone)));
+    _dismissUndo(item);
+    var ok = false;
+    try {
+      ok = await repo.undo(localId);
+    } on Object {
+      ok = false;
     }
+    if (!mounted || !identical(repo, ref.read(recordRepositoryProvider))) {
+      return;
+    }
+    if (!ok) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(Translations.of(context).record.page.undoFailed),
+        ),
+      );
+      return;
+    }
+    // 撤销埋点（§3.3 record_undo_click；ID 哈希仅用于事件配对 §1.6-4）。
+    _analytics.track(
+      'record_undo_click',
+      properties: <String, Object?>{
+        'record_id_hash': anonymizedContentId(localId),
+        'after_ms': DateTime.now().millisecondsSinceEpoch - item.savedAt,
+      },
+    );
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(s.toastUndone)));
   }
 
   bool _manualSyncBusy = false;
@@ -477,12 +619,22 @@ class _RecordPageState extends ConsumerState<RecordPage> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen(recordRepositoryProvider, (_, next) {
+      for (final item in _recent) {
+        item.timer.cancel();
+      }
+      _recent.clear();
+      _drafts.clear();
+      _continueMeal = null;
+      _draftRevision++;
+      ref.read(detailPreviewProvider.notifier).state = null;
+    });
     ref.listen<Food?>(recordSelectedFoodProvider, (previous, next) {
       _draftRevision++;
     });
     // 三入口（拍照/语音/常吃）填充份量时同步进输入框。
     ref.listen<String>(recordAmountTextProvider, (previous, next) {
-      _draftRevision++;
+      setState(() => _draftRevision++);
       if (_amountController.text != next) _amountController.text = next;
     });
     ref.listen<EntrySource>(recordEntrySourceProvider, (previous, next) {
@@ -492,7 +644,7 @@ class _RecordPageState extends ConsumerState<RecordPage> {
       _draftRevision++;
     });
     ref.listen<MealType?>(recordMealTypeProvider, (previous, next) {
-      _draftRevision++;
+      setState(() => _draftRevision++);
     });
     // 识别降级对话框「手动搜索」出口：预填识别名（如有）+ 对焦搜索框。
     ref.listen<String?>(recordSearchPrefillProvider, (previous, next) {
@@ -541,8 +693,20 @@ class _RecordPageState extends ConsumerState<RecordPage> {
           builder: (context, constraints) {
             // 高度受限（小屏 / 键盘弹起 / 结果卡展开）时隐藏饮水·体重轻量区，
             // 保证记录主流程（搜索 → 结果卡 → 确认）不溢出（〔假设〕阈值 560）。
+            final searching =
+                keyboardVisible &&
+                _searchFocusNode.hasFocus &&
+                constraints.maxHeight < 260 &&
+                constraints.maxWidth >= 480;
+            final tight =
+                keyboardVisible &&
+                !searching &&
+                selected != null &&
+                constraints.maxHeight < 260 &&
+                constraints.maxWidth >= 480;
+            final latest = _recent.lastOrNull;
             final undoVisible =
-                _undoLatest != null &&
+                latest != null &&
                 (!keyboardVisible ||
                     constraints.maxHeight >= 250 && selected == null);
             final shortLog = undoVisible && constraints.maxHeight < 530;
@@ -550,7 +714,7 @@ class _RecordPageState extends ConsumerState<RecordPage> {
                 keyboardVisible &&
                 constraints.maxHeight < 180 &&
                 constraints.maxWidth >= 480 &&
-                selected == null;
+                (selected == null || searching);
             final sideBySide =
                 constraints.maxWidth >= 700 &&
                 constraints.maxHeight >= 280 &&
@@ -564,7 +728,9 @@ class _RecordPageState extends ConsumerState<RecordPage> {
                 MediaQuery.textScalerOf(context).scale(14) <= 18;
             // Keep the same scroll ancestor across rotation so the active
             // TextField retains its IME connection even in tabletop mode.
-            final minimumHeight = keyboardVisible
+            final minimumHeight = tight
+                ? 0.0
+                : keyboardVisible
                 ? (compactInput
                       ? 72.0
                       : selected == null
@@ -588,74 +754,77 @@ class _RecordPageState extends ConsumerState<RecordPage> {
                     // removes entry cards or sync updates insert another Padding.
                     // A key on TextField alone cannot preserve its editing connection
                     // if its unkeyed parent is matched to a different sibling.
-                    SizedBox(
-                      key: const ValueKey('record-search-slot'),
-                      width: compactInput ? constraints.maxWidth * .45 : null,
-                      child: Align(
-                        alignment: Alignment.topCenter,
-                        heightFactor: 1,
-                        child: Padding(
-                          key: const ValueKey('record-search'),
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: AppSpacing.s4,
-                          ),
-                          child: TextField(
-                            controller: _searchController,
-                            focusNode: _searchFocusNode,
-                            style: textStyles.textBase,
-                            decoration: InputDecoration(
-                              hintText:
-                                  compactInput || constraints.maxWidth < 420
-                                  ? t.record.search.shortHint
-                                  : s.searchHint,
-                              prefixIcon: keyboardVisible
-                                  ? IconButton(
-                                      icon: const Icon(
-                                        Icons.keyboard_hide_outlined,
-                                      ),
-                                      tooltip: MaterialLocalizations.of(
-                                        context,
-                                      ).closeButtonTooltip,
-                                      onPressed: () =>
-                                          FocusScope.of(context).unfocus(),
-                                    )
-                                  : const Icon(Icons.search),
-                              // 一键清空（走查 B-4）：输入非空时出现。
-                              suffixIcon: _searchController.text.isEmpty
-                                  ? null
-                                  : IconButton(
-                                      icon: const Icon(Icons.close),
-                                      tooltip: s.searchClear,
-                                      onPressed: () {
-                                        _searchController.clear();
-                                        ref
-                                                .read(
-                                                  recordSearchQueryProvider
-                                                      .notifier,
-                                                )
-                                                .state =
-                                            '';
-                                      },
-                                    ),
-                              filled: true,
-                              fillColor: colors.bgSecondary,
-                              border: OutlineInputBorder(
-                                borderRadius: radii.rMd,
-                                borderSide: BorderSide.none,
-                              ),
+                    Offstage(
+                      offstage: tight,
+                      child: SizedBox(
+                        key: const ValueKey('record-search-slot'),
+                        width: compactInput ? constraints.maxWidth * .45 : null,
+                        child: Align(
+                          alignment: Alignment.topCenter,
+                          heightFactor: 1,
+                          child: Padding(
+                            key: const ValueKey('record-search'),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: AppSpacing.s4,
                             ),
-                            onChanged: (value) =>
-                                ref
-                                        .read(
-                                          recordSearchQueryProvider.notifier,
-                                        )
-                                        .state =
-                                    value,
+                            child: TextField(
+                              controller: _searchController,
+                              focusNode: _searchFocusNode,
+                              style: textStyles.textBase,
+                              decoration: InputDecoration(
+                                hintText:
+                                    compactInput || constraints.maxWidth < 420
+                                    ? t.record.search.shortHint
+                                    : s.searchHint,
+                                prefixIcon: keyboardVisible
+                                    ? IconButton(
+                                        icon: const Icon(
+                                          Icons.keyboard_hide_outlined,
+                                        ),
+                                        tooltip: MaterialLocalizations.of(
+                                          context,
+                                        ).closeButtonTooltip,
+                                        onPressed: () =>
+                                            FocusScope.of(context).unfocus(),
+                                      )
+                                    : const Icon(Icons.search),
+                                // 一键清空（走查 B-4）：输入非空时出现。
+                                suffixIcon: _searchController.text.isEmpty
+                                    ? null
+                                    : IconButton(
+                                        icon: const Icon(Icons.close),
+                                        tooltip: s.searchClear,
+                                        onPressed: () {
+                                          _searchController.clear();
+                                          ref
+                                                  .read(
+                                                    recordSearchQueryProvider
+                                                        .notifier,
+                                                  )
+                                                  .state =
+                                              '';
+                                        },
+                                      ),
+                                filled: true,
+                                fillColor: colors.bgSecondary,
+                                border: OutlineInputBorder(
+                                  borderRadius: radii.rMd,
+                                  borderSide: BorderSide.none,
+                                ),
+                              ),
+                              onChanged: (value) =>
+                                  ref
+                                          .read(
+                                            recordSearchQueryProvider.notifier,
+                                          )
+                                          .state =
+                                      value,
+                            ),
                           ),
                         ),
                       ),
                     ),
-                    const SizedBox(height: AppSpacing.s2),
+                    SizedBox(height: tight ? 0 : AppSpacing.s2),
                     if (undoVisible)
                       Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -669,14 +838,35 @@ class _RecordPageState extends ConsumerState<RecordPage> {
                             Expanded(
                               child: Semantics(
                                 liveRegion: true,
-                                child: Text(s.toastRecorded),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      s.toastRecorded,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                    Text(
+                                      _label(latest),
+                                      style: textStyles.textXs,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ],
+                                ),
                               ),
                             ),
+                            if (_recent.length > 1)
+                              IconButton(
+                                tooltip: t.record.page.recent,
+                                onPressed: _pickUndo,
+                                icon: const Icon(Icons.history),
+                              ),
                             TextButton(
-                              onPressed: _undoLatest,
+                              onPressed: () => _undo(latest),
                               child: Text(s.toastUndo),
                             ),
-                            CloseButton(onPressed: _dismissUndo),
+                            CloseButton(onPressed: () => _dismissUndo(latest)),
                           ],
                         ),
                       ),
@@ -812,159 +1002,176 @@ class _RecordPageState extends ConsumerState<RecordPage> {
                           // 占大头；确认卡内部可滚，小屏键盘顶起时按钮不再被顶出屏幕，
                           // 真机走查）。
                           Expanded(
-                            child: Builder(
-                              builder: (context) {
-                                // 优化点 2：搜索框为空且今日有记录 → 「今日记录」
-                                // 餐次分组列表（对标薄荷记录页，替代空查询下的
-                                // 前 20 条库内浏览列表）；无今日记录时保持原行为。
-                                final queryEmpty = ref
-                                    .watch(recordSearchQueryProvider)
-                                    .trim()
-                                    .isEmpty;
-                                final todayEntries =
-                                    ref.watch(todayEntriesProvider).value ??
-                                    const <FoodEntry>[];
-                                if (queryEmpty &&
-                                    todayEntries.isNotEmpty &&
-                                    !(sideBySide && selected != null)) {
-                                  return TodayMealList(entries: todayEntries);
-                                }
-                                if (foods.isEmpty) {
-                                  // 空态收敛 AppStateView（v1.16.0）：ListView 本体可滚，
-                                  // 键盘顶起高度不足时可滚而不溢出（走查 Y1 口径不变）。
-                                  return AppStateView(
-                                    icon: Icons.search_off_rounded,
-                                    title: s.searchEmpty,
-                                    // K2 自定义食物入口（搜索无结果 CTA）；搜索词预填
-                                    // 菜名（语音/键盘「没找到」预填后同样受益）。
-                                    ctaLabel: cs.cta,
-                                    onCta: () => unawaited(
-                                      startCustomFoodFlow(
-                                        context,
-                                        ref,
-                                        initialName: ref
-                                            .read(recordSearchQueryProvider)
-                                            .trim(),
-                                      ),
-                                    ),
-                                  );
-                                }
-                                final query = ref
-                                    .watch(recordSearchQueryProvider)
-                                    .trim();
-                                final resultsList = ListView.builder(
-                                  // 尾部固定「添加」行：搜索词非空即出现，与命中数无关
-                                  // （走查：模糊匹配总返回不相干命中 → 空态 CTA 永不
-                                  // 露面，用户仍说「没有添加新食物的地方」）。
-                                  itemCount:
-                                      foods.length + (query.isEmpty ? 0 : 1),
-                                  itemBuilder: (context, index) {
-                                    if (index == foods.length) {
-                                      return ListTile(
-                                        leading: Icon(
-                                          Icons.add_circle_outline_rounded,
-                                          color: colors.brandPrimary,
-                                        ),
-                                        title: Text(
-                                          s.searchAddRow(query),
-                                          style: textStyles.textBase.copyWith(
-                                            color: colors.actionPrimary,
-                                          ),
-                                        ),
-                                        onTap: () => unawaited(
+                            flex: tight ? 0 : 1,
+                            child: Offstage(
+                              offstage: tight,
+                              child: SizedBox(
+                                height: tight ? constraints.maxHeight : null,
+                                child: Builder(
+                                  builder: (context) {
+                                    // 优化点 2：搜索框为空且今日有记录 → 「今日记录」
+                                    // 餐次分组列表（对标薄荷记录页，替代空查询下的
+                                    // 前 20 条库内浏览列表）；无今日记录时保持原行为。
+                                    final queryEmpty = ref
+                                        .watch(recordSearchQueryProvider)
+                                        .trim()
+                                        .isEmpty;
+                                    final todayEntries =
+                                        ref.watch(todayEntriesProvider).value ??
+                                        const <FoodEntry>[];
+                                    if (queryEmpty &&
+                                        todayEntries.isNotEmpty &&
+                                        !(sideBySide && selected != null)) {
+                                      return TodayMealList(
+                                        entries: todayEntries,
+                                      );
+                                    }
+                                    if (foods.isEmpty) {
+                                      // 空态收敛 AppStateView（v1.16.0）：ListView 本体可滚，
+                                      // 键盘顶起高度不足时可滚而不溢出（走查 Y1 口径不变）。
+                                      return AppStateView(
+                                        icon: Icons.search_off_rounded,
+                                        title: s.searchEmpty,
+                                        // K2 自定义食物入口（搜索无结果 CTA）；搜索词预填
+                                        // 菜名（语音/键盘「没找到」预填后同样受益）。
+                                        ctaLabel: cs.cta,
+                                        onCta: () => unawaited(
                                           startCustomFoodFlow(
                                             context,
                                             ref,
-                                            initialName: query,
+                                            initialName: ref
+                                                .read(recordSearchQueryProvider)
+                                                .trim(),
                                           ),
                                         ),
                                       );
                                     }
-                                    final food = foods[index];
-                                    return ListTile(
-                                      selected: selected?.id == food.id,
-                                      selectedTileColor: colors.actionPrimary
-                                          .withValues(alpha: .10),
-                                      trailing: inlineDetails
-                                          ? IconButton(
-                                              icon: const Icon(
-                                                Icons.info_outline,
-                                              ),
-                                              tooltip: MaterialLocalizations.of(
+                                    final query = ref
+                                        .watch(recordSearchQueryProvider)
+                                        .trim();
+                                    final resultsList = ListView.builder(
+                                      // 尾部固定「添加」行：搜索词非空即出现，与命中数无关
+                                      // （走查：模糊匹配总返回不相干命中 → 空态 CTA 永不
+                                      // 露面，用户仍说「没有添加新食物的地方」）。
+                                      itemCount:
+                                          foods.length +
+                                          (query.isEmpty ? 0 : 1),
+                                      itemBuilder: (context, index) {
+                                        if (index == foods.length) {
+                                          return ListTile(
+                                            leading: Icon(
+                                              Icons.add_circle_outline_rounded,
+                                              color: colors.brandPrimary,
+                                            ),
+                                            title: Text(
+                                              s.searchAddRow(query),
+                                              style: textStyles.textBase
+                                                  .copyWith(
+                                                    color: colors.actionPrimary,
+                                                  ),
+                                            ),
+                                            onTap: () => unawaited(
+                                              startCustomFoodFlow(
                                                 context,
-                                              ).moreButtonTooltip,
-                                              onPressed: () =>
-                                                  _openFoodDetail(food),
-                                            )
-                                          : null,
-                                      title: Row(
-                                        children: <Widget>[
-                                          Flexible(
-                                            child: Text(
-                                              // 占位行（名称==id）回退「未知食物」。
-                                              displayFoodName(
-                                                t,
-                                                food,
-                                                isEn: isEn,
+                                                ref,
+                                                initialName: query,
                                               ),
-                                              style: textStyles.textBase,
+                                            ),
+                                          );
+                                        }
+                                        final food = foods[index];
+                                        return ListTile(
+                                          selected: selected?.id == food.id,
+                                          selectedTileColor: colors
+                                              .actionPrimary
+                                              .withValues(alpha: .10),
+                                          trailing: inlineDetails
+                                              ? IconButton(
+                                                  icon: const Icon(
+                                                    Icons.info_outline,
+                                                  ),
+                                                  tooltip:
+                                                      MaterialLocalizations.of(
+                                                        context,
+                                                      ).moreButtonTooltip,
+                                                  onPressed: () =>
+                                                      _openFoodDetail(food),
+                                                )
+                                              : null,
+                                          title: Row(
+                                            children: <Widget>[
+                                              Flexible(
+                                                child: Text(
+                                                  // 占位行（名称==id）回退「未知食物」。
+                                                  displayFoodName(
+                                                    t,
+                                                    food,
+                                                    isEn: isEn,
+                                                  ),
+                                                  style: textStyles.textBase,
+                                                ),
+                                              ),
+                                              // 自定义/社区食物状态标签（K2 众包：自定义 /
+                                              // 审核中 / 已共享 / 未通过 / 社区，null 不显示）。
+                                              if (cs.badgeFor(food)
+                                                  case final badgeText?)
+                                                Container(
+                                                  margin: const EdgeInsets.only(
+                                                    left: AppSpacing.s2,
+                                                  ),
+                                                  padding:
+                                                      const EdgeInsets.symmetric(
+                                                        horizontal:
+                                                            AppSpacing.s2,
+                                                        vertical: AppSpacing.s1,
+                                                      ),
+                                                  decoration: BoxDecoration(
+                                                    color: colors.brandAccent
+                                                        .withValues(
+                                                          alpha: 0.14,
+                                                        ),
+                                                    borderRadius: radii.rSm,
+                                                  ),
+                                                  child: Text(
+                                                    badgeText,
+                                                    style: textStyles.textXs
+                                                        .copyWith(
+                                                          color: colors
+                                                              .textPrimary,
+                                                        ),
+                                                  ),
+                                                ),
+                                            ],
+                                          ),
+                                          subtitle: Text(
+                                            '${food.kcalPer100g.round()} '
+                                            '${s.kcalUnit}/100${s.gramUnit}',
+                                            style: textStyles.textSm.copyWith(
+                                              color: colors.textSecondary,
                                             ),
                                           ),
-                                          // 自定义/社区食物状态标签（K2 众包：自定义 /
-                                          // 审核中 / 已共享 / 未通过 / 社区，null 不显示）。
-                                          if (cs.badgeFor(food)
-                                              case final badgeText?)
-                                            Container(
-                                              margin: const EdgeInsets.only(
-                                                left: AppSpacing.s2,
-                                              ),
-                                              padding:
-                                                  const EdgeInsets.symmetric(
-                                                    horizontal: AppSpacing.s2,
-                                                    vertical: AppSpacing.s1,
-                                                  ),
-                                              decoration: BoxDecoration(
-                                                color: colors.brandAccent
-                                                    .withValues(alpha: 0.14),
-                                                borderRadius: radii.rSm,
-                                              ),
-                                              child: Text(
-                                                badgeText,
-                                                style: textStyles.textXs
-                                                    .copyWith(
-                                                      color: colors.textPrimary,
-                                                    ),
-                                              ),
-                                            ),
-                                        ],
-                                      ),
-                                      subtitle: Text(
-                                        '${food.kcalPer100g.round()} '
-                                        '${s.kcalUnit}/100${s.gramUnit}',
-                                        style: textStyles.textSm.copyWith(
-                                          color: colors.textSecondary,
-                                        ),
-                                      ),
-                                      onTap: inlineDetails
-                                          ? () => _selectFood(food)
-                                          : () => _openFoodDetail(food),
+                                          onTap: inlineDetails
+                                              ? () => _selectFood(food)
+                                              : () => _openFoodDetail(food),
+                                        );
+                                      },
+                                    );
+
+                                    // 搜索结果区滚动深度（§4.2 scroll_depth 组件级：
+                                    // component_id=search_results，容器内每档位只报一次）。
+                                    return ScrollDepthTracker(
+                                      page: 'record',
+                                      componentId: 'search_results',
+                                      child: resultsList,
                                     );
                                   },
-                                );
-
-                                // 搜索结果区滚动深度（§4.2 scroll_depth 组件级：
-                                // component_id=search_results，容器内每档位只报一次）。
-                                return ScrollDepthTracker(
-                                  page: 'record',
-                                  componentId: 'search_results',
-                                  child: resultsList,
-                                );
-                              },
+                                ),
+                              ),
                             ),
                           ),
 
                           // 可编辑识别结果卡（食物名 + 份量 + 实时营养预览 + 确认）。
-                          if (selected != null)
+                          if (selected != null && !searching)
                             // 结果卡占剩余空间的大头（Flexible flex 3 vs 结果列表 1）：
                             // 小屏/键盘顶起时卡内内容区内部滚动、确认按钮常驻卡底
                             // （见 _SelectedFoodCard）。旧实现：无上限 → 卡片溢出屏幕、
@@ -981,6 +1188,9 @@ class _RecordPageState extends ConsumerState<RecordPage> {
                                         : 3),
                               child: _SelectedFoodCard(
                                 compact: keyboardVisible,
+                                tight: tight,
+                                onAgain: () =>
+                                    unawaited(_confirm(s, again: true)),
                                 food: selected,
                                 isEn: isEn,
                                 amountController: _amountController,
@@ -989,6 +1199,8 @@ class _RecordPageState extends ConsumerState<RecordPage> {
                                 saveFailed:
                                     _failedDraftRevision == _draftRevision,
                                 onClose: () {
+                                  _drafts.remove(selected.id);
+                                  _continueMeal = null;
                                   ref
                                           .read(
                                             recordSelectedFoodProvider.notifier,
@@ -1234,6 +1446,8 @@ class _EntryCard extends StatelessWidget {
 class _SelectedFoodCard extends ConsumerWidget {
   const _SelectedFoodCard({
     required this.compact,
+    required this.tight,
+    required this.onAgain,
     required this.food,
     required this.isEn,
     required this.amountController,
@@ -1245,6 +1459,8 @@ class _SelectedFoodCard extends ConsumerWidget {
   });
 
   final bool compact;
+  final bool tight;
+  final VoidCallback onAgain;
   final Food food;
   final bool isEn;
   final TextEditingController amountController;
@@ -1256,6 +1472,7 @@ class _SelectedFoodCard extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final t = Translations.of(context);
     final s = RecordStrings.of(context);
     final colors = Theme.of(context).extension<AppColors>()!;
     final textStyles = Theme.of(context).extension<AppTextStyles>()!;
@@ -1269,16 +1486,31 @@ class _SelectedFoodCard extends ConsumerWidget {
     final amountValid = parsedAmount != null && parsedAmount > 0;
 
     return Container(
-      margin: EdgeInsets.all(compact ? 8 : 16),
-      padding: EdgeInsets.all(compact ? 10 : 16),
+      margin: EdgeInsets.all(
+        tight
+            ? 0
+            : compact
+            ? 8
+            : 16,
+      ),
+      padding: EdgeInsets.all(
+        tight
+            ? 4
+            : compact
+            ? 10
+            : 16,
+      ),
       decoration: BoxDecoration(
         color: colors.bgSecondary,
         borderRadius: radii.rLg,
         boxShadow: shadows.shadowMd,
       ),
-      child: Column(
+      child: Flex(
+        direction: tight ? Axis.horizontal : Axis.vertical,
         mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: tight
+            ? CrossAxisAlignment.center
+            : CrossAxisAlignment.start,
         children: <Widget>[
           // 内容区超高（小屏/大字体/键盘）内部滚动；确认按钮固定在滚动区外
           // 常驻卡底——v1.13.9 封顶内滚后按钮仍可能随内容滚出（真机走查）。
@@ -1289,7 +1521,7 @@ class _SelectedFoodCard extends ConsumerWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
                   // 低置信度标「请确认」（PRD M3：不直接入账高风险结果）。
-                  if (lowConfidence)
+                  if (lowConfidence && !tight)
                     Padding(
                       padding: const EdgeInsets.only(bottom: AppSpacing.s2),
                       child: Container(
@@ -1309,23 +1541,25 @@ class _SelectedFoodCard extends ConsumerWidget {
                         ),
                       ),
                     ),
-                  Row(
-                    children: <Widget>[
-                      Expanded(
-                        child: Text(
-                          displayFoodName(t, food, isEn: isEn),
-                          style: textStyles.textLg,
+                  if (!tight)
+                    Row(
+                      children: <Widget>[
+                        Expanded(
+                          child: Text(
+                            displayFoodName(t, food, isEn: isEn),
+                            style: textStyles.textLg,
+                          ),
                         ),
-                      ),
-                      IconButton(
-                        icon: const Icon(Icons.close),
-                        onPressed: onClose,
-                        tooltip: s.cancelAction,
-                      ),
-                    ],
-                  ),
+                        IconButton(
+                          icon: const Icon(Icons.close),
+                          onPressed: onClose,
+                          tooltip: s.cancelAction,
+                        ),
+                      ],
+                    ),
                   const SizedBox(height: AppSpacing.s2),
                   TextField(
+                    key: const ValueKey('portion-editor'),
                     controller: amountController,
                     keyboardType: const TextInputType.numberWithOptions(
                       decimal: true,
@@ -1335,7 +1569,8 @@ class _SelectedFoodCard extends ConsumerWidget {
                       t: t,
                       colors: colors,
                       radii: radii,
-                      helperText: amountValid ? null : s.amountInvalid,
+                      dense: tight,
+                      helperText: amountValid || tight ? null : s.amountInvalid,
                       // 卡片底色 bgSecondary：输入框回填 bgPrimary 保持分层。
                       fillColor: colors.bgPrimary,
                     ),
@@ -1344,10 +1579,10 @@ class _SelectedFoodCard extends ConsumerWidget {
                             value,
                   ),
                   const SizedBox(height: AppSpacing.s2),
-                  const MealTypeChips(),
+                  if (!tight) const MealTypeChips(),
                   const SizedBox(height: AppSpacing.s2),
                   // 份量修改 → 营养换算实时更新（US-3.1）。
-                  if (nutrition != null)
+                  if (!tight && nutrition != null)
                     Wrap(
                       spacing: AppSpacing.s2,
                       runSpacing: AppSpacing.s1,
@@ -1389,22 +1624,95 @@ class _SelectedFoodCard extends ConsumerWidget {
               ),
             ),
           ),
-          const SizedBox(height: AppSpacing.s3),
-          if (amountValid)
-            BusyFilledButton(
-              label: s.confirm,
-              busyLabel: Translations.of(context).record.page.saving,
-              busy: busy,
-              onPressed: onConfirm,
-            )
-          else
-            FilledButton(
-              onPressed: null,
-              style: FilledButton.styleFrom(
-                minimumSize: const Size.fromHeight(AppSpacing.s12),
+          SizedBox(height: AppSpacing.s3, width: tight ? 8 : null),
+          Flexible(
+            flex: tight ? 1 : 0,
+            child: SingleChildScrollView(
+              primary: false,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (tight)
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            displayFoodName(t, food, isEn: isEn),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        PopupMenuButton<MealType>(
+                          initialValue:
+                              ref.watch(recordMealTypeProvider) ??
+                              suggestMealType(DateTime.now().hour),
+                          itemBuilder: (_) => [
+                            for (final meal in MealType.values)
+                              PopupMenuItem(
+                                value: meal,
+                                child: Text(MealTypeChips.labelOf(t, meal)),
+                              ),
+                          ],
+                          onSelected: (meal) =>
+                              ref.read(recordMealTypeProvider.notifier).state =
+                                  meal,
+                          child: Padding(
+                            padding: const EdgeInsets.all(8),
+                            child: Text(
+                              MealTypeChips.labelOf(
+                                t,
+                                ref.watch(recordMealTypeProvider) ??
+                                    suggestMealType(DateTime.now().hour),
+                              ),
+                            ),
+                          ),
+                        ),
+                        IconButton(
+                          onPressed: () => FocusScope.of(context).unfocus(),
+                          tooltip: MaterialLocalizations.of(
+                            context,
+                          ).closeButtonTooltip,
+                          icon: const Icon(Icons.keyboard_hide_outlined),
+                        ),
+                      ],
+                    ),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: amountValid
+                            ? BusyFilledButton(
+                                label: s.confirm,
+                                busyLabel: Translations.of(
+                                  context,
+                                ).record.page.saving,
+                                busy: busy,
+                                onPressed: onConfirm,
+                              )
+                            : FilledButton(
+                                onPressed: null,
+                                style: FilledButton.styleFrom(
+                                  minimumSize: const Size.fromHeight(
+                                    AppSpacing.s12,
+                                  ),
+                                ),
+                                child: Text(
+                                  s.confirm,
+                                  style: textStyles.textBase,
+                                ),
+                              ),
+                      ),
+                      if (!tight)
+                        IconButton.filledTonal(
+                          tooltip: t.record.page.addAnother,
+                          onPressed: amountValid && !busy ? onAgain : null,
+                          icon: const Icon(Icons.playlist_add),
+                        ),
+                    ],
+                  ),
+                ],
               ),
-              child: Text(s.confirm, style: textStyles.textBase),
             ),
+          ),
         ],
       ),
     );

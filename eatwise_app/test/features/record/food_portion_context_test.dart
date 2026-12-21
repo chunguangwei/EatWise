@@ -66,7 +66,7 @@ Future<void> _pump(
             child: child!,
           ),
           home: Scaffold(
-            body: FoodDetailSheet(food: food, onConfirm: (_) {}),
+            body: FoodDetailSheet(food: food, onConfirm: (_, _, _) {}),
           ),
         ),
       ),

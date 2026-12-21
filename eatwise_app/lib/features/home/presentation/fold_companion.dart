@@ -4,6 +4,7 @@ import 'package:eatwise/features/fasting/presentation/mini_signal_cards.dart';
 import 'package:eatwise/features/nutrition/application/nutrition_data_controller.dart';
 import 'package:eatwise/features/nutrition/presentation/date_switcher.dart';
 import 'package:eatwise/features/record/domain/placeholder_food.dart';
+import 'package:eatwise/features/record/domain/record_models.dart';
 import 'package:eatwise/features/record/presentation/record_providers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -46,10 +47,14 @@ class _Summary extends ConsumerWidget {
         ? ref.watch(dayIntakeProvider)
         : ref.watch(todayIntakeProvider);
     final goal = ref.watch(nutritionGoalProvider);
-    final food = path == '/record'
-        ? ref.watch(recordSelectedFoodProvider)
+    final preview = path == '/record'
+        ? ref.watch(activeFoodPreviewProvider)
         : null;
-    final draft = food == null ? null : ref.watch(recordDraftNutritionProvider);
+    final food = preview?.food;
+    final amount = parseFoodAmount(preview?.amount ?? '');
+    final draft = food == null || amount == null
+        ? null
+        : NutritionSnapshot.forAmount(food, amount);
     final kcal = intake?.kcal.round();
     return Center(
       child: SingleChildScrollView(
@@ -103,7 +108,7 @@ class _Summary extends ConsumerWidget {
                 ),
                 if (draft != null)
                   Text(
-                    '${ref.watch(recordAmountTextProvider)} ${t.record.nutrition.gramUnit} · ${draft.kcal.round()} ${t.record.nutrition.kcalUnit}',
+                    '${preview!.amount} ${t.record.nutrition.gramUnit} · ${draft.kcal.round()} ${t.record.nutrition.kcalUnit}',
                   ),
               ],
             ],

@@ -233,7 +233,7 @@ void main() {
     var confirmed = '';
     await pumpSmall(
       tester,
-      FoodDetailSheet(food: food, onConfirm: (text) => confirmed = text),
+      FoodDetailSheet(food: food, onConfirm: (text, _, _) => confirmed = text),
       overrides: <Override>[nutritionGoalProvider.overrideWithValue(goal)],
     );
 

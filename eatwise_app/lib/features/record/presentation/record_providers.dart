@@ -218,6 +218,18 @@ final StateProvider<String> recordAmountTextProvider = StateProvider<String>(
   (ref) => '100',
 );
 
+/// The visible detail sheet takes precedence over the background editor.
+typedef FoodPreview = ({Food food, String amount});
+final detailPreviewProvider = StateProvider<FoodPreview?>((ref) => null);
+final activeFoodPreviewProvider = Provider<FoodPreview?>((ref) {
+  final detail = ref.watch(detailPreviewProvider);
+  if (detail != null) return detail;
+  final food = ref.watch(recordSelectedFoodProvider);
+  return food == null
+      ? null
+      : (food: food, amount: ref.watch(recordAmountTextProvider));
+});
+
 /// 份量修改实时重算的营养预览（US-3.1）。
 final Provider<NutritionSnapshot?> recordDraftNutritionProvider =
     Provider<NutritionSnapshot?>((ref) {

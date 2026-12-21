@@ -488,6 +488,9 @@ class _Translations$record$page$en extends Translations$record$page$zh_CN {
 	final TranslationsEn _root; // ignore: unused_field
 
 	// Translations
+	@override String get addAnother => 'Log and add another';
+	@override String get recent => 'Recent entries';
+	@override String get undoFailed => 'Could not undo. Check today’s log.';
 	@override String get previousSaveFailed => 'The previous entry could not be saved. Please log it again.';
 	@override String get saveFailed => 'Could not save. Your input is kept; please try again.';
 	@override String get saving => 'Logging…';
@@ -2731,6 +2734,9 @@ extension on TranslationsEn {
 			'onboarding.ageConfirm.body' => 'This app is not directed to children under 13, and fasting features are not recommended for minors.',
 			'onboarding.ageConfirm.checkbox' => 'I confirm that I am at least 13 years old',
 			'onboarding.ageConfirm.confirm' => 'Continue',
+			'record.page.addAnother' => 'Log and add another',
+			'record.page.recent' => 'Recent entries',
+			'record.page.undoFailed' => 'Could not undo. Check today’s log.',
 			'record.page.previousSaveFailed' => 'The previous entry could not be saved. Please log it again.',
 			'record.page.saveFailed' => 'Could not save. Your input is kept; please try again.',
 			'record.page.saving' => 'Logging…',
@@ -3124,11 +3130,11 @@ extension on TranslationsEn {
 			'fasting.window.resetRecommended' => 'Reset to recommended window',
 			'fasting.window.confirm' => 'Confirm',
 			'fasting.widget.dueEat' => ({required Object time}) => 'Eat at ${time}',
+			_ => null,
+		} ?? switch (path) {
 			'fasting.widget.dueEatEnd' => ({required Object time}) => 'Window ends ${time}',
 			'home.tab.home' => 'Home',
 			'home.tab.record' => 'Log',
-			_ => null,
-		} ?? switch (path) {
 			'home.tab.data' => 'Stats',
 			'home.tab.community' => 'Community',
 			'home.tab.profile' => 'Me',
@@ -3638,11 +3644,11 @@ extension on TranslationsEn {
 			'auth.login.invalidUsername' => 'Username must be 3-20 letters, digits or underscores',
 			'auth.login.invalidPassword' => 'Password must be 8-64 characters',
 			'auth.login.noAccount' => 'No account?',
+			_ => null,
+		} ?? switch (path) {
 			'auth.login.toRegister' => 'Sign up',
 			'auth.login.otherLoginMethods' => 'Other sign-in methods',
 			'auth.logout' => 'Sign out',
-			_ => null,
-		} ?? switch (path) {
 			'auth.logoutConfirm' => 'Sign out now? Unsynced records stay on this device.',
 			'auth.loggedOut' => 'Signed out',
 			'auth.register.title' => 'Sign up',

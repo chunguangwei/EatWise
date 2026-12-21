@@ -13,7 +13,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 /// 未手动选择时高亮智能预判值（按当前本地小时），点击切换写入
 /// [recordMealTypeProvider]（入账或关闭结果卡后由调用方复位 null）。
 class MealTypeChips extends ConsumerWidget {
-  const MealTypeChips({super.key});
+  const MealTypeChips({this.value, this.onChanged, super.key});
+  final MealType? value;
+  final ValueChanged<MealType>? onChanged;
 
   /// 餐次 → 展示文案（i18n key：record.meal.*）。
   static String labelOf(Translations t, MealType? mealType) =>
@@ -32,7 +34,7 @@ class MealTypeChips extends ConsumerWidget {
     final textStyles = Theme.of(context).extension<AppTextStyles>()!;
     // 未手动选择时按当前时间智能预判（与仓储兜底口径同一纯函数）。
     final selected =
-        ref.watch(recordMealTypeProvider) ??
+        (onChanged == null ? ref.watch(recordMealTypeProvider) : value) ??
         suggestMealType(DateTime.now().toLocal().hour);
 
     return Wrap(
@@ -59,8 +61,13 @@ class MealTypeChips extends ConsumerWidget {
             showCheckmark: true,
             checkmarkColor: colors.textPrimary,
             materialTapTargetSize: MaterialTapTargetSize.padded,
-            onSelected: (_) =>
-                ref.read(recordMealTypeProvider.notifier).state = mealType,
+            onSelected: (_) {
+              if (onChanged != null) {
+                onChanged!(mealType);
+              } else {
+                ref.read(recordMealTypeProvider.notifier).state = mealType;
+              }
+            },
           ),
       ],
     );
