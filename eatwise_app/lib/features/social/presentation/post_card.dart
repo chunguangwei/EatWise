@@ -30,7 +30,12 @@ String relativeTime(
 /// 打卡卡（设计稿 §3.2 社区单列卡片：头像/昵称/时间/图文/连续天数徽章/
 /// 轻互动点赞/举报入口；四态规范 4.1 正文 3 行截断 + 展开）。
 class PostCard extends ConsumerStatefulWidget {
-  const PostCard({required this.item, super.key});
+  const PostCard({
+    required this.item,
+    this.initiallyExpanded = false,
+    super.key,
+  });
+  final bool initiallyExpanded;
 
   final FeedItem item;
 
@@ -39,7 +44,7 @@ class PostCard extends ConsumerStatefulWidget {
 }
 
 class _PostCardState extends ConsumerState<PostCard> {
-  bool _expanded = false;
+  late bool _expanded = widget.initiallyExpanded;
 
   @override
   Widget build(BuildContext context) {

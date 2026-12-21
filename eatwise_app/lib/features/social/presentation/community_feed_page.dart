@@ -1,4 +1,5 @@
 import 'package:eatwise/app/l10n/strings.g.dart';
+import 'package:eatwise/core/network/api_error_text.dart';
 import 'package:eatwise/core/theme/app_colors.dart';
 import 'package:eatwise/core/theme/app_radii.dart';
 import 'package:eatwise/core/theme/app_spacing.dart';
@@ -20,6 +21,7 @@ class CommunityFeedPage extends ConsumerStatefulWidget {
 }
 
 class _CommunityFeedPageState extends ConsumerState<CommunityFeedPage> {
+  String? _selectedId;
   final ScrollController _scroll = ScrollController();
 
   @override
@@ -62,11 +64,60 @@ class _CommunityFeedPageState extends ConsumerState<CommunityFeedPage> {
         onPressed: () => context.push('/community/compose'),
         child: Icon(Icons.add, color: colors.onActionPrimary),
       ),
-      body: SafeArea(child: _buildBody(context, feed)),
+      body: SafeArea(
+        child: LayoutBuilder(
+          builder: (context, bounds) {
+            final split =
+                bounds.maxWidth >= 820 &&
+                MediaQuery.textScalerOf(context).scale(16) <= 21 &&
+                feed.status == FeedStatus.ready &&
+                feed.items.isNotEmpty;
+            final list = _buildBody(context, feed, split: split);
+            if (!split) {
+              return Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 720),
+                  child: list,
+                ),
+              );
+            }
+            final item = _selection(feed);
+            return Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(flex: 2, child: list),
+                Expanded(
+                  flex: 3,
+                  child: ListView(
+                    key: ValueKey('detail-${item.post.id}'),
+                    primary: false,
+                    padding: const EdgeInsets.fromLTRB(8, 16, 16, 96),
+                    children: [
+                      PostCard(
+                        item: item,
+                        key: ValueKey(item.post.id),
+                        initiallyExpanded: true,
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            );
+          },
+        ),
+      ),
     );
   }
 
-  Widget _buildBody(BuildContext context, FeedState feed) {
+  FeedItem _selection(FeedState feed) => feed.items.firstWhere(
+    (item) => item.post.id == _selectedId,
+    orElse: () => feed.items.first,
+  );
+  Widget _buildBody(
+    BuildContext context,
+    FeedState feed, {
+    required bool split,
+  }) {
     final t = Translations.of(context);
     final colors = Theme.of(context).extension<AppColors>()!;
 
@@ -84,7 +135,9 @@ class _CommunityFeedPageState extends ConsumerState<CommunityFeedPage> {
         return AppStateView(
           icon: Icons.cloud_off_rounded,
           title: t.social.feed.errorTitle,
-          subtitle: feed.errorMessage,
+          subtitle: feed.error == null
+              ? null
+              : apiErrorDisplayMessage(t, feed.error!),
           ctaLabel: t.common.action.retry,
           onCta: () => ref.read(feedControllerProvider.notifier).refresh(),
         );
@@ -116,6 +169,44 @@ class _CommunityFeedPageState extends ConsumerState<CommunityFeedPage> {
                 return const Padding(
                   padding: EdgeInsets.all(AppSpacing.s4),
                   child: Center(child: CircularProgressIndicator()),
+                );
+              }
+              if (split) {
+                final post = feed.items[index].post;
+                final selected = post.id == _selection(feed).post.id;
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Material(
+                    color: selected
+                        ? colors.actionPrimary.withValues(alpha: .12)
+                        : colors.bgSecondary,
+                    borderRadius: BorderRadius.circular(16),
+                    clipBehavior: Clip.antiAlias,
+                    child: ListTile(
+                      selected: selected,
+                      selectedColor: colors.actionPrimary,
+                      title: Text(
+                        post.anonymous && !post.isAuthor
+                            ? t.social.feed.anonymousPoster
+                            : post.authorNickname?.trim().isNotEmpty == true
+                            ? post.authorNickname!
+                            : t.social.feed.anonymous,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      subtitle: Text(
+                        post.text,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      trailing: Icon(
+                        post.imageUrls.isNotEmpty
+                            ? Icons.photo_outlined
+                            : Icons.chevron_right,
+                      ),
+                      onTap: () => setState(() => _selectedId = post.id),
+                    ),
+                  ),
                 );
               }
               return PostCard(

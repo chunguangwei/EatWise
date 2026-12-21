@@ -19,6 +19,7 @@ import 'package:eatwise/features/record/custom_food/presentation/custom_food_she
 import 'package:eatwise/features/record/custom_food/presentation/custom_food_strings.dart';
 import 'package:eatwise/features/record/domain/food_portion_context.dart';
 import 'package:eatwise/features/record/domain/macro_energy.dart';
+import 'package:eatwise/features/record/domain/meal_type.dart';
 import 'package:eatwise/features/record/domain/nrv_reference.dart';
 import 'package:eatwise/features/record/domain/placeholder_food.dart';
 import 'package:eatwise/features/record/domain/record_models.dart';
@@ -138,6 +139,16 @@ class _FoodDetailSheetState extends ConsumerState<FoodDetailSheet> {
     // 份量必填引导（走查「不知道下一步干嘛」）：空/非法份量 → 确认禁用 +
     // 行内提示，替代「按钮看似可点、点了才报错」的截停链。
     final amountValid = preview != null;
+    final inset = MediaQuery.viewInsetsOf(context).bottom;
+    final short = inset > 0 && MediaQuery.sizeOf(context).height - inset < 320;
+    final meal =
+        ref.watch(recordMealTypeProvider) ??
+        suggestMealType(DateTime.now().hour);
+    final summary = [
+      MealTypeChips.labelOf(t, meal),
+      displayFoodName(t, food, isEn: isEn),
+      if (amountValid) '${_amountController.text.trim()} ${s.gramUnit}',
+    ].join(' · ');
 
     // 统一弹层骨架（封顶 90% + 内容内滚 + 确认按钮常驻底部，真机走查：
     // 小屏/大字体/键盘下按钮不可被顶出）。
@@ -149,7 +160,31 @@ class _FoodDetailSheetState extends ConsumerState<FoodDetailSheet> {
         style: FilledButton.styleFrom(
           minimumSize: const Size.fromHeight(AppSpacing.s12),
         ),
-        child: Text(s.confirm, style: textStyles.textBase),
+        child: short
+            ? Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Flexible(
+                    child: Tooltip(
+                      message: summary,
+                      child: Text(
+                        summary,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Flexible(
+                    child: Text(
+                      s.confirm,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ],
+              )
+            : Text(s.confirm, style: textStyles.textBase),
       ),
       content: Column(
         mainAxisSize: MainAxisSize.min,
@@ -199,12 +234,14 @@ class _FoodDetailSheetState extends ConsumerState<FoodDetailSheet> {
           // 可见描边 +「克」后缀，走查「看不出份量可点改」修复）。
           TextField(
             controller: _amountController,
+            textInputAction: TextInputAction.done,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             style: textStyles.textBase,
             decoration: portionInputDecoration(
               t: t,
               colors: colors,
               radii: radii,
+              dense: short,
               helperText: amountValid ? null : s.amountInvalid,
             ),
           ),

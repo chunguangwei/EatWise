@@ -105,6 +105,8 @@ void main() {
     tester.view.physicalSize = const Size(740, 360) * 3;
     tester.view.viewInsets = const FakeViewPadding(bottom: 600);
     await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('side-navigation')), findsNothing);
+    expect(find.byIcon(Icons.keyboard_hide_outlined), findsOneWidget);
     tester.testTextInput.enterText('水果');
     await tester.pump();
     expect(find.text('水果'), findsOneWidget);

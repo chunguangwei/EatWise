@@ -164,6 +164,7 @@ class _NoPlanBody extends StatelessWidget {
       child: SingleChildScrollView(
         padding: const EdgeInsets.all(AppSpacing.s4),
         child: Container(
+          constraints: const BoxConstraints(maxWidth: 520),
           padding: const EdgeInsets.all(AppSpacing.s6),
           decoration: AppSurfaces.card(colors, shadows),
           child: Column(

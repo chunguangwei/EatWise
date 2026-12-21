@@ -38,8 +38,18 @@ class HomeShell extends ConsumerWidget {
     final keyboardVisible = MediaQuery.viewInsetsOf(context).bottom > 0;
 
     final size = MediaQuery.sizeOf(context);
-    final side = size.width >= 680 || (size.width >= 480 && size.height < 500);
-    final expanded = size.width >= 1120;
+    final inset = MediaQuery.viewInsetsOf(context).bottom;
+    final usable = size.height - inset - MediaQuery.paddingOf(context).vertical;
+    final side =
+        (!keyboardVisible || usable >= 292) &&
+        (size.width >= 680 || (size.width >= 480 && size.height < 500));
+    final english = Localizations.localeOf(context).languageCode == 'en';
+    final compactWidth = english ? 116.0 : 88.0;
+    // Grow the rail out of surplus space without taking width back from the page.
+    final railWidth = (size.width - 940).clamp(compactWidth, 216.0);
+    final expanded =
+        railWidth >= (english ? 188 : 164) &&
+        MediaQuery.textScalerOf(context).scale(14) <= 18;
     final labels = [
       t.home.tab.home,
       t.home.tab.record,
@@ -81,8 +91,7 @@ class HomeShell extends ConsumerWidget {
         Localizations.localeOf(context).languageCode == 'en';
     final showBottom = !side && !keyboardVisible;
     final maxWidth = switch (selected) {
-      1 => 800.0,
-      3 => 720.0,
+      1 => 1040.0,
       _ => 1120.0,
     };
     return Scaffold(
@@ -91,21 +100,13 @@ class HomeShell extends ConsumerWidget {
       body: Row(
         children: [
           SizedBox(
-            width: side
-                ? (expanded
-                          ? 216
-                          : (Localizations.localeOf(context).languageCode ==
-                                    'en'
-                                ? 116
-                                : 88)) +
-                      MediaQuery.paddingOf(context).left
-                : 0,
+            width: side ? railWidth + MediaQuery.paddingOf(context).left : 0,
             child: !side
                 ? null
                 : SafeArea(
                     right: false,
                     child: Padding(
-                      padding: const EdgeInsets.all(8),
+                      padding: EdgeInsets.fromLTRB(8, 8, 8, 8 + inset),
                       child: Center(
                         child: GlassPanel(
                           key: const ValueKey('side-navigation'),
@@ -263,7 +264,9 @@ class _SideDestination extends StatelessWidget {
                 constraints: const BoxConstraints(minHeight: 52),
                 child:
                     expanded ||
-                        MediaQuery.sizeOf(context).height < 440 ||
+                        MediaQuery.sizeOf(context).height -
+                                MediaQuery.viewInsetsOf(context).bottom <
+                            440 ||
                         MediaQuery.textScalerOf(context).scale(12) > 14
                     ? content
                     : Column(

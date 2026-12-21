@@ -2,7 +2,8 @@ import 'package:flutter/material.dart';
 
 /// Keep routes, dialogs and keyboards in the same unobstructed pane.
 class AppViewport extends StatelessWidget {
-  const AppViewport({required this.child, super.key});
+  const AppViewport({required this.child, this.companion, super.key});
+  final Widget? companion;
   final Widget child;
 
   @override
@@ -29,19 +30,42 @@ class AppViewport extends StatelessWidget {
     final pane = panes.isEmpty
         ? window
         : panes.reduce((a, b) => area(a) >= area(b) ? a : b);
+    final other = panes
+        .where((r) => r != pane)
+        .map((r) => r.intersect(visible))
+        .where((r) => r.width >= 300 && r.height >= 210)
+        .firstOrNull;
     return ColoredBox(
       color: Theme.of(context).scaffoldBackgroundColor,
-      child: Padding(
-        padding: EdgeInsets.fromLTRB(
-          pane.left,
-          pane.top,
-          window.right - pane.right,
-          window.bottom - pane.bottom,
-        ),
-        child: MediaQuery(
-          data: media.removeDisplayFeatures(pane).copyWith(size: pane.size),
-          child: child,
-        ),
+      child: Stack(
+        alignment: Alignment.topLeft,
+        fit: StackFit.expand,
+        children: [
+          Padding(
+            padding: EdgeInsets.fromLTRB(
+              pane.left,
+              pane.top,
+              window.right - pane.right,
+              window.bottom - pane.bottom,
+            ),
+            child: MediaQuery(
+              data: media.removeDisplayFeatures(pane).copyWith(size: pane.size),
+              child: child,
+            ),
+          ),
+          if (other != null && companion != null)
+            Positioned.fromRect(
+              rect: other,
+              child: MediaQuery(
+                data: media
+                    .removeDisplayFeatures(other)
+                    .copyWith(size: other.size, viewInsets: EdgeInsets.zero),
+                child: SafeArea(
+                  child: Material(color: Colors.transparent, child: companion),
+                ),
+              ),
+            ),
+        ],
       ),
     );
   }
@@ -50,11 +74,13 @@ class AppViewport extends StatelessWidget {
 /// Keep one scrolling surface and reading order as the window changes.
 class AdaptiveSections extends StatelessWidget {
   const AdaptiveSections({
+    this.header = const [],
     required this.primary,
     required this.secondary,
     required this.padding,
     super.key,
   });
+  final List<Widget> header;
   final List<Widget> primary;
   final List<Widget> secondary;
   final EdgeInsets padding;
@@ -70,18 +96,22 @@ class AdaptiveSections extends StatelessWidget {
       );
       return ListView(
         padding: padding,
-        children: wide
-            ? [
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(child: column(primary)),
-                    const SizedBox(width: 24),
-                    Expanded(child: column(secondary)),
-                  ],
-                ),
-              ]
-            : [...primary, ...secondary],
+        children: [
+          ...header,
+          if (wide)
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(child: column(primary)),
+                const SizedBox(width: 24),
+                Expanded(child: column(secondary)),
+              ],
+            )
+          else ...[
+            ...primary,
+            ...secondary,
+          ],
+        ],
       );
     },
   );

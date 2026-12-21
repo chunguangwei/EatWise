@@ -60,6 +60,36 @@ void main() {
       }
     },
   );
+  testWidgets('book companion is constrained to the second pane above IME', (
+    tester,
+  ) async {
+    const key = ValueKey('summary');
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: MediaQuery(
+          data: MediaQueryData(
+            size: Size(800, 600),
+            viewInsets: EdgeInsets.only(bottom: 220),
+            displayFeatures: [
+              DisplayFeature(
+                bounds: Rect.fromLTWH(390, 0, 20, 600),
+                type: DisplayFeatureType.hinge,
+                state: DisplayFeatureState.postureFlat,
+              ),
+            ],
+          ),
+          child: AppViewport(
+            companion: SizedBox.expand(key: key),
+            child: SizedBox.expand(),
+          ),
+        ),
+      ),
+    );
+    expect(
+      tester.getRect(find.byKey(key)),
+      const Rect.fromLTWH(410, 0, 390, 380),
+    );
+  });
   testWidgets('high contrast replaces frosted glass with opaque material', (
     tester,
   ) async {

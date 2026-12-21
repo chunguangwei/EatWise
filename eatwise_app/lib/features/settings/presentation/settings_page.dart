@@ -239,12 +239,21 @@ class SettingsPage extends ConsumerWidget {
                     icon: Icons.logout_rounded,
                     onTap: () => _confirmLogout(context, ref),
                   ),
-                  _SettingsTile(
-                    title: t.settings.account.deleteAccount,
-                    icon: Icons.delete_rounded,
-                    iconColor: colors.signalRed,
-                    titleColor: colors.signalRed,
-                    onTap: () => _confirmDeleteAccount(context, ref),
+                  ExpansionTile(
+                    title: Text(
+                      t.settings.account.manageAccount,
+                      style: textStyles.textBase,
+                    ),
+                    leading: const Icon(Icons.manage_accounts_outlined),
+                    children: [
+                      _SettingsTile(
+                        title: t.settings.account.deleteAccount,
+                        icon: Icons.delete_outline,
+                        iconColor: Theme.of(context).colorScheme.error,
+                        titleColor: Theme.of(context).colorScheme.error,
+                        onTap: () => _confirmDeleteAccount(context, ref),
+                      ),
+                    ],
                   ),
                 ],
               ],
