@@ -83,7 +83,10 @@ void main() {
           child: MaterialApp(
             theme: theme ?? AppTheme.light(),
             home: Scaffold(
-              body: FoodDetailSheet(food: food, onConfirm: onConfirm),
+              body: FoodDetailSheet(
+                food: food,
+                onConfirm: (text, _, _) => onConfirm(text),
+              ),
             ),
           ),
         ),
@@ -111,7 +114,7 @@ void main() {
       showFoodDetailSheet(
         context: tester.element(find.byType(Scaffold)),
         food: food,
-        onConfirm: (_) {},
+        onConfirm: (_, _, _) {},
       ),
     );
     await tester.pumpAndSettle();

@@ -733,6 +733,15 @@ class Translations$record$page$zh_CN {
 
 	// Translations
 
+	/// zh-CN: '记录并继续添加'
+	String get addAnother => '记录并继续添加';
+
+	/// zh-CN: '最近记录'
+	String get recent => '最近记录';
+
+	/// zh-CN: '撤销失败，请检查今日记录'
+	String get undoFailed => '撤销失败，请检查今日记录';
+
 	/// zh-CN: '上一条记录未能保存，请重新记录。'
 	String get previousSaveFailed => '上一条记录未能保存，请重新记录。';
 
@@ -4955,6 +4964,9 @@ extension on Translations {
 			'onboarding.ageConfirm.body' => '本应用不面向 13 岁以下儿童，断食功能不建议未成年人使用。',
 			'onboarding.ageConfirm.checkbox' => '我确认已年满 13 岁',
 			'onboarding.ageConfirm.confirm' => '继续',
+			'record.page.addAnother' => '记录并继续添加',
+			'record.page.recent' => '最近记录',
+			'record.page.undoFailed' => '撤销失败，请检查今日记录',
 			'record.page.previousSaveFailed' => '上一条记录未能保存，请重新记录。',
 			'record.page.saveFailed' => '未能保存，输入已保留，请重试。',
 			'record.page.saving' => '记录中…',
@@ -5348,11 +5360,11 @@ extension on Translations {
 			'fasting.window.resetRecommended' => '重置为推荐窗口',
 			'fasting.window.confirm' => '确定',
 			'fasting.widget.dueEat' => ({required Object time}) => '${time} 可进食',
+			_ => null,
+		} ?? switch (path) {
 			'fasting.widget.dueEatEnd' => ({required Object time}) => '${time} 进食截止',
 			'home.tab.home' => '首页',
 			'home.tab.record' => '记录',
-			_ => null,
-		} ?? switch (path) {
 			'home.tab.data' => '数据',
 			'home.tab.community' => '社区',
 			'home.tab.profile' => '我的',
@@ -5862,11 +5874,11 @@ extension on Translations {
 			'auth.login.invalidUsername' => '用户名需为 3-20 位字母、数字或下划线',
 			'auth.login.invalidPassword' => '密码需为 8-64 位',
 			'auth.login.noAccount' => '没有账号？',
+			_ => null,
+		} ?? switch (path) {
 			'auth.login.toRegister' => '注册',
 			'auth.login.otherLoginMethods' => '其他登录方式',
 			'auth.logout' => '退出登录',
-			_ => null,
-		} ?? switch (path) {
 			'auth.logoutConfirm' => '确定退出登录吗？未同步的记录会保留在本机。',
 			'auth.loggedOut' => '已退出登录',
 			'auth.register.title' => '注册',

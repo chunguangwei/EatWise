@@ -173,6 +173,9 @@
   },
   "record": {
     "page": {
+      "addAnother": "记录并继续添加",
+      "recent": "最近记录",
+      "undoFailed": "撤销失败，请检查今日记录",
       "previousSaveFailed": "上一条记录未能保存，请重新记录。",
       "saveFailed": "未能保存，输入已保留，请重试。",
       "saving": "记录中…",

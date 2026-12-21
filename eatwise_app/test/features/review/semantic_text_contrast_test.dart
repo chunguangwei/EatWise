@@ -103,7 +103,7 @@ void main() {
                   backgroundColor: colors.bgSecondary,
                   body: FoodDetailSheet(
                     food: food.copyWith(source: source),
-                    onConfirm: (_) {},
+                    onConfirm: (_, _, _) {},
                   ),
                 ),
               ),

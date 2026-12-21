@@ -6,6 +6,7 @@ import 'package:eatwise/app/l10n/strings.g.dart';
 import 'package:eatwise/core/network/api_error_text.dart';
 import 'package:eatwise/core/network/api_exception.dart';
 import 'package:eatwise/core/storage/database.dart';
+import 'package:eatwise/core/storage/tables.dart';
 import 'package:eatwise/core/theme/app_colors.dart';
 import 'package:eatwise/core/theme/app_radii.dart';
 import 'package:eatwise/core/theme/app_spacing.dart';
@@ -47,8 +48,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 Future<void> showFoodDetailSheet({
   required BuildContext context,
   required Food food,
-  required ValueChanged<String> onConfirm,
+  required void Function(String, MealType, bool) onConfirm,
+  MealType? initialMeal,
+  String initialAmount = '',
+  ValueChanged<String>? onAmountChanged,
 }) {
+  var submitted = false;
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
@@ -56,9 +61,14 @@ Future<void> showFoodDetailSheet({
     useSafeArea: true,
     builder: (sheetContext) => FoodDetailSheet(
       food: food,
-      onConfirm: (amountText) {
+      initialMeal: initialMeal,
+      initialAmount: initialAmount,
+      onAmountChanged: onAmountChanged,
+      onConfirm: (amountText, meal, again) {
+        if (submitted || ModalRoute.of(sheetContext)?.isCurrent != true) return;
+        submitted = true;
         Navigator.of(sheetContext).pop();
-        onConfirm(amountText);
+        onConfirm(amountText, meal, again);
       },
     ),
   );
@@ -69,6 +79,9 @@ class FoodDetailSheet extends ConsumerStatefulWidget {
   const FoodDetailSheet({
     required this.food,
     required this.onConfirm,
+    this.initialMeal,
+    this.initialAmount = '',
+    this.onAmountChanged,
     super.key,
   });
 
@@ -76,14 +89,21 @@ class FoodDetailSheet extends ConsumerStatefulWidget {
   final Food food;
 
   /// 「确认记录」回调（份量输入原文，校验由既有入账流程统一做）。
-  final ValueChanged<String> onConfirm;
+  final void Function(String, MealType, bool) onConfirm;
+  final MealType? initialMeal;
+  final String initialAmount;
+  final ValueChanged<String>? onAmountChanged;
 
   @override
   ConsumerState<FoodDetailSheet> createState() => _FoodDetailSheetState();
 }
 
 class _FoodDetailSheetState extends ConsumerState<FoodDetailSheet> {
-  final TextEditingController _amountController = TextEditingController();
+  late final _amountController = TextEditingController(
+    text: widget.initialAmount,
+  );
+  late MealType _meal =
+      widget.initialMeal ?? suggestMealType(DateTime.now().hour);
 
   /// owner/管理员删除在途（确认窗「删除」防连点）。
   bool _deleting = false;
@@ -141,11 +161,10 @@ class _FoodDetailSheetState extends ConsumerState<FoodDetailSheet> {
     final amountValid = preview != null;
     final inset = MediaQuery.viewInsetsOf(context).bottom;
     final short = inset > 0 && MediaQuery.sizeOf(context).height - inset < 320;
-    final meal =
-        ref.watch(recordMealTypeProvider) ??
-        suggestMealType(DateTime.now().hour);
+    void submit(bool again) =>
+        widget.onConfirm(_amountController.text.trim(), _meal, again);
     final summary = [
-      MealTypeChips.labelOf(t, meal),
+      MealTypeChips.labelOf(t, _meal),
       displayFoodName(t, food, isEn: isEn),
       if (amountValid) '${_amountController.text.trim()} ${s.gramUnit}',
     ].join(' · ');
@@ -153,38 +172,48 @@ class _FoodDetailSheetState extends ConsumerState<FoodDetailSheet> {
     // 统一弹层骨架（封顶 90% + 内容内滚 + 确认按钮常驻底部，真机走查：
     // 小屏/大字体/键盘下按钮不可被顶出）。
     return AppBottomSheet(
-      bottomBar: FilledButton(
-        onPressed: amountValid
-            ? () => widget.onConfirm(_amountController.text.trim())
-            : null,
-        style: FilledButton.styleFrom(
-          minimumSize: const Size.fromHeight(AppSpacing.s12),
-        ),
-        child: short
-            ? Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Flexible(
-                    child: Tooltip(
-                      message: summary,
-                      child: Text(
-                        summary,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Flexible(
-                    child: Text(
-                      s.confirm,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                ],
-              )
-            : Text(s.confirm, style: textStyles.textBase),
+      bottomBar: Row(
+        children: [
+          Expanded(
+            child: FilledButton(
+              onPressed: amountValid ? () => submit(false) : null,
+              style: FilledButton.styleFrom(
+                minimumSize: const Size.fromHeight(AppSpacing.s12),
+              ),
+              child: short
+                  ? Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Flexible(
+                          child: Tooltip(
+                            message: summary,
+                            child: Text(
+                              summary,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Flexible(
+                          child: Text(
+                            s.confirm,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ],
+                    )
+                  : Text(s.confirm, style: textStyles.textBase),
+            ),
+          ),
+          if (!short)
+            IconButton.filledTonal(
+              tooltip: t.record.page.addAnother,
+              icon: const Icon(Icons.playlist_add),
+              onPressed: amountValid ? () => submit(true) : null,
+            ),
+        ],
       ),
       content: Column(
         mainAxisSize: MainAxisSize.min,
@@ -234,6 +263,7 @@ class _FoodDetailSheetState extends ConsumerState<FoodDetailSheet> {
           // 可见描边 +「克」后缀，走查「看不出份量可点改」修复）。
           TextField(
             controller: _amountController,
+            onChanged: widget.onAmountChanged,
             textInputAction: TextInputAction.done,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             style: textStyles.textBase,
@@ -371,7 +401,10 @@ class _FoodDetailSheetState extends ConsumerState<FoodDetailSheet> {
           ],
           const SizedBox(height: AppSpacing.s2),
           // 餐次选择（优化点 2：默认按当前时间智能预判，可点选修改）。
-          const MealTypeChips(),
+          MealTypeChips(
+            value: _meal,
+            onChanged: (value) => setState(() => _meal = value),
+          ),
           const SizedBox(height: AppSpacing.s2),
           // 三大营养素供能比例三圆环（供能占比，非重量占比）。
           Text(t.record.foodDetail.macrosTitle, style: textStyles.textBase),
