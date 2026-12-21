@@ -172,6 +172,10 @@ void main() {
     // 组标题「账号与安全」与危险行（头卡加高后落在首屏外，先滚动）。
     await scrollTo(tester, find.text('账号与安全'));
     expect(find.text('账号与安全'), findsOneWidget);
+    await scrollTo(tester, find.text('账号管理'));
+    expect(find.text('删除账号'), findsNothing);
+    await tester.tap(find.text('账号管理'));
+    await tester.pumpAndSettle();
     await scrollTo(tester, find.text('删除账号'));
     expect(find.text('删除账号'), findsOneWidget);
 
@@ -311,6 +315,10 @@ void main() {
     adapter.stub('/auth/logout', StubResponse.json(200, <String, Object?>{}));
     await pumpSettings(tester);
 
+    await scrollTo(tester, find.text('账号管理'));
+    expect(find.text('删除账号'), findsNothing);
+    await tester.tap(find.text('账号管理'));
+    await tester.pumpAndSettle();
     await scrollTo(tester, find.text('删除账号'));
     await tester.tap(find.text('删除账号'));
     await tester.pump();

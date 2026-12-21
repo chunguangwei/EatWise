@@ -32,6 +32,7 @@ import 'package:eatwise/features/fasting/application/fasting_notification_texts.
 import 'package:eatwise/features/fasting/data/fasting_plan_sync.dart';
 import 'package:eatwise/features/fasting/presentation/fasting_timer_controller.dart';
 import 'package:eatwise/features/fasting/presentation/mini_signal_cards.dart';
+import 'package:eatwise/features/home/presentation/fold_companion.dart';
 import 'package:eatwise/features/legal/application/legal_providers.dart';
 import 'package:eatwise/features/legal/application/privacy_gate.dart';
 import 'package:eatwise/features/legal/data/privacy_consent_store.dart';
@@ -323,7 +324,10 @@ class _EatWiseAppState extends State<EatWiseApp> {
           // 系统任务切换器可见的 App 名，走 i18n（D-15）。
           onGenerateTitle: (context) => Translations.of(context).common.appName,
           routerConfig: _router,
-          builder: (context, child) => AppViewport(child: child!),
+          builder: (context, child) => AppViewport(
+            companion: FoldCompanion(router: _router),
+            child: child!,
+          ),
           theme: AppTheme.light(),
           darkTheme: AppTheme.dark(),
           themeMode: ref.watch(themeModeProvider),

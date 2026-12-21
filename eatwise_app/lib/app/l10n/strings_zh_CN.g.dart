@@ -892,6 +892,9 @@ class Translations$record$search$zh_CN {
 
 	// Translations
 
+	/// zh-CN: '搜索食物'
+	String get shortHint => '搜索食物';
+
 	/// zh-CN: '搜索食物（中文或英文）'
 	String get hint => '搜索食物（中文或英文）';
 
@@ -2491,6 +2494,9 @@ class Translations$settings$account$zh_CN {
 
 	/// zh-CN: '审批中心'
 	String get moderation => '审批中心';
+
+	/// zh-CN: '账号管理'
+	String get manageAccount => '账号管理';
 
 	/// zh-CN: '删除账号'
 	String get deleteAccount => '删除账号';
@@ -4986,6 +4992,7 @@ extension on Translations {
 			'record.entries.exercise' => '记运动',
 			'record.entries.comingSoon' => '即将上线，先用手动搜索记一笔吧',
 			'record.pending.banner' => ({required Object count}) => '还有 ${count} 条记录在路上，联网后自动同步',
+			'record.search.shortHint' => '搜索食物',
 			'record.search.hint' => '搜索食物（中文或英文）',
 			'record.search.empty' => '没找到？换个关键词试试',
 			'record.search.clear' => '清空搜索',
@@ -5344,9 +5351,9 @@ extension on Translations {
 			'fasting.widget.dueEatEnd' => ({required Object time}) => '${time} 进食截止',
 			'home.tab.home' => '首页',
 			'home.tab.record' => '记录',
-			'home.tab.data' => '数据',
 			_ => null,
 		} ?? switch (path) {
+			'home.tab.data' => '数据',
 			'home.tab.community' => '社区',
 			'home.tab.profile' => '我的',
 			'home.data.emptyTitle' => '数据曲线正在热身，多记几天它就跑起来啦。',
@@ -5582,6 +5589,7 @@ extension on Translations {
 			'settings.account.changePassword' => '修改密码',
 			'settings.account.contributions' => '我的贡献',
 			'settings.account.moderation' => '审批中心',
+			'settings.account.manageAccount' => '账号管理',
 			'settings.account.deleteAccount' => '删除账号',
 			'settings.account.deleteConfirmAction' => '确认删除',
 			'settings.account.deleteConfirmBody' => '删除后，你的手机号、基础资料、全部饮食/断食记录等个人数据将被物理删除，且不可恢复。申请后进入 7 天冷静期：冷静期内登录即视为撤销删除，第 7 天执行删除。',
@@ -5857,10 +5865,10 @@ extension on Translations {
 			'auth.login.toRegister' => '注册',
 			'auth.login.otherLoginMethods' => '其他登录方式',
 			'auth.logout' => '退出登录',
-			'auth.logoutConfirm' => '确定退出登录吗？未同步的记录会保留在本机。',
-			'auth.loggedOut' => '已退出登录',
 			_ => null,
 		} ?? switch (path) {
+			'auth.logoutConfirm' => '确定退出登录吗？未同步的记录会保留在本机。',
+			'auth.loggedOut' => '已退出登录',
 			'auth.register.title' => '注册',
 			'auth.register.subtitle' => '创建账号后即可开始使用',
 			'auth.register.usernameLabel' => '用户名',

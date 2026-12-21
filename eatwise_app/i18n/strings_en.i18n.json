@@ -222,6 +222,7 @@
       "banner": "${count} record(s) still on the way — will sync when online"
     },
     "search": {
+      "shortHint": "Search foods",
       "hint": "Search foods (Chinese or English)",
       "empty": "No match? Try another keyword",
       "clear": "Clear search",
@@ -985,6 +986,7 @@
       "changePassword": "Change password",
       "contributions": "My contributions",
       "moderation": "Review Center",
+      "manageAccount": "Manage account",
       "deleteAccount": "Delete account",
       "deleteConfirmAction": "Confirm deletion",
       "deleteConfirmBody": "After deletion, your phone number, profile, and all meal/fasting records will be permanently erased and cannot be recovered. Your request starts a 7-day cooling-off period: signing in during this period cancels the deletion, and your data is erased on day 7.",

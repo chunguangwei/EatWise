@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:drift/drift.dart' show Value;
 import 'package:eatwise/app/l10n/strings.g.dart';
 import 'package:eatwise/core/network/api_exception.dart';
@@ -89,6 +91,39 @@ void main() {
     );
     await tester.pump();
   }
+
+  testWidgets('短横屏键盘上方保留食物、份量和确认操作', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(844, 390);
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          nutritionGoalProvider.overrideWithValue(goal),
+          userMeProvider.overrideWith((ref) => Future<UserMeView?>.value()),
+        ],
+        child: TranslationProvider(
+          child: MaterialApp(theme: AppTheme.light(), home: const Scaffold()),
+        ),
+      ),
+    );
+    unawaited(
+      showFoodDetailSheet(
+        context: tester.element(find.byType(Scaffold)),
+        food: food,
+        onConfirm: (_) {},
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(TextField));
+    await tester.pump();
+    tester.testTextInput.enterText('120');
+    tester.view.viewInsets = const FakeViewPadding(bottom: 240);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('白米饭 · 120 克'), findsOneWidget);
+    expect(tester.getRect(find.text('确认记录')).bottom, lessThanOrEqualTo(150));
+    await tester.pumpWidget(const SizedBox());
+  });
 
   testWidgets('超长份量输入不崩溃且不可确认', (tester) async {
     await pumpSheet(tester, onConfirm: (_) {});

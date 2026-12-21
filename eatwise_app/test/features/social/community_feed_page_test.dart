@@ -94,6 +94,23 @@ void main() {
     await unmount(tester);
   });
 
+  testWidgets('宽屏按帖子身份切换详情', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(1024, 760);
+    addTearDown(tester.view.reset);
+    api.posts = [
+      stubPost(id: 'a', text: '第一篇'),
+      stubPost(id: 'b', text: '第二篇'),
+    ];
+    await pumpFeed(tester);
+    expect(find.byKey(const ValueKey('a')), findsOneWidget);
+    await tester.tap(find.text('第二篇'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('b')), findsOneWidget);
+    expect(find.byKey(const ValueKey('a')), findsNothing);
+    await unmount(tester);
+  });
+
   testWidgets('成功流：昵称/相对时间/连续天数徽章/点赞计数/举报入口', (tester) async {
     api.posts = <ServerPost>[
       stubPost(id: 'p1', text: '第 7 天，完成！', streakDaysAtPost: 7, likeCount: 4),

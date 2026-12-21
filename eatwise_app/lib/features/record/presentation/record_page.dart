@@ -215,6 +215,7 @@ class _RecordPageState extends ConsumerState<RecordPage> {
     }
     _syncFailureTimer?.cancel();
     unawaited(_syncFailureSub?.cancel());
+    _undoTimer?.cancel();
     _searchController.dispose();
     _amountController.dispose();
     _searchFocusNode.dispose();
@@ -242,6 +243,19 @@ class _RecordPageState extends ConsumerState<RecordPage> {
         },
       ),
     );
+  }
+
+  void _selectFood(Food food) {
+    if (_confirming || ref.read(recordSelectedFoodProvider)?.id == food.id) {
+      return;
+    }
+    _stepCount++;
+    _searchFocusNode.unfocus();
+    ref.read(recordSelectedFoodProvider.notifier).state = food;
+    ref.read(recordAmountTextProvider.notifier).state = '';
+    _amountController.clear();
+    ref.read(recordLowConfidenceProvider.notifier).state = false;
+    ref.read(recordEntrySourceProvider.notifier).state = EntrySource.manual;
   }
 
   /// 三入口点击（§3.3 record_entry_click；更新 flow 最终入口）。
@@ -276,6 +290,13 @@ class _RecordPageState extends ConsumerState<RecordPage> {
   }
 
   bool _confirming = false;
+  Timer? _undoTimer;
+  VoidCallback? _undoLatest;
+  void _dismissUndo() {
+    _undoTimer?.cancel();
+    setState(() => _undoLatest = null);
+  }
+
   int? _failedDraftRevision;
 
   Future<void> _doConfirm(RecordStrings s) async {
@@ -378,19 +399,16 @@ class _RecordPageState extends ConsumerState<RecordPage> {
     }
     // 连续入账：新吐司顶替旧的（不排队），与饮水流一致（D-11）。
     messenger.hideCurrentSnackBar();
-    messenger.showSnackBar(
-      SnackBar(
-        content: Text(s.toastRecorded),
-        duration: repo.undoWindow,
-        // D-11 撤销窗 10 秒：Flutter ≥3.44 带 action 的 SnackBar 默认
-        // persist=true（不自动消失），必须显式置 false。
-        persist: false,
-        action: SnackBarAction(
-          label: s.toastUndo,
-          onPressed: () => unawaited(_undo(repo, entry.localId, s)),
-        ),
-      ),
-    );
+    _undoTimer?.cancel();
+    setState(() {
+      _undoLatest = () {
+        _dismissUndo();
+        if (identical(repo, ref.read(recordRepositoryProvider))) {
+          unawaited(_undo(repo, entry.localId, s));
+        }
+      };
+    });
+    _undoTimer = Timer(repo.undoWindow, _dismissUndo);
   }
 
   /// D-11 撤销：撤回该条（乐观更新回滚）。
@@ -523,14 +541,24 @@ class _RecordPageState extends ConsumerState<RecordPage> {
           builder: (context, constraints) {
             // 高度受限（小屏 / 键盘弹起 / 结果卡展开）时隐藏饮水·体重轻量区，
             // 保证记录主流程（搜索 → 结果卡 → 确认）不溢出（〔假设〕阈值 560）。
+            final undoVisible =
+                _undoLatest != null &&
+                (!keyboardVisible ||
+                    constraints.maxHeight >= 250 && selected == null);
+            final shortLog = undoVisible && constraints.maxHeight < 530;
             final compactInput =
                 keyboardVisible &&
                 constraints.maxHeight < 180 &&
                 constraints.maxWidth >= 480 &&
                 selected == null;
             final sideBySide =
-                constraints.maxWidth >= 720 &&
+                constraints.maxWidth >= 700 &&
+                constraints.maxHeight >= 280 &&
                 MediaQuery.textScalerOf(context).scale(16) <= 21;
+            final inlineDetails =
+                sideBySide &&
+                MediaQuery.sizeOf(context).height >= 640 &&
+                !_confirming;
             final showLightSection =
                 constraints.maxHeight >= 560 &&
                 MediaQuery.textScalerOf(context).scale(14) <= 18;
@@ -542,7 +570,9 @@ class _RecordPageState extends ConsumerState<RecordPage> {
                       : selected == null
                       ? 140.0
                       : 252.0)
-                : (pendingCount > 0 ? 480.0 : 380.0);
+                : shortLog
+                ? 310.0
+                : (pendingCount > 0 ? 480.0 : 380.0) + (undoVisible ? 56 : 0);
             return SingleChildScrollView(
               primary: false,
               child: SizedBox(
@@ -574,8 +604,22 @@ class _RecordPageState extends ConsumerState<RecordPage> {
                             focusNode: _searchFocusNode,
                             style: textStyles.textBase,
                             decoration: InputDecoration(
-                              hintText: s.searchHint,
-                              prefixIcon: const Icon(Icons.search),
+                              hintText:
+                                  compactInput || constraints.maxWidth < 420
+                                  ? t.record.search.shortHint
+                                  : s.searchHint,
+                              prefixIcon: keyboardVisible
+                                  ? IconButton(
+                                      icon: const Icon(
+                                        Icons.keyboard_hide_outlined,
+                                      ),
+                                      tooltip: MaterialLocalizations.of(
+                                        context,
+                                      ).closeButtonTooltip,
+                                      onPressed: () =>
+                                          FocusScope.of(context).unfocus(),
+                                    )
+                                  : const Icon(Icons.search),
                               // 一键清空（走查 B-4）：输入非空时出现。
                               suffixIcon: _searchController.text.isEmpty
                                   ? null
@@ -612,6 +656,30 @@ class _RecordPageState extends ConsumerState<RecordPage> {
                       ),
                     ),
                     const SizedBox(height: AppSpacing.s2),
+                    if (undoVisible)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        child: Row(
+                          children: [
+                            Icon(
+                              Icons.check_circle_outline,
+                              color: colors.actionPrimary,
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Semantics(
+                                liveRegion: true,
+                                child: Text(s.toastRecorded),
+                              ),
+                            ),
+                            TextButton(
+                              onPressed: _undoLatest,
+                              child: Text(s.toastUndo),
+                            ),
+                            CloseButton(onPressed: _dismissUndo),
+                          ],
+                        ),
+                      ),
                     // 「待同步 N 条」可见入口：点击等待真实同步结果。
                     if (pendingCount > 0 && !keyboardVisible)
                       Padding(
@@ -678,7 +746,7 @@ class _RecordPageState extends ConsumerState<RecordPage> {
                     // 提升视觉权重，其余三格保持原样。
                     // 键盘弹起时整行让位结果卡主流程（小屏 + 键盘下非 flex 兄弟
                     // 会挤压结果卡把确认按钮顶出屏，真机走查）。
-                    if (!keyboardVisible)
+                    if (!keyboardVisible && !shortLog)
                       Padding(
                         padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
                         child: _EntryActions(
@@ -730,7 +798,10 @@ class _RecordPageState extends ConsumerState<RecordPage> {
                           ],
                         ),
                       ),
-                    if (showLightSection && !keyboardVisible)
+                    if (showLightSection &&
+                        !keyboardVisible &&
+                        !undoVisible &&
+                        selected == null)
                       const LightRecordSection(),
                     Expanded(
                       child: Flex(
@@ -753,7 +824,9 @@ class _RecordPageState extends ConsumerState<RecordPage> {
                                 final todayEntries =
                                     ref.watch(todayEntriesProvider).value ??
                                     const <FoodEntry>[];
-                                if (queryEmpty && todayEntries.isNotEmpty) {
+                                if (queryEmpty &&
+                                    todayEntries.isNotEmpty &&
+                                    !(sideBySide && selected != null)) {
                                   return TodayMealList(entries: todayEntries);
                                 }
                                 if (foods.isEmpty) {
@@ -809,6 +882,21 @@ class _RecordPageState extends ConsumerState<RecordPage> {
                                     }
                                     final food = foods[index];
                                     return ListTile(
+                                      selected: selected?.id == food.id,
+                                      selectedTileColor: colors.actionPrimary
+                                          .withValues(alpha: .10),
+                                      trailing: inlineDetails
+                                          ? IconButton(
+                                              icon: const Icon(
+                                                Icons.info_outline,
+                                              ),
+                                              tooltip: MaterialLocalizations.of(
+                                                context,
+                                              ).moreButtonTooltip,
+                                              onPressed: () =>
+                                                  _openFoodDetail(food),
+                                            )
+                                          : null,
                                       title: Row(
                                         children: <Widget>[
                                           Flexible(
@@ -857,7 +945,9 @@ class _RecordPageState extends ConsumerState<RecordPage> {
                                           color: colors.textSecondary,
                                         ),
                                       ),
-                                      onTap: () => _openFoodDetail(food),
+                                      onTap: inlineDetails
+                                          ? () => _selectFood(food)
+                                          : () => _openFoodDetail(food),
                                     );
                                   },
                                 );
@@ -883,8 +973,14 @@ class _RecordPageState extends ConsumerState<RecordPage> {
                             // 高，页面 Column 溢出、按钮随内容滚出卡可视区
                             // （360x640+键盘复现）。
                             Flexible(
-                              flex: sideBySide ? 1 : 3,
+                              flex: sideBySide
+                                  ? 1
+                                  : (keyboardVisible &&
+                                            constraints.maxHeight > 410
+                                        ? 7
+                                        : 3),
                               child: _SelectedFoodCard(
+                                compact: keyboardVisible,
                                 food: selected,
                                 isEn: isEn,
                                 amountController: _amountController,
@@ -1137,6 +1233,7 @@ class _EntryCard extends StatelessWidget {
 /// 可编辑结果卡：食物名 + 份量编辑 + 营养实时重算 + 确认按钮。
 class _SelectedFoodCard extends ConsumerWidget {
   const _SelectedFoodCard({
+    required this.compact,
     required this.food,
     required this.isEn,
     required this.amountController,
@@ -1147,6 +1244,7 @@ class _SelectedFoodCard extends ConsumerWidget {
     required this.shadows,
   });
 
+  final bool compact;
   final Food food;
   final bool isEn;
   final TextEditingController amountController;
@@ -1171,8 +1269,8 @@ class _SelectedFoodCard extends ConsumerWidget {
     final amountValid = parsedAmount != null && parsedAmount > 0;
 
     return Container(
-      margin: const EdgeInsets.all(AppSpacing.s4),
-      padding: const EdgeInsets.all(AppSpacing.s4),
+      margin: EdgeInsets.all(compact ? 8 : 16),
+      padding: EdgeInsets.all(compact ? 10 : 16),
       decoration: BoxDecoration(
         color: colors.bgSecondary,
         borderRadius: radii.rLg,
@@ -1215,7 +1313,7 @@ class _SelectedFoodCard extends ConsumerWidget {
                     children: <Widget>[
                       Expanded(
                         child: Text(
-                          isEn ? food.nameEn : food.nameZh,
+                          displayFoodName(t, food, isEn: isEn),
                           style: textStyles.textLg,
                         ),
                       ),
@@ -1245,6 +1343,8 @@ class _SelectedFoodCard extends ConsumerWidget {
                         ref.read(recordAmountTextProvider.notifier).state =
                             value,
                   ),
+                  const SizedBox(height: AppSpacing.s2),
+                  const MealTypeChips(),
                   const SizedBox(height: AppSpacing.s2),
                   // 份量修改 → 营养换算实时更新（US-3.1）。
                   if (nutrition != null)
@@ -1277,8 +1377,7 @@ class _SelectedFoodCard extends ConsumerWidget {
                       ],
                     ),
                   const SizedBox(height: AppSpacing.s2),
-                  // 餐次选择（优化点 2：默认按当前时间智能预判，可点选修改）。
-                  const MealTypeChips(),
+
                   if (saveFailed)
                     Semantics(
                       liveRegion: true,

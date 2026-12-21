@@ -322,6 +322,30 @@ void main() {
     await settleUi(tester);
   });
 
+  testWidgets('大屏点击列表在右侧编辑，缩窄保留输入', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(980, 820);
+    addTearDown(tester.view.reset);
+    await pumpPage(tester);
+    await tester.enterText(find.byType(TextField).first, '米饭');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('白米饭'));
+    await tester.pumpAndSettle();
+    expect(find.byType(BottomSheet), findsNothing);
+    final field = find.byType(EditableText).last;
+    expect(tester.getRect(field).left, greaterThan(490));
+    await tester.tap(field);
+    await tester.pump();
+    final state = tester.state<EditableTextState>(field);
+    tester.testTextInput.enterText('125');
+    tester.view.physicalSize = const Size(420, 820);
+    await tester.pumpAndSettle();
+    expect(tester.state<EditableTextState>(field), same(state));
+    expect(state.widget.controller.text, '125');
+    expect(state.widget.focusNode.hasFocus, isTrue);
+    await settleUi(tester);
+  });
+
   testWidgets('主流程：搜索 → 份量重算 → 确认入账 → 撤销撤回', (tester) async {
     await pumpPage(tester);
 

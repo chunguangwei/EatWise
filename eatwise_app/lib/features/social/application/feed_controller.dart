@@ -48,7 +48,7 @@ final class FeedState {
     this.hasMore = false,
     this.nextCursor,
     this.loadingMore = false,
-    this.errorMessage,
+    this.error,
   });
 
   final FeedStatus status;
@@ -57,8 +57,8 @@ final class FeedState {
   final String? nextCursor;
   final bool loadingMore;
 
-  /// 错误态说明（服务端本地化 message，可直接上屏）。
-  final String? errorMessage;
+  /// Resolve transport errors in the current locale at render time.
+  final ApiException? error;
 
   FeedState copyWith({
     FeedStatus? status,
@@ -67,7 +67,7 @@ final class FeedState {
     String? nextCursor,
     bool clearCursor = false,
     bool? loadingMore,
-    String? errorMessage,
+    ApiException? error,
     bool clearError = false,
   }) {
     return FeedState(
@@ -76,7 +76,7 @@ final class FeedState {
       hasMore: hasMore ?? this.hasMore,
       nextCursor: clearCursor ? null : (nextCursor ?? this.nextCursor),
       loadingMore: loadingMore ?? this.loadingMore,
-      errorMessage: clearError ? null : (errorMessage ?? this.errorMessage),
+      error: clearError ? null : (error ?? this.error),
     );
   }
 }
@@ -159,7 +159,7 @@ final class FeedController extends Notifier<FeedState> {
       );
     } on ApiException catch (e) {
       if (!_isCurrent(context)) return;
-      state = FeedState(status: FeedStatus.error, errorMessage: e.message);
+      state = FeedState(status: FeedStatus.error, error: e);
     }
   }
 

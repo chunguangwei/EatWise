@@ -577,6 +577,7 @@ class _Translations$record$search$en extends Translations$record$search$zh_CN {
 	final TranslationsEn _root; // ignore: unused_field
 
 	// Translations
+	@override String get shortHint => 'Search foods';
 	@override String get hint => 'Search foods (Chinese or English)';
 	@override String get empty => 'No match? Try another keyword';
 	@override String get clear => 'Clear search';
@@ -1382,6 +1383,7 @@ class _Translations$settings$account$en extends Translations$settings$account$zh
 	@override String get changePassword => 'Change password';
 	@override String get contributions => 'My contributions';
 	@override String get moderation => 'Review Center';
+	@override String get manageAccount => 'Manage account';
 	@override String get deleteAccount => 'Delete account';
 	@override String get deleteConfirmAction => 'Confirm deletion';
 	@override String get deleteConfirmBody => 'After deletion, your phone number, profile, and all meal/fasting records will be permanently erased and cannot be recovered. Your request starts a 7-day cooling-off period: signing in during this period cancels the deletion, and your data is erased on day 7.';
@@ -2766,6 +2768,7 @@ extension on TranslationsEn {
 			'record.entries.exercise' => 'Exercise',
 			'record.entries.comingSoon' => 'Coming soon — search manually to log for now',
 			'record.pending.banner' => ({required Object count}) => '${count} record(s) still on the way — will sync when online',
+			'record.search.shortHint' => 'Search foods',
 			'record.search.hint' => 'Search foods (Chinese or English)',
 			'record.search.empty' => 'No match? Try another keyword',
 			'record.search.clear' => 'Clear search',
@@ -3124,9 +3127,9 @@ extension on TranslationsEn {
 			'fasting.widget.dueEatEnd' => ({required Object time}) => 'Window ends ${time}',
 			'home.tab.home' => 'Home',
 			'home.tab.record' => 'Log',
-			'home.tab.data' => 'Stats',
 			_ => null,
 		} ?? switch (path) {
+			'home.tab.data' => 'Stats',
 			'home.tab.community' => 'Community',
 			'home.tab.profile' => 'Me',
 			'home.data.emptyTitle' => 'Your trends are warming up — log a few days to get them moving.',
@@ -3362,6 +3365,7 @@ extension on TranslationsEn {
 			'settings.account.changePassword' => 'Change password',
 			'settings.account.contributions' => 'My contributions',
 			'settings.account.moderation' => 'Review Center',
+			'settings.account.manageAccount' => 'Manage account',
 			'settings.account.deleteAccount' => 'Delete account',
 			'settings.account.deleteConfirmAction' => 'Confirm deletion',
 			'settings.account.deleteConfirmBody' => 'After deletion, your phone number, profile, and all meal/fasting records will be permanently erased and cannot be recovered. Your request starts a 7-day cooling-off period: signing in during this period cancels the deletion, and your data is erased on day 7.',
@@ -3637,10 +3641,10 @@ extension on TranslationsEn {
 			'auth.login.toRegister' => 'Sign up',
 			'auth.login.otherLoginMethods' => 'Other sign-in methods',
 			'auth.logout' => 'Sign out',
-			'auth.logoutConfirm' => 'Sign out now? Unsynced records stay on this device.',
-			'auth.loggedOut' => 'Signed out',
 			_ => null,
 		} ?? switch (path) {
+			'auth.logoutConfirm' => 'Sign out now? Unsynced records stay on this device.',
+			'auth.loggedOut' => 'Signed out',
 			'auth.register.title' => 'Sign up',
 			'auth.register.subtitle' => 'Create an account to get started',
 			'auth.register.usernameLabel' => 'Username',

@@ -222,6 +222,7 @@
       "banner": "还有 ${count} 条记录在路上，联网后自动同步"
     },
     "search": {
+      "shortHint": "搜索食物",
       "hint": "搜索食物（中文或英文）",
       "empty": "没找到？换个关键词试试",
       "clear": "清空搜索",
@@ -984,6 +985,7 @@
       "changePassword": "修改密码",
       "contributions": "我的贡献",
       "moderation": "审批中心",
+      "manageAccount": "账号管理",
       "deleteAccount": "删除账号",
       "deleteConfirmAction": "确认删除",
       "deleteConfirmBody": "删除后，你的手机号、基础资料、全部饮食/断食记录等个人数据将被物理删除，且不可恢复。申请后进入 7 天冷静期：冷静期内登录即视为撤销删除，第 7 天执行删除。",

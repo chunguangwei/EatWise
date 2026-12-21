@@ -46,7 +46,7 @@ void main() {
     controller();
     await settle();
     expect(state().status, FeedStatus.error);
-    expect(state().errorMessage, isNotEmpty);
+    expect(state().error, same(networkException));
 
     api.feedError = null;
     api.posts = <ServerPost>[stubPost(id: 'p1')];

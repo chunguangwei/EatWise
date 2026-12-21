@@ -116,7 +116,12 @@ void main() {
     await tester.enterText(find.byType(TextField).first, '米饭');
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
-    await tester.tap(find.text('白米饭'));
+    await tester.tap(
+      find.descendant(
+        of: find.widgetWithText(ListTile, '白米饭'),
+        matching: find.byIcon(Icons.info_outline),
+      ),
+    );
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.text('数据有误？告诉我们'), findsOneWidget);

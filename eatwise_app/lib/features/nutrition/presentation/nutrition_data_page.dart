@@ -99,9 +99,16 @@ class _NutritionDataPageState extends ConsumerState<NutritionDataPage> {
           page: 'analytics',
           child: AdaptiveSections(
             padding: const EdgeInsets.all(AppSpacing.s4),
-            primary: <Widget>[
-              const DateSwitcher(),
+            header: [
+              Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 440),
+                  child: const DateSwitcher(),
+                ),
+              ),
               const SizedBox(height: AppSpacing.s4),
+            ],
+            primary: <Widget>[
               DailyEnergyCard(
                 intakeKcal: intake != null && intake.entryCount > 0
                     ? intake.kcal
