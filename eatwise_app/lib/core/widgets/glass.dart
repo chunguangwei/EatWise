@@ -90,26 +90,55 @@ class GlassPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).extension<AppColors>()!;
-    final panel = Container(
+    final solid =
+        MediaQuery.highContrastOf(context) ||
+        MediaQuery.accessibleNavigationOf(context);
+    final radius = borderRadius ?? BorderRadius.zero;
+    final base = tint ?? colors.bgSecondary;
+    final panel = DecoratedBox(
       decoration: BoxDecoration(
-        color:
-            tint ??
-            colors.bgSecondary.withValues(alpha: AppGlass.tintOpacity(colors)),
-        borderRadius: borderRadius,
+        borderRadius: radius,
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: solid
+              ? [colors.bgSecondary, colors.bgSecondary]
+              : [
+                  base.withValues(alpha: .94),
+                  Color.lerp(
+                    base,
+                    colors.brandPrimary,
+                    .045,
+                  )!.withValues(alpha: .78),
+                  base.withValues(alpha: .9),
+                ],
+        ),
         border: topHighlight
-            ? Border(top: BorderSide(color: AppGlass.highlight(colors)))
+            ? Border.all(
+                color: solid
+                    ? colors.textSecondary
+                    : AppGlass.highlight(colors),
+              )
             : null,
       ),
       child: child,
     );
-    return ClipRRect(
-      borderRadius: borderRadius ?? BorderRadius.zero,
-      child: BackdropFilter(
-        filter: ImageFilter.blur(
-          sigmaX: AppGlass.blurSigma,
-          sigmaY: AppGlass.blurSigma,
-        ),
-        child: panel,
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: radius,
+        boxShadow: Theme.of(context).extension<AppShadows>()!.shadowMd,
+      ),
+      child: ClipRRect(
+        borderRadius: radius,
+        child: solid
+            ? panel
+            : BackdropFilter(
+                filter: ImageFilter.blur(
+                  sigmaX: AppGlass.blurSigma,
+                  sigmaY: AppGlass.blurSigma,
+                ),
+                child: panel,
+              ),
       ),
     );
   }

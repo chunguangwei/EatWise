@@ -10,6 +10,7 @@ import 'package:eatwise/core/theme/app_radii.dart';
 import 'package:eatwise/core/theme/app_shadows.dart';
 import 'package:eatwise/core/theme/app_spacing.dart';
 import 'package:eatwise/core/theme/app_text_styles.dart';
+import 'package:eatwise/core/widgets/adaptive_layout.dart';
 import 'package:eatwise/core/widgets/arc_gauge.dart';
 import 'package:eatwise/core/widgets/glass.dart';
 import 'package:eatwise/features/fasting/application/fasting_notification_texts.dart';
@@ -280,10 +281,14 @@ class _TimerBody extends ConsumerWidget {
 
     // 首页主体滚动区（包进 ScrollDepthTracker 前先成型，避免整棵子树
     // 只因包裹而重缩进）。
-    final body = ListView(
-      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s4),
-      children: <Widget>[
-        const SizedBox(height: AppSpacing.s4),
+    final body = AdaptiveSections(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.s4,
+        AppSpacing.s4,
+        AppSpacing.s4,
+        0,
+      ),
+      primary: <Widget>[
         // 顶部：问候语（按时段，设计稿 §5.3）+ 方案标签。
         Text(
           _greeting(t, toLocal(snapshot.nowUtc, location).hour),
@@ -575,6 +580,8 @@ class _TimerBody extends ConsumerWidget {
             ),
           ),
         const SizedBox(height: AppSpacing.s4),
+      ],
+      secondary: <Widget>[
         Align(
           alignment: Alignment.centerLeft,
           child: StreakBanner(currentStreak: streak.currentStreak),

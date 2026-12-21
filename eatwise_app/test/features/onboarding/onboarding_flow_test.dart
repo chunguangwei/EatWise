@@ -419,7 +419,12 @@ void main() {
     await tester.scrollUntilVisible(
       find.text('断食方案'),
       120,
-      scrollable: find.byType(Scrollable).first,
+      scrollable: find
+          .descendant(
+            of: find.byType(ListView),
+            matching: find.byType(Scrollable),
+          )
+          .first,
     );
     await pumpFrames(tester);
     await tester.tap(find.text('断食方案'));
@@ -472,7 +477,12 @@ void main() {
     await tester.scrollUntilVisible(
       find.text('断食方案'),
       120,
-      scrollable: find.byType(Scrollable).first,
+      scrollable: find
+          .descendant(
+            of: find.byType(ListView),
+            matching: find.byType(Scrollable),
+          )
+          .first,
     );
     await pumpFrames(tester);
     await tester.tap(find.text('断食方案'));

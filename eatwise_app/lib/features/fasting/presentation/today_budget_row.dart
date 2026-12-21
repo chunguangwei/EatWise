@@ -73,13 +73,15 @@ class TodayMetricGrid extends ConsumerWidget {
         final textScale = MediaQuery.textScalerOf(context).scale(14) / 14;
         final twoColumns = constraints.maxWidth >= 240 * textScale;
         if (twoColumns) {
-          return Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              Expanded(child: exerciseCard),
-              const SizedBox(width: AppSpacing.s3),
-              Expanded(child: stepsCard),
-            ],
+          return IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                Expanded(child: exerciseCard),
+                const SizedBox(width: AppSpacing.s3),
+                Expanded(child: stepsCard),
+              ],
+            ),
           );
         }
         return Column(

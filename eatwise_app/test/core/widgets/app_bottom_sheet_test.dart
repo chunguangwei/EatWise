@@ -108,6 +108,41 @@ void main() {
     contributionStatus: null,
   );
 
+  testWidgets('横屏键盘和多行操作区共存时可滚到最后一个按钮', (tester) async {
+    await pumpSmall(tester, const SizedBox.shrink(), keyboard: false);
+    tester.view.physicalSize = const Size(720, 320);
+    tester.view.viewInsets = const FakeViewPadding(bottom: 200);
+    final context = tester.element(find.byType(Scaffold));
+    var tapped = false;
+    final dismissed = showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (_) => AppBottomSheet(
+        content: const Text('正文'),
+        bottomBar: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const SizedBox(height: 100, child: Text('操作说明')),
+            FilledButton(
+              onPressed: () => tapped = true,
+              child: const Text('保存'),
+            ),
+          ],
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final save = find.text('保存');
+    await tester.ensureVisible(save);
+    await tester.pumpAndSettle();
+    await tester.tap(save);
+    expect(tapped, isTrue);
+    expect(tester.getRect(save).bottom, lessThanOrEqualTo(120));
+    Navigator.of(context).pop();
+    await tester.pumpAndSettle();
+    await dismissed;
+  });
+
   testWidgets('AppBottomSheet 骨架：超高内容封顶内滚，动作按钮常驻且可点', (tester) async {
     var tapped = 0;
     await pumpSmall(

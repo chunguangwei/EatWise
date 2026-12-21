@@ -517,382 +517,440 @@ class _RecordPageState extends ConsumerState<RecordPage> {
           builder: (context, constraints) {
             // 高度受限（小屏 / 键盘弹起 / 结果卡展开）时隐藏饮水·体重轻量区，
             // 保证记录主流程（搜索 → 结果卡 → 确认）不溢出（〔假设〕阈值 560）。
+            final sideBySide =
+                constraints.maxWidth >= 720 &&
+                MediaQuery.textScalerOf(context).scale(16) <= 21;
             final showLightSection =
                 constraints.maxHeight >= 560 &&
                 MediaQuery.textScalerOf(context).scale(14) <= 18;
-            return Column(
-              children: <Widget>[
-                // 「待同步 N 条」可见入口：点击等待真实同步结果。
-                if (pendingCount > 0 && !keyboardVisible)
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(
-                      AppSpacing.s4,
-                      AppSpacing.s2,
-                      AppSpacing.s4,
-                      0,
-                    ),
-                    child: Semantics(
-                      button: true,
-                      label: s.pendingBanner(pendingCount),
-                      child: Material(
-                        color: colors.bgSecondary,
-                        borderRadius: radii.rMd,
-                        child: InkWell(
-                          borderRadius: radii.rMd,
-                          onTap: _manualSyncBusy ? null : _retryPending,
-                          child: Container(
-                            constraints: const BoxConstraints(minHeight: 48),
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: AppSpacing.s4,
-                              vertical: AppSpacing.s3,
-                            ),
-                            child: Row(
-                              children: <Widget>[
-                                if (_manualSyncBusy)
-                                  SizedBox(
-                                    width: 24,
-                                    height: 24,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2,
-                                      color: colors.brandAccent,
-                                    ),
-                                  )
-                                else
-                                  Icon(
-                                    Icons.cloud_upload_rounded,
-                                    color: colors.brandAccent,
-                                  ),
-                                const SizedBox(width: AppSpacing.s2),
-                                Expanded(
-                                  child: Text(
-                                    s.pendingBanner(pendingCount),
-                                    style: textStyles.textSm.copyWith(
-                                      color: colors.textPrimary,
-                                    ),
-                                  ),
+            // Keep the same scroll ancestor across rotation so the active
+            // TextField retains its IME connection even in tabletop mode.
+            final minimumHeight = keyboardVisible
+                ? (selected == null ? 140.0 : 252.0)
+                : (pendingCount > 0 ? 480.0 : 380.0);
+            return SingleChildScrollView(
+              primary: false,
+              child: SizedBox(
+                height: constraints.maxHeight.clamp(
+                  minimumHeight,
+                  double.infinity,
+                ),
+                child: Column(
+                  children: <Widget>[
+                    // 「待同步 N 条」可见入口：点击等待真实同步结果。
+                    if (pendingCount > 0 && !keyboardVisible)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(
+                          AppSpacing.s4,
+                          AppSpacing.s2,
+                          AppSpacing.s4,
+                          0,
+                        ),
+                        child: Semantics(
+                          button: true,
+                          label: s.pendingBanner(pendingCount),
+                          child: Material(
+                            color: colors.bgSecondary,
+                            borderRadius: radii.rMd,
+                            child: InkWell(
+                              borderRadius: radii.rMd,
+                              onTap: _manualSyncBusy ? null : _retryPending,
+                              child: Container(
+                                constraints: const BoxConstraints(
+                                  minHeight: 48,
                                 ),
-                              ],
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: AppSpacing.s4,
+                                  vertical: AppSpacing.s3,
+                                ),
+                                child: Row(
+                                  children: <Widget>[
+                                    if (_manualSyncBusy)
+                                      SizedBox(
+                                        width: 24,
+                                        height: 24,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2,
+                                          color: colors.brandAccent,
+                                        ),
+                                      )
+                                    else
+                                      Icon(
+                                        Icons.cloud_upload_rounded,
+                                        color: colors.brandAccent,
+                                      ),
+                                    const SizedBox(width: AppSpacing.s2),
+                                    Expanded(
+                                      child: Text(
+                                        s.pendingBanner(pendingCount),
+                                        style: textStyles.textSm.copyWith(
+                                          color: colors.textPrimary,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
                             ),
                           ),
                         ),
                       ),
+                    // 五入口（D-16 + 扫码扩充 + 记运动）：拍照识别 / 语音录入 /
+                    // 常吃复用 / 扫码记 / 记运动（无 GMS 设备手动兜底，设备级纯本地）。
+                    // 入口标签 2–3 字，同排四卡（Expanded 均分）在 ≥320px 宽屏不拥挤，
+                    // 故不放搜索框右侧图标（与三入口同排样式，层级一致）。
+                    // 薄荷走查 P2：拍照记为最高频 AI 入口，主色描边 + 浅主色底
+                    // 提升视觉权重，其余三格保持原样。
+                    // 键盘弹起时整行让位结果卡主流程（小屏 + 键盘下非 flex 兄弟
+                    // 会挤压结果卡把确认按钮顶出屏，真机走查）。
+                    if (!keyboardVisible)
+                      Padding(
+                        padding: const EdgeInsets.all(AppSpacing.s4),
+                        child: _EntryActions(
+                          children: <Widget>[
+                            _EntryCard(
+                              icon: Icons.photo_camera_rounded,
+                              label: s.entryPhoto,
+                              highlighted: true,
+                              onTap: () => _onEntryTap(
+                                'camera',
+                                () => unawaited(
+                                  startPhotoRecognition(context, ref),
+                                ),
+                              ),
+                            ),
+                            _EntryCard(
+                              icon: Icons.mic_none_rounded,
+                              label: s.entryVoice,
+                              onTap: () => _onEntryTap(
+                                'voice',
+                                () => unawaited(startVoiceInput(context, ref)),
+                              ),
+                            ),
+                            _EntryCard(
+                              icon: Icons.favorite_border_rounded,
+                              label: s.entryFrequent,
+                              onTap: () => _onEntryTap(
+                                'frequent',
+                                () => unawaited(startFrequentPick(context)),
+                              ),
+                            ),
+                            _EntryCard(
+                              icon: Icons.qr_code_scanner_rounded,
+                              label: BarcodeStrings.of(context).entry,
+                              onTap: () => _onEntryTap(
+                                'barcode',
+                                () => unawaited(startBarcodeScan(context, ref)),
+                              ),
+                            ),
+                            // 记运动（无 GMS 设备手动兜底；设备级纯本地不上行）。
+                            _EntryCard(
+                              icon: Icons.directions_run_rounded,
+                              label: s.entryExercise,
+                              onTap: () => _onEntryTap(
+                                'exercise',
+                                () => unawaited(startExerciseLog(context, ref)),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    if (showLightSection && !keyboardVisible)
+                      const LightRecordSection(),
+                    // Keep the entire search subtree stable when keyboard avoidance
+                    // removes entry cards or sync updates insert another Padding.
+                    // A key on TextField alone cannot preserve its editing connection
+                    // if its unkeyed parent is matched to a different sibling.
+                    Padding(
+                      key: const ValueKey('record-search'),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.s4,
+                      ),
+                      child: TextField(
+                        controller: _searchController,
+                        focusNode: _searchFocusNode,
+                        style: textStyles.textBase,
+                        decoration: InputDecoration(
+                          hintText: s.searchHint,
+                          prefixIcon: const Icon(Icons.search),
+                          // 一键清空（走查 B-4）：输入非空时出现。
+                          suffixIcon: _searchController.text.isEmpty
+                              ? null
+                              : IconButton(
+                                  icon: const Icon(Icons.close),
+                                  tooltip: s.searchClear,
+                                  onPressed: () {
+                                    _searchController.clear();
+                                    ref
+                                            .read(
+                                              recordSearchQueryProvider
+                                                  .notifier,
+                                            )
+                                            .state =
+                                        '';
+                                  },
+                                ),
+                          filled: true,
+                          fillColor: colors.bgSecondary,
+                          border: OutlineInputBorder(
+                            borderRadius: radii.rMd,
+                            borderSide: BorderSide.none,
+                          ),
+                        ),
+                        onChanged: (value) =>
+                            ref.read(recordSearchQueryProvider.notifier).state =
+                                value,
+                      ),
                     ),
-                  ),
-                // 五入口（D-16 + 扫码扩充 + 记运动）：拍照识别 / 语音录入 /
-                // 常吃复用 / 扫码记 / 记运动（无 GMS 设备手动兜底，设备级纯本地）。
-                // 入口标签 2–3 字，同排四卡（Expanded 均分）在 ≥320px 宽屏不拥挤，
-                // 故不放搜索框右侧图标（与三入口同排样式，层级一致）。
-                // 薄荷走查 P2：拍照记为最高频 AI 入口，主色描边 + 浅主色底
-                // 提升视觉权重，其余三格保持原样。
-                // 键盘弹起时整行让位结果卡主流程（小屏 + 键盘下非 flex 兄弟
-                // 会挤压结果卡把确认按钮顶出屏，真机走查）。
-                if (!keyboardVisible)
-                  Padding(
-                    padding: const EdgeInsets.all(AppSpacing.s4),
-                    child: _EntryActions(
-                      children: <Widget>[
-                        _EntryCard(
-                          icon: Icons.photo_camera_rounded,
-                          label: s.entryPhoto,
-                          highlighted: true,
-                          onTap: () => _onEntryTap(
-                            'camera',
-                            () =>
-                                unawaited(startPhotoRecognition(context, ref)),
-                          ),
-                        ),
-                        _EntryCard(
-                          icon: Icons.mic_none_rounded,
-                          label: s.entryVoice,
-                          onTap: () => _onEntryTap(
-                            'voice',
-                            () => unawaited(startVoiceInput(context, ref)),
-                          ),
-                        ),
-                        _EntryCard(
-                          icon: Icons.favorite_border_rounded,
-                          label: s.entryFrequent,
-                          onTap: () => _onEntryTap(
-                            'frequent',
-                            () => unawaited(startFrequentPick(context)),
-                          ),
-                        ),
-                        _EntryCard(
-                          icon: Icons.qr_code_scanner_rounded,
-                          label: BarcodeStrings.of(context).entry,
-                          onTap: () => _onEntryTap(
-                            'barcode',
-                            () => unawaited(startBarcodeScan(context, ref)),
-                          ),
-                        ),
-                        // 记运动（无 GMS 设备手动兜底；设备级纯本地不上行）。
-                        _EntryCard(
-                          icon: Icons.directions_run_rounded,
-                          label: s.entryExercise,
-                          onTap: () => _onEntryTap(
-                            'exercise',
-                            () => unawaited(startExerciseLog(context, ref)),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                if (showLightSection) const LightRecordSection(),
-                // Keep the entire search subtree stable when keyboard avoidance
-                // removes entry cards or sync updates insert another Padding.
-                // A key on TextField alone cannot preserve its editing connection
-                // if its unkeyed parent is matched to a different sibling.
-                Padding(
-                  key: const ValueKey('record-search'),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.s4,
-                  ),
-                  child: TextField(
-                    controller: _searchController,
-                    focusNode: _searchFocusNode,
-                    style: textStyles.textBase,
-                    decoration: InputDecoration(
-                      hintText: s.searchHint,
-                      prefixIcon: const Icon(Icons.search),
-                      // 一键清空（走查 B-4）：输入非空时出现。
-                      suffixIcon: _searchController.text.isEmpty
-                          ? null
-                          : IconButton(
-                              icon: const Icon(Icons.close),
-                              tooltip: s.searchClear,
-                              onPressed: () {
-                                _searchController.clear();
-                                ref
-                                        .read(
-                                          recordSearchQueryProvider.notifier,
-                                        )
-                                        .state =
-                                    '';
+                    const SizedBox(height: AppSpacing.s2),
+                    Expanded(
+                      child: Flex(
+                        direction: sideBySide ? Axis.horizontal : Axis.vertical,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          // 搜索结果列表（与确认卡并存时 1:3 分享高度——确认为主操作
+                          // 占大头；确认卡内部可滚，小屏键盘顶起时按钮不再被顶出屏幕，
+                          // 真机走查）。
+                          Expanded(
+                            child: Builder(
+                              builder: (context) {
+                                // 优化点 2：搜索框为空且今日有记录 → 「今日记录」
+                                // 餐次分组列表（对标薄荷记录页，替代空查询下的
+                                // 前 20 条库内浏览列表）；无今日记录时保持原行为。
+                                final queryEmpty = ref
+                                    .watch(recordSearchQueryProvider)
+                                    .trim()
+                                    .isEmpty;
+                                final todayEntries =
+                                    ref.watch(todayEntriesProvider).value ??
+                                    const <FoodEntry>[];
+                                if (queryEmpty && todayEntries.isNotEmpty) {
+                                  return TodayMealList(entries: todayEntries);
+                                }
+                                if (foods.isEmpty) {
+                                  // 空态收敛 AppStateView（v1.16.0）：ListView 本体可滚，
+                                  // 键盘顶起高度不足时可滚而不溢出（走查 Y1 口径不变）。
+                                  return AppStateView(
+                                    icon: Icons.search_off_rounded,
+                                    title: s.searchEmpty,
+                                    // K2 自定义食物入口（搜索无结果 CTA）；搜索词预填
+                                    // 菜名（语音/键盘「没找到」预填后同样受益）。
+                                    ctaLabel: cs.cta,
+                                    onCta: () => unawaited(
+                                      startCustomFoodFlow(
+                                        context,
+                                        ref,
+                                        initialName: ref
+                                            .read(recordSearchQueryProvider)
+                                            .trim(),
+                                      ),
+                                    ),
+                                  );
+                                }
+                                final query = ref
+                                    .watch(recordSearchQueryProvider)
+                                    .trim();
+                                final resultsList = ListView.builder(
+                                  // 尾部固定「添加」行：搜索词非空即出现，与命中数无关
+                                  // （走查：模糊匹配总返回不相干命中 → 空态 CTA 永不
+                                  // 露面，用户仍说「没有添加新食物的地方」）。
+                                  itemCount:
+                                      foods.length + (query.isEmpty ? 0 : 1),
+                                  itemBuilder: (context, index) {
+                                    if (index == foods.length) {
+                                      return ListTile(
+                                        leading: Icon(
+                                          Icons.add_circle_outline_rounded,
+                                          color: colors.brandPrimary,
+                                        ),
+                                        title: Text(
+                                          s.searchAddRow(query),
+                                          style: textStyles.textBase.copyWith(
+                                            color: colors.actionPrimary,
+                                          ),
+                                        ),
+                                        onTap: () => unawaited(
+                                          startCustomFoodFlow(
+                                            context,
+                                            ref,
+                                            initialName: query,
+                                          ),
+                                        ),
+                                      );
+                                    }
+                                    final food = foods[index];
+                                    return ListTile(
+                                      title: Row(
+                                        children: <Widget>[
+                                          Flexible(
+                                            child: Text(
+                                              // 占位行（名称==id）回退「未知食物」。
+                                              displayFoodName(
+                                                t,
+                                                food,
+                                                isEn: isEn,
+                                              ),
+                                              style: textStyles.textBase,
+                                            ),
+                                          ),
+                                          // 自定义/社区食物状态标签（K2 众包：自定义 /
+                                          // 审核中 / 已共享 / 未通过 / 社区，null 不显示）。
+                                          if (cs.badgeFor(food)
+                                              case final badgeText?)
+                                            Container(
+                                              margin: const EdgeInsets.only(
+                                                left: AppSpacing.s2,
+                                              ),
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                    horizontal: AppSpacing.s2,
+                                                    vertical: AppSpacing.s1,
+                                                  ),
+                                              decoration: BoxDecoration(
+                                                color: colors.brandAccent
+                                                    .withValues(alpha: 0.14),
+                                                borderRadius: radii.rSm,
+                                              ),
+                                              child: Text(
+                                                badgeText,
+                                                style: textStyles.textXs
+                                                    .copyWith(
+                                                      color: colors.textPrimary,
+                                                    ),
+                                              ),
+                                            ),
+                                        ],
+                                      ),
+                                      subtitle: Text(
+                                        '${food.kcalPer100g.round()} '
+                                        '${s.kcalUnit}/100${s.gramUnit}',
+                                        style: textStyles.textSm.copyWith(
+                                          color: colors.textSecondary,
+                                        ),
+                                      ),
+                                      onTap: () => _openFoodDetail(food),
+                                    );
+                                  },
+                                );
+
+                                // 搜索结果区滚动深度（§4.2 scroll_depth 组件级：
+                                // component_id=search_results，容器内每档位只报一次）。
+                                return ScrollDepthTracker(
+                                  page: 'record',
+                                  componentId: 'search_results',
+                                  child: resultsList,
+                                );
                               },
                             ),
-                      filled: true,
-                      fillColor: colors.bgSecondary,
-                      border: OutlineInputBorder(
-                        borderRadius: radii.rMd,
-                        borderSide: BorderSide.none,
-                      ),
-                    ),
-                    onChanged: (value) =>
-                        ref.read(recordSearchQueryProvider.notifier).state =
-                            value,
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.s2),
-                // 搜索结果列表（与确认卡并存时 1:3 分享高度——确认为主操作
-                // 占大头；确认卡内部可滚，小屏键盘顶起时按钮不再被顶出屏幕，
-                // 真机走查）。
-                Expanded(
-                  child: Builder(
-                    builder: (context) {
-                      // 优化点 2：搜索框为空且今日有记录 → 「今日记录」
-                      // 餐次分组列表（对标薄荷记录页，替代空查询下的
-                      // 前 20 条库内浏览列表）；无今日记录时保持原行为。
-                      final queryEmpty = ref
-                          .watch(recordSearchQueryProvider)
-                          .trim()
-                          .isEmpty;
-                      final todayEntries =
-                          ref.watch(todayEntriesProvider).value ??
-                          const <FoodEntry>[];
-                      if (queryEmpty && todayEntries.isNotEmpty) {
-                        return TodayMealList(entries: todayEntries);
-                      }
-                      if (foods.isEmpty) {
-                        // 空态收敛 AppStateView（v1.16.0）：ListView 本体可滚，
-                        // 键盘顶起高度不足时可滚而不溢出（走查 Y1 口径不变）。
-                        return AppStateView(
-                          icon: Icons.search_off_rounded,
-                          title: s.searchEmpty,
-                          // K2 自定义食物入口（搜索无结果 CTA）；搜索词预填
-                          // 菜名（语音/键盘「没找到」预填后同样受益）。
-                          ctaLabel: cs.cta,
-                          onCta: () => unawaited(
-                            startCustomFoodFlow(
-                              context,
-                              ref,
-                              initialName: ref
-                                  .read(recordSearchQueryProvider)
-                                  .trim(),
-                            ),
                           ),
-                        );
-                      }
-                      final query = ref.watch(recordSearchQueryProvider).trim();
-                      final resultsList = ListView.builder(
-                        // 尾部固定「添加」行：搜索词非空即出现，与命中数无关
-                        // （走查：模糊匹配总返回不相干命中 → 空态 CTA 永不
-                        // 露面，用户仍说「没有添加新食物的地方」）。
-                        itemCount: foods.length + (query.isEmpty ? 0 : 1),
-                        itemBuilder: (context, index) {
-                          if (index == foods.length) {
-                            return ListTile(
-                              leading: Icon(
-                                Icons.add_circle_outline_rounded,
-                                color: colors.brandPrimary,
-                              ),
-                              title: Text(
-                                s.searchAddRow(query),
-                                style: textStyles.textBase.copyWith(
-                                  color: colors.actionPrimary,
-                                ),
-                              ),
-                              onTap: () => unawaited(
-                                startCustomFoodFlow(
-                                  context,
-                                  ref,
-                                  initialName: query,
-                                ),
-                              ),
-                            );
-                          }
-                          final food = foods[index];
-                          return ListTile(
-                            title: Row(
-                              children: <Widget>[
-                                Flexible(
-                                  child: Text(
-                                    // 占位行（名称==id）回退「未知食物」。
-                                    displayFoodName(t, food, isEn: isEn),
-                                    style: textStyles.textBase,
-                                  ),
-                                ),
-                                // 自定义/社区食物状态标签（K2 众包：自定义 /
-                                // 审核中 / 已共享 / 未通过 / 社区，null 不显示）。
-                                if (cs.badgeFor(food) case final badgeText?)
-                                  Container(
-                                    margin: const EdgeInsets.only(
-                                      left: AppSpacing.s2,
-                                    ),
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: AppSpacing.s2,
-                                      vertical: AppSpacing.s1,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: colors.brandAccent.withValues(
-                                        alpha: 0.14,
-                                      ),
-                                      borderRadius: radii.rSm,
-                                    ),
-                                    child: Text(
-                                      badgeText,
-                                      style: textStyles.textXs.copyWith(
-                                        color: colors.textPrimary,
-                                      ),
-                                    ),
-                                  ),
-                              ],
-                            ),
-                            subtitle: Text(
-                              '${food.kcalPer100g.round()} '
-                              '${s.kcalUnit}/100${s.gramUnit}',
-                              style: textStyles.textSm.copyWith(
-                                color: colors.textSecondary,
-                              ),
-                            ),
-                            onTap: () => _openFoodDetail(food),
-                          );
-                        },
-                      );
 
-                      // 搜索结果区滚动深度（§4.2 scroll_depth 组件级：
-                      // component_id=search_results，容器内每档位只报一次）。
-                      return ScrollDepthTracker(
-                        page: 'record',
-                        componentId: 'search_results',
-                        child: resultsList,
-                      );
-                    },
-                  ),
-                ),
-                // 今日聚合（本地预估，§2.6 注明待云端校准；键盘顶起时
-                // 收起此行给主流程让位，走查 Y1；结果卡展开时同样让位——
-                // 优化点 2 餐次 chips 行加高结果卡后，小屏二者并存会溢出）。
-                if ((MediaQuery.textScalerOf(context).scale(14) <= 18 ||
-                        constraints.maxHeight >= 680) &&
-                    today != null &&
-                    today.entryCount > 0 &&
-                    !keyboardVisible &&
-                    selected == null)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.s4,
-                      vertical: AppSpacing.s1,
-                    ),
-                    child: Align(
-                      alignment: Alignment.centerLeft,
-                      child: Wrap(
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        spacing: AppSpacing.s2,
-                        children: <Widget>[
-                          Text(
-                            '${s.loggedToday(today.entryCount)} · '
-                            '${s.todayKcal(today.kcal.round())}',
-                            style: textStyles.textSm.copyWith(
-                              color: colors.textSecondary,
-                            ),
-                          ),
-                          // 断食期用餐标记（阶段 C：当日含断食窗口内入账记录时展示）。
-                          if ((ref.watch(todayDuringFastCountProvider).value ??
-                                  0) >
-                              0)
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: AppSpacing.s2,
-                                vertical: AppSpacing.s1,
-                              ),
-                              decoration: BoxDecoration(
-                                color: colors.brandAccent.withValues(
-                                  alpha: 0.14,
-                                ),
-                                borderRadius: radii.rSm,
-                              ),
-                              child: Text(
-                                s.duringFastBadge,
-                                style: textStyles.textXs.copyWith(
-                                  color: colors.textPrimary,
-                                ),
+                          // 可编辑识别结果卡（食物名 + 份量 + 实时营养预览 + 确认）。
+                          if (selected != null)
+                            // 结果卡占剩余空间的大头（Flexible flex 3 vs 结果列表 1）：
+                            // 小屏/键盘顶起时卡内内容区内部滚动、确认按钮常驻卡底
+                            // （见 _SelectedFoodCard）。旧实现：无上限 → 卡片溢出屏幕、
+                            // 按钮被裁半（真机走查）；v1.13.9 ConstrainedBox(90%)+整卡
+                            // 内滚 → 键盘下非 flex 兄弟（入口行/搜索框）+ 卡仍超 body
+                            // 高，页面 Column 溢出、按钮随内容滚出卡可视区
+                            // （360x640+键盘复现）。
+                            Flexible(
+                              flex: sideBySide ? 1 : 3,
+                              child: _SelectedFoodCard(
+                                food: selected,
+                                isEn: isEn,
+                                amountController: _amountController,
+                                onConfirm: () => unawaited(_confirm(s)),
+                                busy: _confirming,
+                                saveFailed:
+                                    _failedDraftRevision == _draftRevision,
+                                onClose: () {
+                                  ref
+                                          .read(
+                                            recordSelectedFoodProvider.notifier,
+                                          )
+                                          .state =
+                                      null;
+                                  ref
+                                      .read(recordEntrySourceProvider.notifier)
+                                      .state = EntrySource
+                                      .manual;
+                                  ref
+                                          .read(
+                                            recordLowConfidenceProvider
+                                                .notifier,
+                                          )
+                                          .state =
+                                      false;
+                                  ref
+                                          .read(recordMealTypeProvider.notifier)
+                                          .state =
+                                      null;
+                                },
+                                shadows: shadows,
                               ),
                             ),
                         ],
                       ),
                     ),
-                  ),
-                // 可编辑识别结果卡（食物名 + 份量 + 实时营养预览 + 确认）。
-                if (selected != null)
-                  // 结果卡占剩余空间的大头（Flexible flex 3 vs 结果列表 1）：
-                  // 小屏/键盘顶起时卡内内容区内部滚动、确认按钮常驻卡底
-                  // （见 _SelectedFoodCard）。旧实现：无上限 → 卡片溢出屏幕、
-                  // 按钮被裁半（真机走查）；v1.13.9 ConstrainedBox(90%)+整卡
-                  // 内滚 → 键盘下非 flex 兄弟（入口行/搜索框）+ 卡仍超 body
-                  // 高，页面 Column 溢出、按钮随内容滚出卡可视区
-                  // （360x640+键盘复现）。
-                  Flexible(
-                    flex: 3,
-                    child: _SelectedFoodCard(
-                      food: selected,
-                      isEn: isEn,
-                      amountController: _amountController,
-                      onConfirm: () => unawaited(_confirm(s)),
-                      busy: _confirming,
-                      saveFailed: _failedDraftRevision == _draftRevision,
-                      onClose: () {
-                        ref.read(recordSelectedFoodProvider.notifier).state =
-                            null;
-                        ref.read(recordEntrySourceProvider.notifier).state =
-                            EntrySource.manual;
-                        ref.read(recordLowConfidenceProvider.notifier).state =
-                            false;
-                        ref.read(recordMealTypeProvider.notifier).state = null;
-                      },
-                      shadows: shadows,
-                    ),
-                  ),
-              ],
+                    // 今日聚合（本地预估，§2.6 注明待云端校准；键盘顶起时
+                    // 收起此行给主流程让位，走查 Y1；结果卡展开时同样让位——
+                    // 优化点 2 餐次 chips 行加高结果卡后，小屏二者并存会溢出）。
+                    if ((MediaQuery.textScalerOf(context).scale(14) <= 18 ||
+                            constraints.maxHeight >= 680) &&
+                        constraints.maxHeight >= 360 &&
+                        today != null &&
+                        today.entryCount > 0 &&
+                        !keyboardVisible &&
+                        selected == null)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.s4,
+                          vertical: AppSpacing.s1,
+                        ),
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: Wrap(
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            spacing: AppSpacing.s2,
+                            children: <Widget>[
+                              Text(
+                                '${s.loggedToday(today.entryCount)} · '
+                                '${s.todayKcal(today.kcal.round())}',
+                                style: textStyles.textSm.copyWith(
+                                  color: colors.textSecondary,
+                                ),
+                              ),
+                              // 断食期用餐标记（阶段 C：当日含断食窗口内入账记录时展示）。
+                              if ((ref
+                                          .watch(todayDuringFastCountProvider)
+                                          .value ??
+                                      0) >
+                                  0)
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: AppSpacing.s2,
+                                    vertical: AppSpacing.s1,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: colors.brandAccent.withValues(
+                                      alpha: 0.14,
+                                    ),
+                                    borderRadius: radii.rSm,
+                                  ),
+                                  child: Text(
+                                    s.duringFastBadge,
+                                    style: textStyles.textXs.copyWith(
+                                      color: colors.textPrimary,
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
             );
           },
         ),

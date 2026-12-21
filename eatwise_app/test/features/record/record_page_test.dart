@@ -645,6 +645,36 @@ void main() {
     await settleUi(tester);
   });
 
+  testWidgets('份量编辑从宽屏切换至横屏键盘仍可滚到确认且保留输入连接', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(1024, 768);
+    addTearDown(tester.view.reset);
+    await pumpPage(tester);
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(RecordPage)),
+    );
+    container.read(recordSelectedFoodProvider.notifier).state = await db.foodDao
+        .getById('f-rice');
+    await tester.pumpAndSettle();
+    final input = find.byType(EditableText).last;
+    await tester.tap(input);
+    await tester.pump();
+    final original = tester.state<EditableTextState>(input);
+    tester.testTextInput.enterText('120');
+    tester.view.physicalSize = const Size(650, 360);
+    tester.view.viewInsets = const FakeViewPadding(bottom: 200);
+    await tester.pumpAndSettle();
+    expect(tester.state<EditableTextState>(input), same(original));
+    expect(original.widget.focusNode.hasFocus, isTrue);
+    expect(original.widget.controller.text, '120');
+    final button = find.widgetWithText(FilledButton, '确认记录');
+    await tester.ensureVisible(button);
+    await tester.pumpAndSettle();
+    expect(tester.getRect(button).bottom, lessThanOrEqualTo(160));
+    expect(tester.takeException(), isNull);
+    await settleUi(tester);
+  });
+
   testWidgets('连续录入：首单成功保留同一份量框的新输入与 composing', (tester) async {
     remote.mode = FakeRemoteMode.offline;
     await pumpPage(tester);
