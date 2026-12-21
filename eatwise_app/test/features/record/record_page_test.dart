@@ -325,6 +325,9 @@ void main() {
   testWidgets('主流程：搜索 → 份量重算 → 确认入账 → 撤销撤回', (tester) async {
     await pumpPage(tester);
 
+    final originalSearchY = tester
+        .getTopLeft(find.byKey(const ValueKey('record-search')))
+        .dy;
     // 初始：标题、三入口、无待同步角标。
     expect(find.text('记录'), findsOneWidget);
     expect(find.text('拍照记'), findsOneWidget);
@@ -372,6 +375,10 @@ void main() {
     expect(find.text('今日已记 1 笔 · 今日约 232 千卡'), findsOneWidget);
     expect(find.text('待校准'), findsNothing);
 
+    expect(
+      tester.getTopLeft(find.byKey(const ValueKey('record-search'))).dy,
+      originalSearchY,
+    );
     // 撤销 → 记录撤回，角标消失（等吐司入场动画结束再点，否则命中失败）。
     await tester.pump(const Duration(milliseconds: 500));
     await tester.tap(find.text('撤销'));
@@ -642,6 +649,27 @@ void main() {
     expect(original.widget.controller.value, editing);
     expect(tester.testTextInput.isVisible, isTrue);
     expect(await repository.entriesForDate(DateTime.now().toUtc()), isEmpty);
+    await settleUi(tester);
+  });
+
+  testWidgets('短横屏键盘下搜索和首条结果同时可见', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(740, 360);
+    addTearDown(tester.view.reset);
+    await pumpPage(tester);
+    final field = find.byType(EditableText).first;
+    await tester.tap(field);
+    await tester.pump();
+    final original = tester.state<EditableTextState>(field);
+    tester.view.viewInsets = const FakeViewPadding(bottom: 215);
+    await tester.pumpAndSettle();
+    tester.testTextInput.enterText('米饭');
+    await tester.pumpAndSettle();
+    expect(tester.state<EditableTextState>(field), same(original));
+    final result = find.text('白米饭');
+    expect(result.hitTestable(), findsOneWidget);
+    expect(tester.getRect(result).top, lessThan(145));
+    expect(tester.getRect(field).bottom, lessThan(145));
     await settleUi(tester);
   });
 

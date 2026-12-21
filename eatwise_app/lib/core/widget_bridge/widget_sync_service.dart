@@ -4,6 +4,7 @@ import 'package:eatwise/core/widget_bridge/widget_data_provider.dart';
 import 'package:eatwise/features/fasting/application/fasting_notification_texts.dart';
 import 'package:eatwise/features/fasting/domain/fasting_types.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// 小组件同步服务（《规格-M2 断食计时状态机》§8：状态迁移副作用链上的
@@ -64,7 +65,9 @@ const String kWidgetAndroidProvider =
 
 /// 小组件同步服务。
 final class WidgetSyncService {
-  WidgetSyncService({required this.gateway});
+  WidgetSyncService({required this.gateway, this.canWrite});
+  final Future<bool> Function(String group)? canWrite;
+  bool _unavailable = false;
 
   /// 底层桥接网关（测试可注入替身）。
   final HomeWidgetGateway gateway;
@@ -81,9 +84,14 @@ final class WidgetSyncService {
   /// 数据与上次相同（锚点/状态/文案均未变）时跳过全部平台调用。
   /// 任何平台异常吞掉记日志，不向上抛。
   Future<void> sync(WidgetFastingData data) async {
-    if (data == _lastSynced) return;
+    if (_unavailable || data == _lastSynced) return;
     try {
       if (!_appGroupReady) {
+        // iOS may abort inside UserDefaults before a Dart catch can run.
+        if (canWrite != null && !await canWrite!(kWidgetAppGroupId)) {
+          _unavailable = true;
+          return;
+        }
         await gateway.setAppGroupId(kWidgetAppGroupId);
         _appGroupReady = true;
       }
@@ -185,7 +193,16 @@ final homeWidgetGatewayProvider = Provider<HomeWidgetGateway>((ref) {
 
 /// 小组件同步服务（diff + 降级兜底）。
 final widgetSyncServiceProvider = Provider<WidgetSyncService>((ref) {
-  return WidgetSyncService(gateway: ref.watch(homeWidgetGatewayProvider));
+  return WidgetSyncService(
+    gateway: ref.watch(homeWidgetGatewayProvider),
+    canWrite: defaultTargetPlatform != TargetPlatform.iOS
+        ? null
+        : (group) async =>
+              await const MethodChannel(
+                'eatwise/widget_container',
+              ).invokeMethod<bool>('isAvailable', group) ==
+              true,
+  );
 });
 
 /// 小组件数据计算器（slang 文案随当前语言）。

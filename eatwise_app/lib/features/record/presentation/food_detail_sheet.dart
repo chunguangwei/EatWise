@@ -51,6 +51,8 @@ Future<void> showFoodDetailSheet({
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
+    useRootNavigator: true,
+    useSafeArea: true,
     builder: (sheetContext) => FoodDetailSheet(
       food: food,
       onConfirm: (amountText) {
@@ -193,6 +195,20 @@ class _FoodDetailSheetState extends ConsumerState<FoodDetailSheet> {
               ),
             ),
           const SizedBox(height: AppSpacing.s2),
+          // 份量输入 + 营养预览（与记录页结果卡同格式；明确输入框形态：
+          // 可见描边 +「克」后缀，走查「看不出份量可点改」修复）。
+          TextField(
+            controller: _amountController,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            style: textStyles.textBase,
+            decoration: portionInputDecoration(
+              t: t,
+              colors: colors,
+              radii: radii,
+              helperText: amountValid ? null : s.amountInvalid,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.s2),
           _SourceNote(origin: foodDataOrigin(food)),
           const SizedBox(height: AppSpacing.s3),
           // 显著热量卡（用户最关心，薄荷分层第一位）：千卡/千焦并列。
@@ -242,48 +258,6 @@ class _FoodDetailSheetState extends ConsumerState<FoodDetailSheet> {
             ),
           ),
           const SizedBox(height: AppSpacing.s4),
-          // 三大营养素供能比例三圆环（供能占比，非重量占比）。
-          Text(t.record.foodDetail.macrosTitle, style: textStyles.textBase),
-          const SizedBox(height: AppSpacing.s1),
-          Text(
-            t.record.foodDetail.energyShareNote,
-            style: textStyles.textXs.copyWith(color: colors.textSecondary),
-          ),
-          const SizedBox(height: AppSpacing.s2),
-          Row(
-            children: <Widget>[
-              _MacroRing(
-                label: s.nutritionProtein,
-                energy: breakdown.protein,
-                color: colors.chartPurple,
-              ),
-              _MacroRing(
-                label: s.nutritionCarb,
-                energy: breakdown.carb,
-                color: colors.ringMove,
-              ),
-              _MacroRing(
-                label: s.nutritionFat,
-                energy: breakdown.fat,
-                color: colors.ringStand,
-              ),
-            ],
-          ),
-          const SizedBox(height: AppSpacing.s3),
-          // 份量输入 + 营养预览（与记录页结果卡同格式；明确输入框形态：
-          // 可见描边 +「克」后缀，走查「看不出份量可点改」修复）。
-          TextField(
-            controller: _amountController,
-            keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            style: textStyles.textBase,
-            decoration: portionInputDecoration(
-              t: t,
-              colors: colors,
-              radii: radii,
-              helperText: amountValid ? null : s.amountInvalid,
-            ),
-          ),
-          const SizedBox(height: AppSpacing.s2),
           Container(
             width: double.infinity,
             padding: const EdgeInsets.all(AppSpacing.s3),
@@ -361,6 +335,35 @@ class _FoodDetailSheetState extends ConsumerState<FoodDetailSheet> {
           const SizedBox(height: AppSpacing.s2),
           // 餐次选择（优化点 2：默认按当前时间智能预判，可点选修改）。
           const MealTypeChips(),
+          const SizedBox(height: AppSpacing.s2),
+          // 三大营养素供能比例三圆环（供能占比，非重量占比）。
+          Text(t.record.foodDetail.macrosTitle, style: textStyles.textBase),
+          const SizedBox(height: AppSpacing.s1),
+          Text(
+            t.record.foodDetail.energyShareNote,
+            style: textStyles.textXs.copyWith(color: colors.textSecondary),
+          ),
+          const SizedBox(height: AppSpacing.s2),
+          Row(
+            children: <Widget>[
+              _MacroRing(
+                label: s.nutritionProtein,
+                energy: breakdown.protein,
+                color: colors.chartPurple,
+              ),
+              _MacroRing(
+                label: s.nutritionCarb,
+                energy: breakdown.carb,
+                color: colors.ringMove,
+              ),
+              _MacroRing(
+                label: s.nutritionFat,
+                energy: breakdown.fat,
+                color: colors.ringStand,
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.s3),
           const SizedBox(height: AppSpacing.s2),
           // 其余明细折叠区（次级信息，默认收起）。
           ExpansionTile(

@@ -508,15 +508,26 @@ class _RecordPageState extends ConsumerState<RecordPage> {
 
     return Scaffold(
       backgroundColor: colors.bgPrimary,
-      appBar: AppBar(
-        backgroundColor: colors.bgPrimary,
-        title: Text(s.pageTitle, style: textStyles.textXl),
-      ),
+      appBar:
+          keyboardVisible &&
+              MediaQuery.sizeOf(context).height -
+                      MediaQuery.viewInsetsOf(context).bottom <
+                  320
+          ? null
+          : AppBar(
+              backgroundColor: colors.bgPrimary,
+              title: Text(s.pageTitle, style: textStyles.textXl),
+            ),
       body: SafeArea(
         child: LayoutBuilder(
           builder: (context, constraints) {
             // 高度受限（小屏 / 键盘弹起 / 结果卡展开）时隐藏饮水·体重轻量区，
             // 保证记录主流程（搜索 → 结果卡 → 确认）不溢出（〔假设〕阈值 560）。
+            final compactInput =
+                keyboardVisible &&
+                constraints.maxHeight < 180 &&
+                constraints.maxWidth >= 480 &&
+                selected == null;
             final sideBySide =
                 constraints.maxWidth >= 720 &&
                 MediaQuery.textScalerOf(context).scale(16) <= 21;
@@ -526,7 +537,11 @@ class _RecordPageState extends ConsumerState<RecordPage> {
             // Keep the same scroll ancestor across rotation so the active
             // TextField retains its IME connection even in tabletop mode.
             final minimumHeight = keyboardVisible
-                ? (selected == null ? 140.0 : 252.0)
+                ? (compactInput
+                      ? 72.0
+                      : selected == null
+                      ? 140.0
+                      : 252.0)
                 : (pendingCount > 0 ? 480.0 : 380.0);
             return SingleChildScrollView(
               primary: false,
@@ -535,8 +550,68 @@ class _RecordPageState extends ConsumerState<RecordPage> {
                   minimumHeight,
                   double.infinity,
                 ),
-                child: Column(
+                child: Flex(
+                  direction: compactInput ? Axis.horizontal : Axis.vertical,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: <Widget>[
+                    // Keep the entire search subtree stable when keyboard avoidance
+                    // removes entry cards or sync updates insert another Padding.
+                    // A key on TextField alone cannot preserve its editing connection
+                    // if its unkeyed parent is matched to a different sibling.
+                    SizedBox(
+                      key: const ValueKey('record-search-slot'),
+                      width: compactInput ? constraints.maxWidth * .45 : null,
+                      child: Align(
+                        alignment: Alignment.topCenter,
+                        heightFactor: 1,
+                        child: Padding(
+                          key: const ValueKey('record-search'),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: AppSpacing.s4,
+                          ),
+                          child: TextField(
+                            controller: _searchController,
+                            focusNode: _searchFocusNode,
+                            style: textStyles.textBase,
+                            decoration: InputDecoration(
+                              hintText: s.searchHint,
+                              prefixIcon: const Icon(Icons.search),
+                              // 一键清空（走查 B-4）：输入非空时出现。
+                              suffixIcon: _searchController.text.isEmpty
+                                  ? null
+                                  : IconButton(
+                                      icon: const Icon(Icons.close),
+                                      tooltip: s.searchClear,
+                                      onPressed: () {
+                                        _searchController.clear();
+                                        ref
+                                                .read(
+                                                  recordSearchQueryProvider
+                                                      .notifier,
+                                                )
+                                                .state =
+                                            '';
+                                      },
+                                    ),
+                              filled: true,
+                              fillColor: colors.bgSecondary,
+                              border: OutlineInputBorder(
+                                borderRadius: radii.rMd,
+                                borderSide: BorderSide.none,
+                              ),
+                            ),
+                            onChanged: (value) =>
+                                ref
+                                        .read(
+                                          recordSearchQueryProvider.notifier,
+                                        )
+                                        .state =
+                                    value,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.s2),
                     // 「待同步 N 条」可见入口：点击等待真实同步结果。
                     if (pendingCount > 0 && !keyboardVisible)
                       Padding(
@@ -597,7 +672,7 @@ class _RecordPageState extends ConsumerState<RecordPage> {
                       ),
                     // 五入口（D-16 + 扫码扩充 + 记运动）：拍照识别 / 语音录入 /
                     // 常吃复用 / 扫码记 / 记运动（无 GMS 设备手动兜底，设备级纯本地）。
-                    // 入口标签 2–3 字，同排四卡（Expanded 均分）在 ≥320px 宽屏不拥挤，
+                    // 优先五项同排，宽度不够时按三项、两项换行，
                     // 故不放搜索框右侧图标（与三入口同排样式，层级一致）。
                     // 薄荷走查 P2：拍照记为最高频 AI 入口，主色描边 + 浅主色底
                     // 提升视觉权重，其余三格保持原样。
@@ -605,7 +680,7 @@ class _RecordPageState extends ConsumerState<RecordPage> {
                     // 会挤压结果卡把确认按钮顶出屏，真机走查）。
                     if (!keyboardVisible)
                       Padding(
-                        padding: const EdgeInsets.all(AppSpacing.s4),
+                        padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
                         child: _EntryActions(
                           children: <Widget>[
                             _EntryCard(
@@ -657,52 +732,6 @@ class _RecordPageState extends ConsumerState<RecordPage> {
                       ),
                     if (showLightSection && !keyboardVisible)
                       const LightRecordSection(),
-                    // Keep the entire search subtree stable when keyboard avoidance
-                    // removes entry cards or sync updates insert another Padding.
-                    // A key on TextField alone cannot preserve its editing connection
-                    // if its unkeyed parent is matched to a different sibling.
-                    Padding(
-                      key: const ValueKey('record-search'),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: AppSpacing.s4,
-                      ),
-                      child: TextField(
-                        controller: _searchController,
-                        focusNode: _searchFocusNode,
-                        style: textStyles.textBase,
-                        decoration: InputDecoration(
-                          hintText: s.searchHint,
-                          prefixIcon: const Icon(Icons.search),
-                          // 一键清空（走查 B-4）：输入非空时出现。
-                          suffixIcon: _searchController.text.isEmpty
-                              ? null
-                              : IconButton(
-                                  icon: const Icon(Icons.close),
-                                  tooltip: s.searchClear,
-                                  onPressed: () {
-                                    _searchController.clear();
-                                    ref
-                                            .read(
-                                              recordSearchQueryProvider
-                                                  .notifier,
-                                            )
-                                            .state =
-                                        '';
-                                  },
-                                ),
-                          filled: true,
-                          fillColor: colors.bgSecondary,
-                          border: OutlineInputBorder(
-                            borderRadius: radii.rMd,
-                            borderSide: BorderSide.none,
-                          ),
-                        ),
-                        onChanged: (value) =>
-                            ref.read(recordSearchQueryProvider.notifier).state =
-                                value,
-                      ),
-                    ),
-                    const SizedBox(height: AppSpacing.s2),
                     Expanded(
                       child: Flex(
                         direction: sideBySide ? Axis.horizontal : Axis.vertical,
@@ -989,12 +1018,13 @@ class _EntryActions extends StatelessWidget {
       1.5,
     );
     final minWidth =
-        (LocaleSettings.currentLocale == AppLocale.en ? 84 : 56) * scale;
+        (LocaleSettings.currentLocale == AppLocale.en ? 74 : 56) * scale;
     return LayoutBuilder(
       builder: (context, constraints) {
-        final columns = ((constraints.maxWidth + 8) / (minWidth + 8))
+        final capacity = ((constraints.maxWidth + 8) / (minWidth + 8))
             .floor()
             .clamp(2, children.length);
+        final columns = capacity == 4 ? 3 : capacity;
         // Keep all secondary entry methods reachable at large text sizes while
         // reserving space for search, the draft and its primary confirmation.
         return ConstrainedBox(

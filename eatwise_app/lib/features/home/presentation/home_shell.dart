@@ -87,12 +87,18 @@ class HomeShell extends ConsumerWidget {
     };
     return Scaffold(
       resizeToAvoidBottomInset: false,
-      extendBody: showBottom,
+      // Reserve the navigation area for nested Scaffolds, including FABs and snackbars.
       body: Row(
         children: [
           SizedBox(
             width: side
-                ? (expanded ? 216 : 88) + MediaQuery.paddingOf(context).left
+                ? (expanded
+                          ? 216
+                          : (Localizations.localeOf(context).languageCode ==
+                                    'en'
+                                ? 116
+                                : 88)) +
+                      MediaQuery.paddingOf(context).left
                 : 0,
             child: !side
                 ? null
@@ -255,20 +261,27 @@ class _SideDestination extends StatelessWidget {
               borderRadius: radius,
               child: ConstrainedBox(
                 constraints: const BoxConstraints(minHeight: 52),
-                child: expanded || MediaQuery.sizeOf(context).height < 440
+                child:
+                    expanded ||
+                        MediaQuery.sizeOf(context).height < 440 ||
+                        MediaQuery.textScalerOf(context).scale(12) > 14
                     ? content
                     : Column(
                         mainAxisSize: MainAxisSize.min,
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
                           content,
-                          Text(
-                            label,
-                            textAlign: TextAlign.center,
-                            style: styles.textXs.copyWith(
-                              color: selected
-                                  ? colors.onActionPrimary
-                                  : colors.textSecondary,
+                          FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              label,
+                              maxLines: 1,
+                              textAlign: TextAlign.center,
+                              style: styles.textXs.copyWith(
+                                color: selected
+                                    ? colors.onActionPrimary
+                                    : colors.textSecondary,
+                              ),
                             ),
                           ),
                         ],

@@ -258,15 +258,15 @@ void main() {
   testWidgets('当日无记录 → 空态引导去记录，不显示误导性信号灯（D-05）', (tester) async {
     await pumpPage(tester);
 
-    // 当日空态 CTA + 趋势空态 CTA（薄荷走查 P2 补齐）各一个。
-    expect(find.text('去记录'), findsWidgets);
-    expect(find.text('数据曲线正在热身，多记几天它就跑起来啦。'), findsOneWidget);
+    // 同一页面只提供一次记餐入口。
+    expect(find.text('去记录'), findsOneWidget);
+    expect(find.text('数据曲线正在热身，多记几天它就跑起来啦。'), findsNothing);
     // 无信号灯图标、无专业数据区。
     expect(find.byIcon(Icons.check_circle), findsNothing);
     expect(find.byIcon(Icons.cancel), findsNothing);
     expect(find.text('专业数据'), findsNothing);
-    // 总结走空态文案。
-    expect(find.textContaining('这一天还没有记录'), findsOneWidget);
+    // 能量卡已解释空态，无需再重复提示。
+    expect(find.textContaining('这一天还没有记录'), findsNothing);
     // 趋势图也无数据 → 独立空态引导。
     expect(find.text('记满几天，趋势曲线就跑起来啦'), findsOneWidget);
 

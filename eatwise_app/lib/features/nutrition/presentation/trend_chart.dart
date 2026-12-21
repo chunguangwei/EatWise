@@ -18,7 +18,8 @@ import 'package:intl/intl.dart' show DateFormat;
 ///
 /// 自绘 CustomPaint（零新增依赖）；空数据走引导文案（不渲染误导性曲线）。
 class TrendChartSection extends ConsumerStatefulWidget {
-  const TrendChartSection({super.key});
+  const TrendChartSection({this.showRecordAction = true, super.key});
+  final bool showRecordAction;
 
   @override
   ConsumerState<TrendChartSection> createState() => _TrendChartSectionState();
@@ -111,7 +112,10 @@ class _TrendChartSectionState extends ConsumerState<TrendChartSection> {
           ),
           const SizedBox(height: AppSpacing.s2),
           if (!hasAny)
-            _TrendEmpty(message: trend.empty)
+            _TrendEmpty(
+              message: trend.empty,
+              showAction: widget.showRecordAction,
+            )
           else
             SizedBox(
               height: 184 + MediaQuery.textScalerOf(context).scale(24),
@@ -138,7 +142,8 @@ class _TrendChartSectionState extends ConsumerState<TrendChartSection> {
 }
 
 class _TrendEmpty extends StatelessWidget {
-  const _TrendEmpty({required this.message});
+  const _TrendEmpty({required this.message, required this.showAction});
+  final bool showAction;
 
   final String message;
 
@@ -147,9 +152,8 @@ class _TrendEmpty extends StatelessWidget {
     final t = Translations.of(context);
     final colors = Theme.of(context).extension<AppColors>()!;
     final textStyles = Theme.of(context).extension<AppTextStyles>()!;
-    return SizedBox(
-      height: 184 + MediaQuery.textScalerOf(context).scale(24),
-      width: double.infinity,
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 16),
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: <Widget>[
@@ -160,22 +164,23 @@ class _TrendEmpty extends StatelessWidget {
             style: textStyles.textSm.copyWith(color: colors.textSecondary),
             textAlign: TextAlign.center,
           ),
-          const SizedBox(height: AppSpacing.s3),
+          if (showAction) const SizedBox(height: AppSpacing.s3),
           // 空态三件套（薄荷走查 P2）：图标 + 引导文案 + 去记录 CTA。
-          FilledButton(
-            onPressed: () => context.go('/record'),
-            style: FilledButton.styleFrom(
-              backgroundColor: colors.actionPrimary,
-              foregroundColor: colors.onActionPrimary,
-              minimumSize: const Size(0, AppSpacing.s12),
-            ),
-            child: Text(
-              t.nutrition.data.trend.ctaRecord,
-              style: textStyles.textBase.copyWith(
-                color: colors.onActionPrimary,
+          if (showAction)
+            FilledButton(
+              onPressed: () => context.go('/record'),
+              style: FilledButton.styleFrom(
+                backgroundColor: colors.actionPrimary,
+                foregroundColor: colors.onActionPrimary,
+                minimumSize: const Size(0, AppSpacing.s12),
+              ),
+              child: Text(
+                t.nutrition.data.trend.ctaRecord,
+                style: textStyles.textBase.copyWith(
+                  color: colors.onActionPrimary,
+                ),
               ),
             ),
-          ),
         ],
       ),
     );

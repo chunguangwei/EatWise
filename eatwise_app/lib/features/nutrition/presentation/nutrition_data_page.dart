@@ -3,12 +3,10 @@ import 'package:eatwise/core/analytics/analytics_providers.dart';
 import 'package:eatwise/core/analytics/scroll_depth_tracker.dart';
 import 'package:eatwise/core/theme/app_colors.dart';
 import 'package:eatwise/core/theme/app_radii.dart';
-import 'package:eatwise/core/theme/app_shadows.dart';
 import 'package:eatwise/core/theme/app_spacing.dart';
 import 'package:eatwise/core/theme/app_text_styles.dart';
 import 'package:eatwise/core/time/calendar_day.dart';
 import 'package:eatwise/core/widgets/adaptive_layout.dart';
-import 'package:eatwise/core/widgets/glass.dart';
 import 'package:eatwise/features/fasting/domain/nutrition_types.dart';
 import 'package:eatwise/features/fasting/presentation/mini_signal_cards.dart';
 import 'package:eatwise/features/health/application/activity_summary_provider.dart';
@@ -115,13 +113,14 @@ class _NutritionDataPageState extends ConsumerState<NutritionDataPage> {
               ),
               const SizedBox(height: AppSpacing.s6),
               // 一句话总结（H2，温和品牌语气）。
-              Text(
-                summaryText,
-                style: textStyles.textXl.copyWith(color: colors.textPrimary),
-              ),
+              if (signal.hasData)
+                Text(
+                  summaryText,
+                  style: textStyles.textXl.copyWith(color: colors.textPrimary),
+                ),
               // D-04 兜底目标 → 引导补全资料（点击跳「我的-身体档案」）。
               if (goal.usedFallback) ...<Widget>[
-                const SizedBox(height: AppSpacing.s6),
+                if (signal.hasData) const SizedBox(height: AppSpacing.s4),
                 _HintBanner(
                   icon: Icons.info_outline_rounded,
                   text: t.nutrition.data.summary.fallbackGoal,
@@ -161,7 +160,11 @@ class _NutritionDataPageState extends ConsumerState<NutritionDataPage> {
                   },
                 )
               else
-                const _EmptyDayState(),
+                FilledButton.icon(
+                  onPressed: () => context.go('/record'),
+                  icon: const Icon(Icons.add_rounded),
+                  label: Text(t.home.data.cta),
+                ),
               if (signal.hasData && intake != null) ...<Widget>[
                 const SizedBox(height: AppSpacing.s6),
                 ProDetailsSection(intake: intake, goal: goal),
@@ -171,7 +174,9 @@ class _NutritionDataPageState extends ConsumerState<NutritionDataPage> {
             secondary: <Widget>[
               const _HealthBurnSection(),
               const SizedBox(height: AppSpacing.s4),
-              const TrendChartSection(),
+              TrendChartSection(
+                showRecordAction: signal.hasData && intake != null,
+              ),
               TextButton.icon(
                 onPressed: () => context.push('/data/reports'),
                 icon: const Icon(Icons.insights_rounded),
@@ -287,48 +292,6 @@ class _HealthBurnSection extends ConsumerWidget {
         stepsGuide: unsupported && steps == null
             ? t.nutrition.data.burn.manualGuide
             : null,
-      ),
-    );
-  }
-}
-
-/// 当日无记录空态（四态规范 3.2.2：主/副文案 + CTA；CTA 跳 /record）。
-class _EmptyDayState extends StatelessWidget {
-  const _EmptyDayState();
-
-  @override
-  Widget build(BuildContext context) {
-    final t = Translations.of(context);
-    final colors = Theme.of(context).extension<AppColors>()!;
-    final textStyles = Theme.of(context).extension<AppTextStyles>()!;
-    final shadows = Theme.of(context).extension<AppShadows>()!;
-    return Container(
-      padding: const EdgeInsets.all(AppSpacing.s6),
-      decoration: AppSurfaces.card(colors, shadows),
-      child: Column(
-        children: <Widget>[
-          Icon(Icons.restaurant_rounded, size: 64, color: colors.textSecondary),
-          const SizedBox(height: AppSpacing.s3),
-          Text(
-            t.home.data.emptyTitle,
-            style: textStyles.textXl.copyWith(color: colors.textPrimary),
-            textAlign: TextAlign.center,
-          ),
-          const SizedBox(height: AppSpacing.s2),
-          Text(
-            t.home.data.emptySubtitle,
-            style: textStyles.textSm.copyWith(color: colors.textSecondary),
-            textAlign: TextAlign.center,
-          ),
-          const SizedBox(height: AppSpacing.s4),
-          FilledButton(
-            onPressed: () => context.go('/record'),
-            style: FilledButton.styleFrom(
-              minimumSize: const Size.fromHeight(AppSpacing.s12),
-            ),
-            child: Text(t.home.data.cta),
-          ),
-        ],
       ),
     );
   }

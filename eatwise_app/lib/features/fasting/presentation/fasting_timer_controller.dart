@@ -664,7 +664,9 @@ final class FastingTimerController extends Notifier<FastingTimerState> {
     _permissionRetryDone = true;
     final waterEnabled = ref.read(waterReminderStoreProvider).isEnabled;
     if (plan == null && !waterEnabled) return; // 提醒功能全关：不申请
-    await requestNotificationPermissionAndReschedule();
+    await requestNotificationPermissionAndReschedule(
+      openSettingsIfDenied: false,
+    );
   }
 
   bool _permissionRetryDone = false;
@@ -672,7 +674,9 @@ final class FastingTimerController extends Notifier<FastingTimerState> {
   /// 首页权限横幅动作：申请通知权限；授予则立即补排（断食+喝水），仍拒绝
   /// （系统不再弹窗）则引导去系统通知设置页。状态回写
   /// [notificationPermissionStatusProvider] 驱动横幅显隐。
-  Future<void> requestNotificationPermissionAndReschedule() async {
+  Future<void> requestNotificationPermissionAndReschedule({
+    bool openSettingsIfDenied = true,
+  }) async {
     NotificationPermissionStatus status;
     try {
       status = await ref
@@ -698,7 +702,8 @@ final class FastingTimerController extends Notifier<FastingTimerState> {
       } on Object {
         // 未装配：下一轮重排自然补齐。
       }
-    } else {
+    } else if (openSettingsIfDenied &&
+        status == NotificationPermissionStatus.denied) {
       // 系统不再弹权限窗（此前已拒绝）：跳转系统通知设置页引导手动开启。
       try {
         await AppSettings.openAppSettings(type: AppSettingsType.notification);

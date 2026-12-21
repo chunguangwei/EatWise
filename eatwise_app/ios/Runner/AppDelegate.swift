@@ -3,6 +3,7 @@ import UIKit
 
 @main
 @objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
+  private var widgetChannel: FlutterMethodChannel?
   private var timezoneChannel: FlutterMethodChannel?
   private var timezoneObserver: NSObjectProtocol?
 
@@ -16,6 +17,15 @@ import UIKit
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
     guard let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "SystemTimezoneBridge") else { return }
+    let widget = FlutterMethodChannel(name: "eatwise/widget_container", binaryMessenger: registrar.messenger())
+    widgetChannel = widget
+    widget.setMethodCallHandler { call, result in
+      guard call.method == "isAvailable", let group = call.arguments as? String else {
+        result(FlutterMethodNotImplemented)
+        return
+      }
+      result(FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group) != nil)
+    }
     let channel = FlutterMethodChannel(name: "eatwise/system_timezone", binaryMessenger: registrar.messenger())
     timezoneChannel = channel
     channel.setMethodCallHandler { call, result in

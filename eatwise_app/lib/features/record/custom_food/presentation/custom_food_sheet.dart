@@ -642,7 +642,10 @@ class _CustomFoodSheetState extends ConsumerState<CustomFoodSheet> {
                 TextFormField(
                   controller: _aliasController,
                   style: textStyles.textBase,
-                  decoration: _fieldDecoration(colors, radii, cs.aliasLabel),
+                  decoration: _fieldDecoration(colors, radii, cs.aliasLabel)
+                      .copyWith(
+                        floatingLabelBehavior: FloatingLabelBehavior.always,
+                      ),
                 ),
                 const SizedBox(height: AppSpacing.s3),
                 // AI 估算按钮（≥44px；在途转 loading 防连点）。
