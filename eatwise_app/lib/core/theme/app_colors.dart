@@ -11,7 +11,7 @@ double contrastRatio(Color first, Color second) {
 }
 
 Color readableForeground(Color background) {
-  const dark = Color(0xFF0C1110);
+  const dark = Color(0xFF0C1413);
   return contrastRatio(background, dark) >=
           contrastRatio(background, Colors.white)
       ? dark
@@ -144,7 +144,7 @@ class AppColors extends ThemeExtension<AppColors> {
     signalYellow: Color(0xFFFFD24C),
     signalYellowText: Color(0xFF8F6D1F),
     signalGreen: Color(0xFF2A9970),
-    bgPrimary: Color(0xFFEFF2F1),
+    bgPrimary: Color(0xFFEDF3F0),
     bgSecondary: Color(0xFFFFFFFF),
     textPrimary: Color(0xFF1E2A28),
     textSecondary: Color(0xFF5F6B69),
@@ -173,8 +173,8 @@ class AppColors extends ThemeExtension<AppColors> {
     signalYellow: Color(0xFFFFDB73), // 同色相提亮〔假设〕
     signalYellowText: Color(0xFFFFDB73), // 暗底上亮黄直接可读
     signalGreen: Color(0xFF3DBE8B),
-    bgPrimary: Color(0xFF0C1110), // v1.16.0 压暗（原 #121817）
-    bgSecondary: Color(0xFF222C29), // v1.16.0 上浮（原 #1B2422）
+    bgPrimary: Color(0xFF0C1413), // v1.16.0 压暗（原 #121817）
+    bgSecondary: Color(0xFF1D2B28), // v1.16.0 上浮（原 #1B2422）
     textPrimary: Color(0xFFF7F9F8), // §2.7 给定推导值
     textSecondary: Color(0xFF8A9694), // 雾灰在深底上仍可用〔假设〕
     border: Color(0xFF8A9694),

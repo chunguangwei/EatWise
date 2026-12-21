@@ -1,0 +1,79 @@
+import 'dart:ui' show DisplayFeature, DisplayFeatureState, DisplayFeatureType;
+
+import 'package:eatwise/core/theme/app_theme.dart';
+import 'package:eatwise/core/widgets/adaptive_layout.dart';
+import 'package:eatwise/core/widgets/glass.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  testWidgets(
+    'hinge, tabletop keyboard and flat fold keep routes on usable pixels',
+    (tester) async {
+      const key = ValueKey('page');
+      for (final (hinge, state, expected) in [
+        (
+          const Rect.fromLTWH(390, 0, 20, 600),
+          DisplayFeatureState.postureFlat,
+          const Size(390, 600),
+        ),
+        (
+          const Rect.fromLTWH(0, 300, 800, 0),
+          DisplayFeatureState.postureHalfOpened,
+          const Size(800, 300),
+        ),
+        (
+          const Rect.fromLTWH(0, 280, 800, 0),
+          DisplayFeatureState.postureHalfOpened,
+          const Size(800, 280),
+        ),
+        (
+          const Rect.fromLTWH(400, 0, 0, 600),
+          DisplayFeatureState.postureFlat,
+          const Size(800, 600),
+        ),
+      ]) {
+        await tester.pumpWidget(
+          MediaQuery(
+            data: MediaQueryData(
+              size: const Size(800, 600),
+              viewInsets: const EdgeInsets.only(bottom: 260),
+              displayFeatures: [
+                DisplayFeature(
+                  bounds: hinge,
+                  type: hinge.shortestSide > 0
+                      ? DisplayFeatureType.hinge
+                      : DisplayFeatureType.fold,
+                  state: state,
+                ),
+              ],
+            ),
+            child: const AppViewport(child: SizedBox.expand(key: key)),
+          ),
+        );
+        final finder = find.byKey(key);
+        expect(tester.getSize(finder), expected);
+        expect(MediaQuery.sizeOf(tester.element(finder)), expected);
+        if (expected.height == 300) {
+          expect(MediaQuery.viewInsetsOf(tester.element(finder)).bottom, 0);
+        }
+      }
+    },
+  );
+  testWidgets('high contrast replaces frosted glass with opaque material', (
+    tester,
+  ) async {
+    for (final dark in [true, false]) {
+      await tester.pumpWidget(
+        Theme(
+          data: dark ? AppTheme.dark() : AppTheme.light(),
+          child: const MediaQuery(
+            data: MediaQueryData(highContrast: true),
+            child: GlassPanel(child: SizedBox.expand()),
+          ),
+        ),
+      );
+      expect(find.byType(BackdropFilter), findsNothing);
+    }
+  });
+}

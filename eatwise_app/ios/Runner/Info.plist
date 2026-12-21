@@ -49,9 +49,6 @@
 	<!-- 仅使用系统加密（HTTPS/Keychain），免出口合规问卷 -->
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
-	<!-- iPad 分屏/多任务未适配，先全屏止血（TARGETED_DEVICE_FAMILY 保持 1,2 不动） -->
-	<key>UIRequiresFullScreen</key>
-	<true/>
 	<!-- 用户自定义 LLM 估算：允许直连局域网/本地 http 端点（如 192.168.x.x、localhost） -->
 	<key>NSAppTransportSecurity</key>
 	<dict>
@@ -88,6 +85,8 @@
 	<key>UISupportedInterfaceOrientations</key>
 	<array>
 		<string>UIInterfaceOrientationPortrait</string>
+		<string>UIInterfaceOrientationLandscapeLeft</string>
+		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
 	<key>UISupportedInterfaceOrientations~ipad</key>
 	<array>

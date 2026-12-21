@@ -1,6 +1,5 @@
-import 'dart:ui' show ImageFilter;
+import 'dart:math' as math;
 
-import 'package:eatwise/core/theme/app_colors.dart';
 import 'package:eatwise/core/theme/app_radii.dart';
 import 'package:eatwise/core/theme/app_spacing.dart';
 import 'package:eatwise/core/widgets/glass.dart';
@@ -58,26 +57,32 @@ class AppBottomSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final keyboard = MediaQuery.viewInsetsOf(context).bottom;
-    final maxHeight =
-        (MediaQuery.sizeOf(context).height - keyboard) * maxHeightFactor;
     final bottomBar = this.bottomBar;
-    final radii = AppRadii.standard;
-    // 液态玻璃（v1.17.0）：骨架内嵌背模糊——modalBackgroundColor 半透明
-    // 底色（app_theme）+ 此处 BackdropFilter = 磨砂玻璃；顶部 1px 受光边。
-    return ClipRRect(
-      borderRadius: BorderRadius.vertical(top: radii.rLg.topLeft),
-      child: BackdropFilter(
-        filter: ImageFilter.blur(
-          sigmaX: AppGlass.blurSigma,
-          sigmaY: AppGlass.blurSigma,
-        ),
-        child: Container(
-          decoration: BoxDecoration(
-            border: Border(
-              top: BorderSide(color: AppGlass.highlight(_colorsOf(context))),
-            ),
+    final top =
+        View.of(context).padding.top / View.of(context).devicePixelRatio;
+    // Modal routes can remove top padding. Use the actual constrained height
+    // and reserve only the portion of the status bar still inside this route.
+    return LayoutBuilder(
+      builder: (context, bounds) {
+        final height = math.min(
+          bounds.maxHeight,
+          MediaQuery.sizeOf(context).height,
+        );
+        final available = math.max(0.0, height - keyboard);
+        final overlap = math.max(
+          0.0,
+          top - (MediaQuery.sizeOf(context).height - height),
+        );
+        final maxHeight = math.min(
+          available * maxHeightFactor,
+          math.max(0.0, available - overlap),
+        );
+        return GlassPanel(
+          borderRadius: BorderRadius.vertical(
+            top: AppRadii.standard.rLg.topLeft,
           ),
           child: SafeArea(
+            top: false,
             child: Padding(
               // 键盘顶起时整体上移（isScrollControlled 下 viewInsets 不被消化）。
               padding: EdgeInsets.only(bottom: keyboard),
@@ -97,17 +102,29 @@ class AppBottomSheet extends StatelessWidget {
                     ),
                     // 动作按钮固定在滚动区外（小屏/大字体/键盘下恒可见可点）。
                     if (bottomBar != null)
-                      Padding(padding: bottomBarPadding, child: bottomBar),
+                      ConstrainedBox(
+                        constraints: BoxConstraints(
+                          maxHeight:
+                              math.max(
+                                0.0,
+                                maxHeight -
+                                    MediaQuery.paddingOf(context).bottom,
+                              ) *
+                              0.70,
+                        ),
+                        child: SingleChildScrollView(
+                          primary: false,
+                          padding: bottomBarPadding,
+                          child: bottomBar,
+                        ),
+                      ),
                   ],
                 ),
               ),
             ),
           ),
-        ),
-      ),
+        );
+      },
     );
   }
-
-  static AppColors _colorsOf(BuildContext context) =>
-      Theme.of(context).extension<AppColors>()!;
 }

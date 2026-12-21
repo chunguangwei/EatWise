@@ -15,6 +15,7 @@ import 'package:eatwise/core/theme/app_text_styles.dart';
 import 'package:eatwise/core/update/update_dialog.dart';
 import 'package:eatwise/core/update/update_models.dart';
 import 'package:eatwise/core/update/update_providers.dart';
+import 'package:eatwise/core/widgets/adaptive_layout.dart';
 import 'package:eatwise/core/widgets/glass.dart';
 import 'package:eatwise/features/auth/application/auth_providers.dart';
 import 'package:eatwise/features/fasting/presentation/fasting_timer_controller.dart'
@@ -85,9 +86,9 @@ class SettingsPage extends ConsumerWidget {
         title: Text(t.settings.title, style: textStyles.textXl),
       ),
       body: SafeArea(
-        child: ListView(
+        child: AdaptiveSections(
           padding: const EdgeInsets.all(AppSpacing.s4),
-          children: <Widget>[
+          primary: <Widget>[
             // 资料头卡（2026-09-30 吸收华为「我的」头卡语言：圆形头像占位
             // + 账号标识；无等级体系不引入不存在的数据，仅既有账号信息）。
             _ProfileHeaderCard(
@@ -178,6 +179,8 @@ class SettingsPage extends ConsumerWidget {
             ),
             // 阶段 D：运动数据（HealthKit / Health Connect，D-19 翻案）。
             const HealthSyncSection(),
+          ],
+          secondary: <Widget>[
             // ② 账号与安全。
             _SettingsGroup(
               title: t.settings.group.accountSecurity,
@@ -1073,68 +1076,70 @@ class _SettingsTile extends StatelessWidget {
     final colors = Theme.of(context).extension<AppColors>()!;
     final textStyles = Theme.of(context).extension<AppTextStyles>()!;
     final tint = iconColor ?? colors.textSecondary;
-    return InkWell(
-      onTap: onTap,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 60),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.s4,
-            vertical: AppSpacing.s2,
-          ),
-          child: Row(
-            children: <Widget>[
-              SizedBox(
-                width: 32,
-                height: 32,
-                child: Icon(icon, size: 23, color: tint),
-              ),
-              const SizedBox(width: AppSpacing.s2),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Text(
-                      title,
-                      style: textStyles.textBase.copyWith(
-                        color: titleColor ?? colors.textPrimary,
-                      ),
-                    ),
-                    if (subtitle != null)
+    return LayoutBuilder(
+      builder: (context, bounds) => InkWell(
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 60),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.s4,
+              vertical: AppSpacing.s2,
+            ),
+            child: Row(
+              children: <Widget>[
+                SizedBox(
+                  width: 32,
+                  height: 32,
+                  child: Icon(icon, size: 23, color: tint),
+                ),
+                const SizedBox(width: AppSpacing.s2),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
                       Text(
-                        subtitle!,
-                        style: textStyles.textXs.copyWith(
-                          color: colors.textSecondary,
+                        title,
+                        style: textStyles.textBase.copyWith(
+                          color: titleColor ?? colors.textPrimary,
                         ),
                       ),
-                  ],
-                ),
-              ),
-              ?trailingWidget,
-              if (trailing != null)
-                // 长值（如脱敏手机号）限宽省略，不再把标题挤成竖排；
-                // 短值保持原样贴右（标题 Expanded 吸收剩余空间）。
-                ConstrainedBox(
-                  constraints: BoxConstraints(
-                    maxWidth: MediaQuery.sizeOf(context).width * 0.4,
+                      if (subtitle != null)
+                        Text(
+                          subtitle!,
+                          style: textStyles.textXs.copyWith(
+                            color: colors.textSecondary,
+                          ),
+                        ),
+                    ],
                   ),
-                  child: Text(
-                    trailing!,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    textAlign: TextAlign.right,
-                    style: textStyles.textSm.copyWith(
-                      color: colors.textSecondary,
+                ),
+                ?trailingWidget,
+                if (trailing != null)
+                  // 长值（如脱敏手机号）限宽省略，不再把标题挤成竖排；
+                  // 短值保持原样贴右（标题 Expanded 吸收剩余空间）。
+                  ConstrainedBox(
+                    constraints: BoxConstraints(
+                      maxWidth: bounds.maxWidth * 0.38,
+                    ),
+                    child: Text(
+                      trailing!,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.right,
+                      style: textStyles.textSm.copyWith(
+                        color: colors.textSecondary,
+                      ),
                     ),
                   ),
-                ),
-              if (onTap != null && trailingWidget is! Switch)
-                Icon(
-                  Icons.chevron_right,
-                  size: 20,
-                  color: colors.textSecondary,
-                ),
-            ],
+                if (onTap != null && trailingWidget is! Switch)
+                  Icon(
+                    Icons.chevron_right,
+                    size: 20,
+                    color: colors.textSecondary,
+                  ),
+              ],
+            ),
           ),
         ),
       ),

@@ -104,7 +104,12 @@ class _CommunityFeedPageState extends ConsumerState<CommunityFeedPage> {
           child: ListView.builder(
             controller: _scroll,
             physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.all(AppSpacing.s4),
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.s4,
+              AppSpacing.s4,
+              AppSpacing.s4,
+              96,
+            ),
             itemCount: feed.items.length + (feed.loadingMore ? 1 : 0),
             itemBuilder: (context, index) {
               if (index >= feed.items.length) {

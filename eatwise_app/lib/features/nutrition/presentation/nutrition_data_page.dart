@@ -7,6 +7,7 @@ import 'package:eatwise/core/theme/app_shadows.dart';
 import 'package:eatwise/core/theme/app_spacing.dart';
 import 'package:eatwise/core/theme/app_text_styles.dart';
 import 'package:eatwise/core/time/calendar_day.dart';
+import 'package:eatwise/core/widgets/adaptive_layout.dart';
 import 'package:eatwise/core/widgets/glass.dart';
 import 'package:eatwise/features/fasting/domain/nutrition_types.dart';
 import 'package:eatwise/features/fasting/presentation/mini_signal_cards.dart';
@@ -98,9 +99,9 @@ class _NutritionDataPageState extends ConsumerState<NutritionDataPage> {
         // 数据页滚动深度（§4.2 scroll_depth，page=analytics）。
         child: ScrollDepthTracker(
           page: 'analytics',
-          child: ListView(
+          child: AdaptiveSections(
             padding: const EdgeInsets.all(AppSpacing.s4),
-            children: <Widget>[
+            primary: <Widget>[
               const DateSwitcher(),
               const SizedBox(height: AppSpacing.s4),
               DailyEnergyCard(
@@ -166,6 +167,8 @@ class _NutritionDataPageState extends ConsumerState<NutritionDataPage> {
                 ProDetailsSection(intake: intake, goal: goal),
               ],
               const SizedBox(height: AppSpacing.s6),
+            ],
+            secondary: <Widget>[
               const _HealthBurnSection(),
               const SizedBox(height: AppSpacing.s4),
               const TrendChartSection(),

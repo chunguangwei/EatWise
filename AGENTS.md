@@ -24,6 +24,8 @@ flutter test                    # 门禁：全绿
 
 硬性规则：
 
+- **自适应布局（v1.17.18）**：AppViewport 按扣除键盘后可见面积选择连续屏区。导航切换保持路由和输入子树身份，单双栏用局部可用宽度和文字缩放判断。短横屏需验证弹层最后一个按钮可滚到且可点击，见 docs/qa/v1.17.18-自适应布局与输入.md。
+
 - **自定义食物弹层（2026-10-29，v1.17.17）**：添加/编辑/纠错入口统一 `useSafeArea: true` + `useRootNavigator: true`，避免默认移除顶部 padding 后内部 SafeArea 失效以及 Tab 嵌套导航挤压。保存忙态必须 setState + BusyFilledButton，表单锁定；保存异常在弹层内显示并保留输入，不能只靠底层 SnackBar，非 API 异常也要兜底。AI 估算存疑不等于超出保存范围，不自动更改估算营养值。
 
 - **同步与健康复核（2026-10-29）**：待上传计数及手动结果使用 `FoodEntryDao.pendingUploads` 同口径，包含未确认的删除（有 serverId 或未知 create 快照），排除已同步 tombstone，防离线删除停重试或假成功。搜索整段绑定 `withApiSession` 的 uid/epoch，缓存事务每个 await 后检查会话并回滚过期写入。健康 READ 权限保留 `bool?`：iOS 的 null 是不可查询，不能判 denied；用户已单独同意时尝试读取，只有明确 false 才拒绝，空数据不代表获授权，UI 用“已连接”。

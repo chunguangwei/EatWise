@@ -87,6 +87,60 @@ void main() {
     await tester.pump(const Duration(milliseconds: 1));
   }
 
+  testWidgets('平板横屏五个分支可切换，短横屏可继续编辑', (tester) async {
+    await pumpApp(tester);
+    tester.view.physicalSize = const Size(1194, 834) * 3;
+    await tester.pumpAndSettle();
+    for (final tab in ['首页', '数据', '社区', '我的', '记录']) {
+      await tester.tap(
+        find.descendant(
+          of: find.byKey(const ValueKey('side-navigation')),
+          matching: find.text(tab),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    }
+    await tester.tap(find.byType(EditableText).first);
+    tester.view.physicalSize = const Size(740, 360) * 3;
+    tester.view.viewInsets = const FakeViewPadding(bottom: 600);
+    await tester.pumpAndSettle();
+    tester.testTextInput.enterText('水果');
+    await tester.pump();
+    expect(find.text('水果'), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 250));
+    expect(tester.takeException(), isNull);
+    await unmount(tester);
+  });
+
+  testWidgets('窄窗切到平板再回到窄窗，搜索输入与焦点连续', (tester) async {
+    await pumpApp(tester);
+    await tester.tap(find.text('记录'));
+    await tester.pumpAndSettle();
+    final input = find.byType(EditableText).first;
+    await tester.tap(input);
+    await tester.pump();
+    final state = tester.state<EditableTextState>(input);
+    tester.testTextInput.enterText('青椒');
+    for (final size in [
+      const Size(1194, 834),
+      const Size(740, 360),
+      const Size(390, 844),
+    ]) {
+      tester.view.physicalSize = size * 3;
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('side-navigation')),
+        size.width > 600 ? findsOneWidget : findsNothing,
+      );
+      expect(tester.state<EditableTextState>(input), same(state));
+      expect(state.widget.focusNode.hasFocus, isTrue);
+      expect(state.widget.controller.text, '青椒');
+      expect(tester.takeException(), isNull);
+    }
+    await unmount(tester);
+  });
+
   testWidgets('5 Tab 底栏渲染与切换：占位页四态空态文案齐备', (tester) async {
     await pumpApp(tester);
 

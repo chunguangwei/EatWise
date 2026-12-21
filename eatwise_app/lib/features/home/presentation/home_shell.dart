@@ -10,7 +10,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-/// 5 Tab 骨架（设计稿 §3.1 信息架构 / §4.1 导航：固定底栏 + 安全区，
+/// 5 Tab 骨架（设计稿 §3.1 信息架构 / §4.1 导航：窄窗底栏、宽窗侧栏 + 安全区，
 /// 线性图标 24px、选中态轻盈绿填充、未选中雾灰）。
 ///
 /// go_router StatefulShellRoute：首页（断食计时）/记录/数据/社区/我的
@@ -37,88 +37,247 @@ class HomeShell extends ConsumerWidget {
 
     final keyboardVisible = MediaQuery.viewInsetsOf(context).bottom > 0;
 
+    final size = MediaQuery.sizeOf(context);
+    final side = size.width >= 680 || (size.width >= 480 && size.height < 500);
+    final expanded = size.width >= 1120;
+    final labels = [
+      t.home.tab.home,
+      t.home.tab.record,
+      t.home.tab.data,
+      t.home.tab.community,
+      t.home.tab.profile,
+    ];
+    const icons = [
+      Icons.timer_outlined,
+      Icons.edit_note_rounded,
+      Icons.insights_rounded,
+      Icons.people_outline_rounded,
+      Icons.person_outline_rounded,
+    ];
+    const active = [
+      Icons.timer,
+      Icons.edit_note,
+      Icons.insights,
+      Icons.people,
+      Icons.person,
+    ];
+    final selected = navigationShell.currentIndex;
+    void select(int index) {
+      if (index == 0 || index == 2) {
+        unawaited(ref.read(healthSyncControllerProvider.notifier).refresh());
+      }
+      navigationShell.goBranch(
+        index,
+        // 再次点按当前 Tab：回分支根路由（go_router 惯例）。
+        initialLocation: index == navigationShell.currentIndex,
+      );
+      // 页面停留分段（§4.2：end_reason=tab_switch；同页重按 no-op）。
+      ref.read(pageStayTrackerProvider).onTabSwitch(_tabPageIds[index]);
+    }
+
+    final radius = BorderRadius.circular(32);
+    final compactLabels =
+        size.width < 370 &&
+        Localizations.localeOf(context).languageCode == 'en';
+    final showBottom = !side && !keyboardVisible;
+    final maxWidth = switch (selected) {
+      1 => 800.0,
+      3 => 720.0,
+      _ => 1120.0,
+    };
     return Scaffold(
-      // Each branch Scaffold owns keyboard avoidance; preserve its viewInsets.
       resizeToAvoidBottomInset: false,
-      // 内容延伸到磨砂导航栏后方（滚动时透过模糊透出，液态玻璃观感）。
-      extendBody: !keyboardVisible,
-      // Keep notifications on the active page Scaffold so they stay above
-      // the keyboard and their close/undo buttons remain reachable.
-      body: ScaffoldMessenger(child: navigationShell),
-      bottomNavigationBar: keyboardVisible
+      extendBody: showBottom,
+      body: Row(
+        children: [
+          SizedBox(
+            width: side
+                ? (expanded ? 216 : 88) + MediaQuery.paddingOf(context).left
+                : 0,
+            child: !side
+                ? null
+                : SafeArea(
+                    right: false,
+                    child: Padding(
+                      padding: const EdgeInsets.all(8),
+                      child: Center(
+                        child: GlassPanel(
+                          key: const ValueKey('side-navigation'),
+                          borderRadius: radius,
+                          child: SingleChildScrollView(
+                            primary: false,
+                            padding: const EdgeInsets.all(6),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                for (var i = 0; i < labels.length; i++)
+                                  _SideDestination(
+                                    label: labels[i],
+                                    expanded: expanded,
+                                    icon: i == selected ? active[i] : icons[i],
+                                    selected: i == selected,
+                                    onTap: () => select(i),
+                                  ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+          ),
+          Expanded(
+            child: Center(
+              child: ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: maxWidth),
+                child: ScaffoldMessenger(child: navigationShell),
+              ),
+            ),
+          ),
+        ],
+      ),
+      bottomNavigationBar: !showBottom
           ? null
-          : GlassPanel(
-              topHighlight: true,
-              child: NavigationBarTheme(
-                data: NavigationBarThemeData(
-                  backgroundColor: Colors.transparent, // 磨砂底色由 GlassPanel 提供
-                  elevation: 0,
-                  indicatorColor: colors.brandPrimary.withValues(alpha: 0.16),
-                  iconTheme: WidgetStateProperty.resolveWith((states) {
-                    return IconThemeData(
-                      size: 24,
-                      color: states.contains(WidgetState.selected)
-                          ? colors.brandPrimary
-                          : colors.textSecondary,
-                    );
-                  }),
-                  labelTextStyle: WidgetStateProperty.resolveWith((states) {
-                    final base = textStyles.textXs;
-                    return states.contains(WidgetState.selected)
-                        ? base.copyWith(color: colors.actionPrimary)
-                        : base.copyWith(color: colors.textSecondary);
-                  }),
-                ),
-                child: NavigationBar(
-                  selectedIndex: navigationShell.currentIndex,
-                  onDestinationSelected: (index) {
-                    if (index == 0 || index == 2) {
-                      unawaited(
-                        ref
-                            .read(healthSyncControllerProvider.notifier)
-                            .refresh(),
-                      );
-                    }
-                    navigationShell.goBranch(
-                      index,
-                      // 再次点按当前 Tab：回分支根路由（go_router 惯例）。
-                      initialLocation: index == navigationShell.currentIndex,
-                    );
-                    // 页面停留分段（§4.2：end_reason=tab_switch；同页重按 no-op）。
-                    ref
-                        .read(pageStayTrackerProvider)
-                        .onTabSwitch(_tabPageIds[index]);
-                  },
-                  destinations: <NavigationDestination>[
-                    NavigationDestination(
-                      icon: const Icon(Icons.timer_rounded),
-                      selectedIcon: const Icon(Icons.timer),
-                      label: t.home.tab.home,
+          : SafeArea(
+              top: false,
+              minimum: const EdgeInsets.fromLTRB(10, 0, 10, 8),
+              child: GlassPanel(
+                borderRadius: radius,
+                child: NavigationBarTheme(
+                  data: NavigationBarThemeData(
+                    backgroundColor: Colors.transparent,
+                    elevation: 0,
+                    indicatorColor: colors.actionPrimary.withValues(
+                      alpha: 0.14,
                     ),
-                    NavigationDestination(
-                      icon: const Icon(Icons.edit_note_rounded),
-                      selectedIcon: const Icon(Icons.edit_note),
-                      label: t.home.tab.record,
+                    iconTheme: WidgetStateProperty.resolveWith(
+                      (states) => IconThemeData(
+                        size: 24,
+                        color: states.contains(WidgetState.selected)
+                            ? colors.actionPrimary
+                            : colors.textSecondary,
+                      ),
                     ),
-                    NavigationDestination(
-                      icon: const Icon(Icons.insights_rounded),
-                      selectedIcon: const Icon(Icons.insights),
-                      label: t.home.tab.data,
+                    labelTextStyle: WidgetStateProperty.resolveWith(
+                      (states) => textStyles.textXs.copyWith(
+                        color: states.contains(WidgetState.selected)
+                            ? colors.actionPrimary
+                            : colors.textSecondary,
+                        fontWeight: states.contains(WidgetState.selected)
+                            ? FontWeight.w700
+                            : FontWeight.w500,
+                      ),
                     ),
-                    NavigationDestination(
-                      icon: const Icon(Icons.people_outline_rounded),
-                      selectedIcon: const Icon(Icons.people),
-                      label: t.home.tab.community,
-                    ),
-                    NavigationDestination(
-                      icon: const Icon(Icons.person_outline_rounded),
-                      selectedIcon: const Icon(Icons.person),
-                      label: t.home.tab.profile,
-                    ),
-                  ],
+                  ),
+                  child: NavigationBar(
+                    height: 68,
+                    selectedIndex: selected,
+                    onDestinationSelected: select,
+                    animationDuration: MediaQuery.disableAnimationsOf(context)
+                        ? Duration.zero
+                        : const Duration(milliseconds: 220),
+                    labelBehavior: compactLabels
+                        ? NavigationDestinationLabelBehavior.onlyShowSelected
+                        : NavigationDestinationLabelBehavior.alwaysShow,
+                    destinations: [
+                      for (var i = 0; i < labels.length; i++)
+                        NavigationDestination(
+                          icon: Icon(icons[i]),
+                          selectedIcon: Icon(active[i]),
+                          label: labels[i],
+                        ),
+                    ],
+                  ),
                 ),
               ),
             ),
+    );
+  }
+}
+
+class _SideDestination extends StatelessWidget {
+  const _SideDestination({
+    required this.label,
+    required this.expanded,
+    required this.icon,
+    required this.selected,
+    required this.onTap,
+  });
+  final String label;
+  final bool expanded;
+  final IconData icon;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).extension<AppColors>()!;
+    final styles = Theme.of(context).extension<AppTextStyles>()!;
+    final radius = BorderRadius.circular(24);
+    final content = Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        if (expanded) const SizedBox(width: 14),
+        Icon(
+          icon,
+          color: selected ? colors.onActionPrimary : colors.textSecondary,
+        ),
+        if (expanded) ...[
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              label,
+              style: styles.textSm.copyWith(
+                color: selected ? colors.onActionPrimary : colors.textPrimary,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+        ],
+      ],
+    );
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 2),
+      child: Semantics(
+        selected: selected,
+        button: true,
+        label: label,
+        excludeSemantics: true,
+        onTap: onTap,
+        child: Tooltip(
+          message: label,
+          child: Material(
+            borderRadius: radius,
+            color: selected ? colors.actionPrimary : Colors.transparent,
+            child: InkWell(
+              onTap: onTap,
+              borderRadius: radius,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 52),
+                child: expanded || MediaQuery.sizeOf(context).height < 440
+                    ? content
+                    : Column(
+                        mainAxisSize: MainAxisSize.min,
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          content,
+                          Text(
+                            label,
+                            textAlign: TextAlign.center,
+                            style: styles.textXs.copyWith(
+                              color: selected
+                                  ? colors.onActionPrimary
+                                  : colors.textSecondary,
+                            ),
+                          ),
+                        ],
+                      ),
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

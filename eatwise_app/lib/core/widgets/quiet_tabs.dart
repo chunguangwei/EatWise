@@ -52,13 +52,16 @@ class _QuietTab extends StatelessWidget {
     final textStyles = Theme.of(context).extension<AppTextStyles>()!;
     final radii = Theme.of(context).extension<AppRadii>()!;
     return Material(
-      color: Colors.transparent,
+      color: selected
+          ? colors.actionPrimary.withValues(alpha: 0.10)
+          : Colors.transparent,
+      borderRadius: radii.rMd,
       child: Semantics(
         button: true,
         selected: selected,
         child: InkWell(
           onTap: onTap,
-          borderRadius: radii.rSm,
+          borderRadius: radii.rMd,
           child: ConstrainedBox(
             constraints: const BoxConstraints(minHeight: 48),
             child: Column(
@@ -75,7 +78,7 @@ class _QuietTab extends StatelessWidget {
                       maxLines: 1,
                       style: textStyles.textBase.copyWith(
                         color: selected
-                            ? colors.brandPrimary
+                            ? colors.actionPrimary
                             : colors.textSecondary,
                         fontWeight: selected
                             ? FontWeight.w600
@@ -88,7 +91,7 @@ class _QuietTab extends StatelessWidget {
                 Container(
                   width: selected ? 24 : 0,
                   height: 2,
-                  color: selected ? colors.brandPrimary : Colors.transparent,
+                  color: selected ? colors.actionPrimary : Colors.transparent,
                 ),
               ],
             ),
