@@ -35,7 +35,7 @@ void main() {
     await LocaleSettings.setLocale(AppLocale.zhCn);
   });
 
-  Future<void> pumpConsent(WidgetTester tester) async {
+  Future<void> pumpConsent(WidgetTester tester, {bool dark = false}) async {
     tester.view.physicalSize = const Size(1170, 2532);
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.reset);
@@ -90,7 +90,7 @@ void main() {
             analyticsClientsProvider.overrideWithValue(const []),
           ],
           child: MaterialApp.router(
-            theme: AppTheme.light(),
+            theme: dark ? AppTheme.dark() : AppTheme.light(),
             routerConfig: router,
           ),
         ),
@@ -103,6 +103,24 @@ void main() {
     return tester.widget<FilledButton>(
       find.widgetWithText(FilledButton, '同意并继续'),
     );
+  }
+
+  for (final dark in [false, true]) {
+    testWidgets('主同意前后按钮文字对比度均达标 dark=$dark', (tester) async {
+      await pumpConsent(tester, dark: dark);
+      for (final disabled in [true, false]) {
+        final button = agreeButton(tester);
+        expect(button.onPressed == null, disabled);
+        final states = <WidgetState>{if (disabled) WidgetState.disabled};
+        final bg = button.style!.backgroundColor!.resolve(states)!;
+        final label = tester.widget<Text>(find.text('同意并继续')).style!.color!;
+        expect(contrastRatio(label, bg), greaterThanOrEqualTo(4.5));
+        if (disabled) {
+          await tester.tap(find.byType(Checkbox).first);
+          await tester.pumpAndSettle();
+        }
+      }
+    });
   }
 
   testWidgets('双勾选逻辑：主同意必勾，健康单独同意独立不捆绑', (tester) async {
@@ -122,7 +140,7 @@ void main() {
     );
     expect(
       tester.widget<Text>(find.text('同意并继续')).style!.color,
-      AppColors.light.onActionPrimary,
+      AppColors.light.textPrimary,
     );
 
     // 仅勾健康数据单独同意 → 主按钮仍不可用（不能替代主同意）。

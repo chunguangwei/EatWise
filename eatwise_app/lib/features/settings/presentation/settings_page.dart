@@ -1004,11 +1004,14 @@ class _SettingsGroup extends StatelessWidget {
               left: AppSpacing.s1,
               bottom: AppSpacing.s2,
             ),
-            child: Text(
-              title,
-              style: textStyles.textBase.copyWith(
-                color: colors.textPrimary,
-                fontWeight: FontWeight.w600,
+            child: Semantics(
+              header: true,
+              child: Text(
+                title,
+                style: textStyles.textSm.copyWith(
+                  color: colors.textPrimary,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ),
           ),

@@ -108,6 +108,65 @@ void main() {
     contributionStatus: null,
   );
 
+  testWidgets('编辑时放大文字仍能看见当前输入和保存按钮', (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final scale = ValueNotifier<double>(1);
+    addTearDown(scale.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light(),
+        home: ValueListenableBuilder<double>(
+          valueListenable: scale,
+          builder: (context, value, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(
+              textScaler: TextScaler.linear(value),
+              viewInsets: const EdgeInsets.only(bottom: 320),
+            ),
+            child: child!,
+          ),
+          child: Material(
+            child: Align(
+              alignment: Alignment.bottomCenter,
+              child: AppBottomSheet(
+                content: Column(
+                  children: [
+                    for (var i = 0; i < 8; i++)
+                      const Text('营养', style: TextStyle(fontSize: 28)),
+                    const TextField(),
+                    const SizedBox(height: 48),
+                  ],
+                ),
+                bottomBar: FilledButton(
+                  onPressed: () {},
+                  child: const Text('保存'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    final input = find.byType(EditableText);
+    await tester.ensureVisible(input);
+    await tester.tap(input);
+    await tester.pumpAndSettle();
+    tester.testTextInput.enterText('12.5');
+    await tester.pumpAndSettle();
+    final original = tester.state<EditableTextState>(input);
+    scale.value = 1.5;
+    await tester.pumpAndSettle();
+    expect(tester.state<EditableTextState>(input), same(original));
+    expect(original.widget.focusNode.hasFocus, isTrue);
+    expect(
+      tester.getRect(input).bottom,
+      lessThanOrEqualTo(tester.getRect(find.byType(FilledButton)).top),
+    );
+    expect(input.hitTestable(), findsOneWidget);
+    expect(find.text('保存').hitTestable(), findsOneWidget);
+  });
+
   testWidgets('横屏键盘和多行操作区共存时可滚到最后一个按钮', (tester) async {
     await pumpSmall(tester, const SizedBox.shrink(), keyboard: false);
     tester.view.physicalSize = const Size(720, 320);

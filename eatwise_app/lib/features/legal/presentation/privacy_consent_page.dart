@@ -60,6 +60,8 @@ class _PrivacyConsentPageState extends ConsumerState<PrivacyConsentPage> {
     final textStyles = Theme.of(context).extension<AppTextStyles>()!;
     final radii = Theme.of(context).extension<AppRadii>()!;
 
+    final inactive = !_mainAgreed;
+    final labelColor = inactive ? colors.textPrimary : colors.onActionPrimary;
     return Scaffold(
       backgroundColor: colors.bgPrimary,
       body: SafeArea(
@@ -115,8 +117,9 @@ class _PrivacyConsentPageState extends ConsumerState<PrivacyConsentPage> {
             // ① 主同意（必勾）。
             _ConsentCheckRow(
               checked: _mainAgreed,
-              onChanged: (value) =>
-                  setState(() => _mainAgreed = value ?? false),
+              onChanged: _submitting
+                  ? null
+                  : (value) => setState(() => _mainAgreed = value ?? false),
               child: Text(
                 t.legal.consent.agreeMain,
                 style: textStyles.textBase.copyWith(color: colors.textPrimary),
@@ -126,8 +129,9 @@ class _PrivacyConsentPageState extends ConsumerState<PrivacyConsentPage> {
             // ② 健康数据单独同意（独立勾选，默认不勾）。
             _ConsentCheckRow(
               checked: _healthAgreed,
-              onChanged: (value) =>
-                  setState(() => _healthAgreed = value ?? false),
+              onChanged: _submitting
+                  ? null
+                  : (value) => setState(() => _healthAgreed = value ?? false),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
@@ -153,18 +157,23 @@ class _PrivacyConsentPageState extends ConsumerState<PrivacyConsentPage> {
               style: FilledButton.styleFrom(
                 backgroundColor: colors.actionPrimary,
                 foregroundColor: colors.onActionPrimary,
+                disabledBackgroundColor: inactive
+                    ? Color.alphaBlend(
+                        colors.actionPrimary.withValues(alpha: .12),
+                        colors.bgSecondary,
+                      )
+                    : colors.actionPrimary,
+                disabledForegroundColor: labelColor,
                 minimumSize: const Size.fromHeight(AppSpacing.s12),
               ),
               child: Text(
                 t.legal.consent.agreeAndContinue,
-                style: textStyles.textBase.copyWith(
-                  color: colors.onActionPrimary,
-                ),
+                style: textStyles.textBase.copyWith(color: labelColor),
               ),
             ),
             // 拒绝主政策 → 退出 App（§4.1 拒绝路径）。
             TextButton(
-              onPressed: () => SystemNavigator.pop(),
+              onPressed: _submitting ? null : () => SystemNavigator.pop(),
               child: Text(
                 t.legal.consent.decline,
                 style: textStyles.textSm.copyWith(color: colors.textSecondary),
@@ -186,13 +195,13 @@ class _ConsentCheckRow extends StatelessWidget {
   });
 
   final bool checked;
-  final ValueChanged<bool?> onChanged;
+  final ValueChanged<bool?>? onChanged;
   final Widget child;
 
   @override
   Widget build(BuildContext context) {
     return InkWell(
-      onTap: () => onChanged(!checked),
+      onTap: onChanged == null ? null : () => onChanged?.call(!checked),
       child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: 44),
         child: Row(

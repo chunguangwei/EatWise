@@ -111,13 +111,23 @@ class _NotificationPermissionBanner extends ConsumerWidget {
     final textStyles = Theme.of(context).extension<AppTextStyles>()!;
     return Container(
       width: double.infinity,
-      color: colors.brandAccent.withValues(alpha: 0.12),
+      margin: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+      decoration: BoxDecoration(
+        color: colors.bgSecondary,
+        borderRadius: BorderRadius.circular(18),
+      ),
       padding: const EdgeInsets.symmetric(
         horizontal: AppSpacing.s4,
         vertical: AppSpacing.s2,
       ),
       child: Row(
         children: <Widget>[
+          Icon(
+            Icons.notifications_none_rounded,
+            color: colors.actionPrimary,
+            size: 20,
+          ),
+          const SizedBox(width: 8),
           Expanded(
             child: Text(
               t.notify.permissionBanner,
@@ -151,7 +161,7 @@ class _NoPlanBody extends StatelessWidget {
     final textStyles = Theme.of(context).extension<AppTextStyles>()!;
     final shadows = Theme.of(context).extension<AppShadows>()!;
     return Center(
-      child: Padding(
+      child: SingleChildScrollView(
         padding: const EdgeInsets.all(AppSpacing.s4),
         child: Container(
           padding: const EdgeInsets.all(AppSpacing.s6),

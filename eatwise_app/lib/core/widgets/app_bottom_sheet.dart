@@ -20,7 +20,7 @@ import 'package:flutter/material.dart';
 /// 用法：`showModalBottomSheet(isScrollControlled: true)` 的 builder 直接
 /// 返回本骨架；内容自身的四边 padding 由骨架统一给（[contentPadding] /
 /// [bottomBarPadding]），内容内不再各自加 viewInsets/SafeArea。
-class AppBottomSheet extends StatelessWidget {
+class AppBottomSheet extends StatefulWidget {
   const AppBottomSheet({
     required this.content,
     super.key,
@@ -55,9 +55,42 @@ class AppBottomSheet extends StatelessWidget {
   final EdgeInsets bottomBarPadding;
 
   @override
+  State<AppBottomSheet> createState() => _AppBottomSheetState();
+}
+
+class _AppBottomSheetState extends State<AppBottomSheet> {
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Re-evaluate the live editor after font, orientation or IME changes.
+    MediaQuery.of(context);
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted) return;
+      final field = FocusManager.instance.primaryFocus?.context;
+      if (field == null ||
+          !field.mounted ||
+          field.findAncestorStateOfType<_AppBottomSheetState>() != this) {
+        return;
+      }
+      final scroll = Scrollable.maybeOf(field);
+      final target = field.findRenderObject();
+      if (scroll == null || target == null || !target.attached) return;
+      await scroll.position.ensureVisible(
+        target,
+        alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+      );
+      if (!mounted || !target.attached || !scroll.mounted) return;
+      await scroll.position.ensureVisible(
+        target,
+        alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtStart,
+      );
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
     final keyboard = MediaQuery.viewInsetsOf(context).bottom;
-    final bottomBar = this.bottomBar;
+    final bottomBar = widget.bottomBar;
     final top =
         View.of(context).padding.top / View.of(context).devicePixelRatio;
     // Modal routes can remove top padding. Use the actual constrained height
@@ -74,7 +107,7 @@ class AppBottomSheet extends StatelessWidget {
           top - (MediaQuery.sizeOf(context).height - height),
         );
         final maxHeight = math.min(
-          available * maxHeightFactor,
+          available * widget.maxHeightFactor,
           math.max(0.0, available - overlap),
         );
         return GlassPanel(
@@ -93,14 +126,14 @@ class AppBottomSheet extends StatelessWidget {
                   children: <Widget>[
                     Flexible(
                       child: SingleChildScrollView(
-                        controller: scrollController,
+                        controller: widget.scrollController,
                         keyboardDismissBehavior:
                             ScrollViewKeyboardDismissBehavior.onDrag,
-                        padding: contentPadding,
-                        child: content,
+                        padding: widget.contentPadding,
+                        child: widget.content,
                       ),
                     ),
-                    // 动作按钮固定在滚动区外（小屏/大字体/键盘下恒可见可点）。
+                    // 操作区独立于正文，极短横屏可滚动到最后一个操作。
                     if (bottomBar != null)
                       ConstrainedBox(
                         constraints: BoxConstraints(
@@ -114,7 +147,7 @@ class AppBottomSheet extends StatelessWidget {
                         ),
                         child: SingleChildScrollView(
                           primary: false,
-                          padding: bottomBarPadding,
+                          padding: widget.bottomBarPadding,
                           child: bottomBar,
                         ),
                       ),

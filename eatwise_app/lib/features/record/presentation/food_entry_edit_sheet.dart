@@ -28,6 +28,7 @@ Future<void> showFoodEntryEditSheet(BuildContext context, FoodEntry entry) {
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
+    useRootNavigator: true,
     builder: (_) => FoodEntryEditSheet(entry: entry),
   );
 }

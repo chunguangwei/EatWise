@@ -76,6 +76,23 @@ void main() {
       service = WidgetSyncService(gateway: gateway);
     });
 
+    test('缺少共享容器时不调用小组件插件', () async {
+      var checks = 0;
+      final guarded = WidgetSyncService(
+        gateway: gateway,
+        canWrite: (group) async {
+          checks++;
+          expect(group, kWidgetAppGroupId);
+          return false;
+        },
+      );
+      await guarded.sync(sampleData());
+      await guarded.sync(sampleData(anchorMs: 1));
+      expect(checks, 1);
+      expect(gateway.appGroupIds, isEmpty);
+      expect(gateway.saved, isEmpty);
+      expect(gateway.updateCalls, 0);
+    });
     test('首次同步：写全部共享键 + App Group + updateWidget 双端名', () async {
       await service.sync(sampleData());
 
