@@ -436,6 +436,14 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.text('已记录'), findsOneWidget);
 
+    expect(
+      tester
+          .widget<TextField>(find.byType(TextField).first)
+          .focusNode!
+          .hasFocus,
+      isFalse,
+    );
+    expect(tester.testTextInput.isVisible, isFalse);
     // 确认后回到可连记状态：搜索框已清空（重搜即可）、结果卡关闭、
     // 空查询下展示「今日记录」分组列表（薄荷式反馈：刚记的就在列表里）。
     expect(

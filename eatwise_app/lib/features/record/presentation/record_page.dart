@@ -263,6 +263,9 @@ class _RecordPageState extends ConsumerState<RecordPage> {
   Future<void> _openFoodDetail(Food food) async {
     if (_detailOpen) return;
     _detailOpen = true;
+    // Do not let a popped route restore the previous search keyboard.
+    // Only the explicit continue action requests it after a successful save.
+    _searchFocusNode.unfocus();
     _stepCount++;
     final repo = ref.read(recordRepositoryProvider);
     final store = ref.read(tokenStoreProvider);
