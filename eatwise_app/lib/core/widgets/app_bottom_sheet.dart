@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:ui' show ViewFocusEvent, ViewFocusState;
 
 import 'package:eatwise/core/theme/app_radii.dart';
 import 'package:eatwise/core/theme/app_spacing.dart';
@@ -58,13 +59,49 @@ class AppBottomSheet extends StatefulWidget {
   State<AppBottomSheet> createState() => _AppBottomSheetState();
 }
 
-class _AppBottomSheetState extends State<AppBottomSheet> {
+class _AppBottomSheetState extends State<AppBottomSheet>
+    with WidgetsBindingObserver {
+  bool _revealPending = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _revealEditor();
+  }
+
+  @override
+  void didChangeViewFocus(ViewFocusEvent event) {
+    if (event.state == ViewFocusState.focused &&
+        event.viewId == View.of(context).viewId) {
+      _revealEditor();
+    }
+  }
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     // Re-evaluate the live editor after font, orientation or IME changes.
     MediaQuery.of(context);
+    _revealEditor();
+  }
+
+  void _revealEditor() {
+    if (_revealPending) return;
+    _revealPending = true;
+    WidgetsBinding.instance.ensureVisualUpdate();
     WidgetsBinding.instance.addPostFrameCallback((_) async {
+      _revealPending = false;
       if (!mounted) return;
       final field = FocusManager.instance.primaryFocus?.context;
       if (field == null ||
@@ -79,7 +116,12 @@ class _AppBottomSheetState extends State<AppBottomSheet> {
         target,
         alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
       );
-      if (!mounted || !target.attached || !scroll.mounted) return;
+      if (!mounted ||
+          !target.attached ||
+          !scroll.mounted ||
+          FocusManager.instance.primaryFocus?.context != field) {
+        return;
+      }
       await scroll.position.ensureVisible(
         target,
         alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtStart,

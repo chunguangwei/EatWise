@@ -1,6 +1,7 @@
 import 'package:eatwise/app/l10n/strings.g.dart';
 import 'package:eatwise/core/theme/app_colors.dart';
 import 'package:eatwise/core/theme/app_radii.dart';
+import 'package:eatwise/core/theme/app_spacing.dart';
 import 'package:flutter/material.dart';
 
 /// 份量（克）输入框统一装饰（真机走查：填充底+无边框的样式不像输入框，
@@ -41,4 +42,65 @@ InputDecoration portionInputDecoration({
       borderSide: BorderSide(color: colors.brandPrimary, width: 2),
     ),
   );
+}
+
+/// Use the same actions in the details sheet and the inline portion editor.
+class PortionActions extends StatelessWidget {
+  const PortionActions({
+    required this.confirm,
+    required this.onAnother,
+    required this.compact,
+    super.key,
+  });
+  final Widget confirm;
+  final VoidCallback? onAnother;
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) {
+    if (compact) return confirm;
+    final label = Translations.of(context).record.page.addAnother;
+    final colors = Theme.of(context).extension<AppColors>()!;
+    return LayoutBuilder(
+      builder: (context, bounds) {
+        final scale = MediaQuery.textScalerOf(context).scale(16) / 16;
+        final showLabel =
+            bounds.maxWidth >= 332 * scale.clamp(1.0, 2.0) && scale <= 1.4;
+        return Row(
+          children: [
+            Expanded(child: confirm),
+            const SizedBox(width: AppSpacing.s2),
+            if (showLabel)
+              Expanded(
+                child: Tooltip(
+                  message: label,
+                  excludeFromSemantics: true,
+                  child: OutlinedButton(
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: colors.actionPrimary,
+                      minimumSize: const Size(0, AppSpacing.s12),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.s2,
+                      ),
+                    ),
+                    onPressed: onAnother,
+                    child: Text(label, textAlign: TextAlign.center),
+                  ),
+                ),
+              )
+            else
+              IconButton.outlined(
+                tooltip: label,
+                style: IconButton.styleFrom(
+                  foregroundColor: colors.actionPrimary,
+                  minimumSize: const Size.square(AppSpacing.s12),
+                ),
+                onPressed: onAnother,
+                icon: const Icon(Icons.playlist_add),
+              ),
+          ],
+        );
+      },
+    );
+  }
 }

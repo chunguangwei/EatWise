@@ -722,6 +722,11 @@ class _RecordPageState extends ConsumerState<RecordPage> {
                 constraints.maxWidth >= 700 &&
                 constraints.maxHeight >= 280 &&
                 MediaQuery.textScalerOf(context).scale(16) <= 21;
+            final narrowEditor =
+                selected != null &&
+                !sideBySide &&
+                constraints.maxWidth < 480 &&
+                constraints.maxHeight < 600;
             final inlineDetails =
                 sideBySide &&
                 MediaQuery.sizeOf(context).height >= 640 &&
@@ -776,7 +781,12 @@ class _RecordPageState extends ConsumerState<RecordPage> {
                               style: textStyles.textBase,
                               decoration: InputDecoration(
                                 hintText:
-                                    compactInput || constraints.maxWidth < 420
+                                    compactInput ||
+                                        constraints.maxWidth < 420 ||
+                                        MediaQuery.textScalerOf(
+                                              context,
+                                            ).scale(16) >
+                                            20
                                     ? t.record.search.shortHint
                                     : s.searchHint,
                                 prefixIcon: keyboardVisible
@@ -939,7 +949,7 @@ class _RecordPageState extends ConsumerState<RecordPage> {
                     // 提升视觉权重，其余三格保持原样。
                     // 键盘弹起时整行让位结果卡主流程（小屏 + 键盘下非 flex 兄弟
                     // 会挤压结果卡把确认按钮顶出屏，真机走查）。
-                    if (!keyboardVisible && !shortLog)
+                    if (!keyboardVisible && !shortLog && !narrowEditor)
                       Padding(
                         padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
                         child: _EntryActions(
@@ -1190,7 +1200,8 @@ class _RecordPageState extends ConsumerState<RecordPage> {
                                         ? 7
                                         : 3),
                               child: _SelectedFoodCard(
-                                compact: keyboardVisible,
+                                compact: keyboardVisible || narrowEditor,
+                                wide: sideBySide,
                                 tight: tight,
                                 onAgain: () =>
                                     unawaited(_confirm(s, again: true)),
@@ -1356,12 +1367,13 @@ class _EntryActions extends StatelessWidget {
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        for (var offset = 0; offset < columns; offset++) ...[
+                        for (
+                          var offset = 0;
+                          offset < columns && start + offset < children.length;
+                          offset++
+                        ) ...[
                           if (offset > 0) const SizedBox(width: AppSpacing.s2),
-                          if (start + offset < children.length)
-                            children[start + offset]
-                          else
-                            const Spacer(),
+                          children[start + offset],
                         ],
                       ],
                     ),
@@ -1450,6 +1462,7 @@ class _SelectedFoodCard extends ConsumerWidget {
   const _SelectedFoodCard({
     required this.compact,
     required this.tight,
+    required this.wide,
     required this.onAgain,
     required this.food,
     required this.isEn,
@@ -1463,6 +1476,7 @@ class _SelectedFoodCard extends ConsumerWidget {
 
   final bool compact;
   final bool tight;
+  final bool wide;
   final VoidCallback onAgain;
   final Food food;
   final bool isEn;
@@ -1488,6 +1502,23 @@ class _SelectedFoodCard extends ConsumerWidget {
     final parsedAmount = parseFoodAmount(amountText);
     final amountValid = parsedAmount != null && parsedAmount > 0;
 
+    // On tablets the floating number pad often sits above its anchor and
+    // reports no bottom inset. Keep the food and meal below that anchor.
+    final header = Row(
+      children: <Widget>[
+        Expanded(
+          child: Text(
+            displayFoodName(t, food, isEn: isEn),
+            style: textStyles.textLg,
+          ),
+        ),
+        IconButton(
+          icon: const Icon(Icons.close),
+          onPressed: onClose,
+          tooltip: s.cancelAction,
+        ),
+      ],
+    );
     return Container(
       margin: EdgeInsets.all(
         tight
@@ -1544,22 +1575,7 @@ class _SelectedFoodCard extends ConsumerWidget {
                         ),
                       ),
                     ),
-                  if (!tight)
-                    Row(
-                      children: <Widget>[
-                        Expanded(
-                          child: Text(
-                            displayFoodName(t, food, isEn: isEn),
-                            style: textStyles.textLg,
-                          ),
-                        ),
-                        IconButton(
-                          icon: const Icon(Icons.close),
-                          onPressed: onClose,
-                          tooltip: s.cancelAction,
-                        ),
-                      ],
-                    ),
+                  if (!tight && !wide) header,
                   const SizedBox(height: AppSpacing.s2),
                   TextField(
                     key: const ValueKey('portion-editor'),
@@ -1572,7 +1588,7 @@ class _SelectedFoodCard extends ConsumerWidget {
                       t: t,
                       colors: colors,
                       radii: radii,
-                      dense: tight,
+                      dense: tight || compact,
                       helperText: amountValid || tight ? null : s.amountInvalid,
                       // 卡片底色 bgSecondary：输入框回填 bgPrimary 保持分层。
                       fillColor: colors.bgPrimary,
@@ -1582,6 +1598,7 @@ class _SelectedFoodCard extends ConsumerWidget {
                             value,
                   ),
                   const SizedBox(height: AppSpacing.s2),
+                  if (wide) header,
                   if (!tight) const MealTypeChips(),
                   const SizedBox(height: AppSpacing.s2),
                   // 份量修改 → 营养换算实时更新（US-3.1）。
@@ -1679,38 +1696,27 @@ class _SelectedFoodCard extends ConsumerWidget {
                         ),
                       ],
                     ),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: amountValid
-                            ? BusyFilledButton(
-                                label: s.confirm,
-                                busyLabel: Translations.of(
-                                  context,
-                                ).record.page.saving,
-                                busy: busy,
-                                onPressed: onConfirm,
-                              )
-                            : FilledButton(
-                                onPressed: null,
-                                style: FilledButton.styleFrom(
-                                  minimumSize: const Size.fromHeight(
-                                    AppSpacing.s12,
-                                  ),
-                                ),
-                                child: Text(
-                                  s.confirm,
-                                  style: textStyles.textBase,
-                                ),
+                  PortionActions(
+                    compact: tight,
+                    onAnother: amountValid && !busy ? onAgain : null,
+                    confirm: amountValid
+                        ? BusyFilledButton(
+                            label: s.confirm,
+                            busyLabel: Translations.of(
+                              context,
+                            ).record.page.saving,
+                            busy: busy,
+                            onPressed: onConfirm,
+                          )
+                        : FilledButton(
+                            onPressed: null,
+                            style: FilledButton.styleFrom(
+                              minimumSize: const Size.fromHeight(
+                                AppSpacing.s12,
                               ),
-                      ),
-                      if (!tight)
-                        IconButton.filledTonal(
-                          tooltip: t.record.page.addAnother,
-                          onPressed: amountValid && !busy ? onAgain : null,
-                          icon: const Icon(Icons.playlist_add),
-                        ),
-                    ],
+                            ),
+                            child: Text(s.confirm, style: textStyles.textBase),
+                          ),
                   ),
                 ],
               ),

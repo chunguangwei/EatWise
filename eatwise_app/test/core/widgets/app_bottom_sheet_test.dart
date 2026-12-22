@@ -165,6 +165,16 @@ void main() {
     );
     expect(input.hitTestable(), findsOneWidget);
     expect(find.text('保存').hitTestable(), findsOneWidget);
+    // 权限弹窗退出后可能没有新的键盘尺寸事件。
+    final scroll = tester.state<ScrollableState>(find.byType(Scrollable).first);
+    scroll.position.jumpTo(0);
+    await tester.pumpAndSettle();
+    expect(input.hitTestable(), findsNothing);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+    expect(input.hitTestable(), findsOneWidget);
+    expect(original.widget.controller.text, '12.5');
   });
 
   testWidgets('横屏键盘和多行操作区共存时可滚到最后一个按钮', (tester) async {

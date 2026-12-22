@@ -120,12 +120,82 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byType(TextField));
     await tester.pump();
+    final input = find.byType(EditableText);
+    final original = tester.state<EditableTextState>(input);
+    for (final (w, h, k) in [
+      (844, 390, 240),
+      (390, 844, 340),
+      (360, 540, 210),
+      (720, 360, 230),
+      (844, 390, 240),
+    ]) {
+      tester.view.physicalSize = Size(w.toDouble(), h.toDouble());
+      tester.view.viewInsets = FakeViewPadding(bottom: k.toDouble());
+      await tester.pumpAndSettle();
+      expect(tester.state<EditableTextState>(input), same(original));
+      expect(original.widget.focusNode.hasFocus, isTrue);
+      expect(input.hitTestable(), findsOneWidget);
+      if (w == 360) {
+        expect(
+          find.widgetWithText(ChoiceChip, '早餐').hitTestable(),
+          findsOneWidget,
+        );
+      }
+      final field = tester.getRect(input);
+      final button = tester.getRect(find.byType(FilledButton).first);
+      expect(field.top, greaterThanOrEqualTo(0));
+      expect(field.bottom, lessThanOrEqualTo(button.top));
+      expect(button.bottom, lessThanOrEqualTo(h - k));
+      expect(find.text('确认记录').hitTestable(), findsOneWidget);
+    }
     tester.testTextInput.enterText('120');
-    tester.view.viewInsets = const FakeViewPadding(bottom: 240);
     await tester.pumpAndSettle();
-    expect(find.textContaining('白米饭 · 120 克'), findsOneWidget);
-    expect(tester.getRect(find.text('确认记录')).bottom, lessThanOrEqualTo(150));
+    expect(find.textContaining('白米饭'), findsOneWidget);
+    expect(find.text('· 120 克').hitTestable(), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.keyboard_hide_outlined));
+    tester.view.viewInsets = FakeViewPadding.zero;
+    await tester.pumpAndSettle();
+    expect(original.widget.focusNode.hasFocus, isFalse);
+    expect(original.widget.controller.text, '120');
+    expect(find.text('白米饭'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('英文大字短横屏长食物名不得截断克数和确认动作', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(720, 360);
+    tester.view.viewInsets = const FakeViewPadding(bottom: 220);
+    tester.platformDispatcher.textScaleFactorTestValue = 1.5;
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await LocaleSettings.setLocale(AppLocale.en);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          nutritionGoalProvider.overrideWithValue(goal),
+          userMeProvider.overrideWith((ref) => Future<UserMeView?>.value()),
+        ],
+        child: TranslationProvider(
+          child: MaterialApp(theme: AppTheme.dark(), home: const Scaffold()),
+        ),
+      ),
+    );
+    String? saved;
+    unawaited(
+      showFoodDetailSheet(
+        context: tester.element(find.byType(Scaffold)),
+        food: food.copyWith(nameEn: 'Steamed rice with vegetables and chicken'),
+        initialAmount: '125',
+        onConfirm: (text, _, _) => saved = text,
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('· 125 g').hitTestable(), findsOneWidget);
+    final confirm = find.widgetWithText(FilledButton, 'Log it');
+    expect(tester.getRect(confirm).bottom, lessThanOrEqualTo(140));
+    await tester.tap(confirm);
+    await tester.pumpAndSettle();
+    expect(saved, '125');
   });
 
   testWidgets('超长份量输入不崩溃且不可确认', (tester) async {
