@@ -1,3 +1,4 @@
+import { WeightService } from '../src/weight/weight.service';
 import { ConfigService } from '@nestjs/config';
 import { randomUUID } from 'crypto';
 import {
@@ -1527,10 +1528,32 @@ describePg('PrismaStore 体重记录（集成，真实 PostgreSQL）', () => {
 
   afterAll(async () => {
     if (prisma) {
+      await prisma.idempotencyKey.deleteMany({ where: { userId } });
       await prisma.weightLog.deleteMany({ where: { userId } });
       await prisma.user.deleteMany({ where: { id: userId } }).catch(() => undefined);
       await prisma.$disconnect();
     }
+  });
+
+  it('serializes versioned weight writes and returns original receipt', async () => {
+    const svc = new WeightService(store);
+    const a = { clientRequestId: randomUUID(), date: '2026-10-22', weightKg: 65, baseVersion: 0 };
+    const first = await svc.upsert(userId, a);
+    const writes = await Promise.allSettled(
+      [66, 67].map((weightKg) =>
+        svc.upsert(userId, {
+          ...a,
+          weightKg,
+          clientRequestId: randomUUID(),
+          baseId: first.id,
+          baseVersion: 1,
+        }),
+      ),
+    );
+    expect(writes.filter((x) => x.status === 'fulfilled')).toHaveLength(1);
+    await expect(svc.remove(userId, first.id, 1)).rejects.toMatchObject({ code: 'CONFLICT' });
+    expect(await svc.upsert(userId, a)).toEqual(first);
+    expect((await svc.list(userId, a.date, a.date)).logs[0].version).toBe(2);
   });
 
   it('saveWeightLog：新建/同日覆写 upsert 往返 + 幂等键定位 + 软删 tombstone', async () => {

@@ -118,6 +118,14 @@ describe('Weight logs API (e2e)', () => {
       .set('Authorization', `Bearer ${otherToken}`)
       .expect(404);
 
+    await request(server)
+      .delete('/v1/weight-logs/' + id + '?baseVersion=2')
+      .set('Authorization', 'Bearer ' + token)
+      .expect(409);
+    await request(server)
+      .delete('/v1/weight-logs/' + id + '?baseVersion=abc')
+      .set('Authorization', 'Bearer ' + token)
+      .expect(400);
     const del = await request(server)
       .delete(`/v1/weight-logs/${id}`)
       .set('Authorization', `Bearer ${token}`)

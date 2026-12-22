@@ -635,7 +635,7 @@ void main() {
     final store = WeightLogStore.inMemory(userId: 'u1');
     await store.save('2026-09-29', 70.5);
     final cid = store.pendingEntries().single.value.clientRequestId;
-    await store.markSynced('2026-09-29', cid, serverId: 'srv-w1');
+    await store.markSynced('2026-09-29', cid, serverId: 'srv-w1', version: 3);
     await store.remove('2026-09-29');
     await RemoteWeightLogSync(dio: buildDio()).pushDeletions(store);
     final r = requests.last;

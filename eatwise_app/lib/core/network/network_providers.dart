@@ -96,6 +96,10 @@ final Provider<void Function()?> apiSessionClearedHandlerProvider =
     Provider<void Function()?>((ref) => null);
 
 bool requiresHealthConsent(RequestOptions request) {
+  if (request.path == '/weight-logs' ||
+      request.path.startsWith('/weight-logs/')) {
+    return true;
+  }
   if (request.method == 'GET' || request.method == 'DELETE') return false;
   final path = request.path;
   if (path == '/users/me' && request.data is Map) {
