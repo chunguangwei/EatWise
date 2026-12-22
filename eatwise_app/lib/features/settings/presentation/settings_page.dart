@@ -60,7 +60,7 @@ class SettingsPage extends ConsumerWidget {
     final t = Translations.of(context);
     final colors = Theme.of(context).extension<AppColors>()!;
     final textStyles = Theme.of(context).extension<AppTextStyles>()!;
-    final userMe = ref.watch(userMeProvider).value;
+    final userMe = ref.watch(userMeProvider).asData?.value;
     // 账号标识（D-13 v2）：username 主路径优先，其次脱敏手机号。
     final identity = userMe == null
         ? ''
@@ -91,15 +91,22 @@ class SettingsPage extends ConsumerWidget {
           primary: <Widget>[
             // 资料头卡（2026-09-30 吸收华为「我的」头卡语言：圆形头像占位
             // + 账号标识；无等级体系不引入不存在的数据，仅既有账号信息）。
-            _ProfileHeaderCard(
-              identity: identity,
-              cachedIdentity: cachedIdentity,
-              loggedIn: loggedIn,
-              avatarUrl: userMe?.avatarUrl,
-              onRetry: loggedIn && identity.isEmpty && cachedIdentity.isEmpty
-                  ? () => ref.invalidate(userMeProvider)
-                  : null,
-            ),
+            if (loggedIn && ref.watch(accountMissingProvider))
+              FilledButton.icon(
+                onPressed: () => _confirmLogout(context, ref),
+                icon: const Icon(Icons.login_rounded),
+                label: Text(t.settings.account.signInAgain),
+              )
+            else
+              _ProfileHeaderCard(
+                identity: identity,
+                cachedIdentity: cachedIdentity,
+                loggedIn: loggedIn,
+                avatarUrl: userMe?.avatarUrl,
+                onRetry: loggedIn && identity.isEmpty && cachedIdentity.isEmpty
+                    ? () => ref.invalidate(userMeProvider)
+                    : null,
+              ),
             const SizedBox(height: AppSpacing.s4),
             // M5：连胜卡片保留（视觉随令牌简化）。
             const StreakProfileCard(),
@@ -452,9 +459,16 @@ class SettingsPage extends ConsumerWidget {
 
   Future<void> _confirmLogout(BuildContext context, WidgetRef ref) async {
     final t = Translations.of(context);
+    final uid = ref.read(authUserIdProvider);
+    final epoch = ref.read(tokenStoreProvider).sessionEpoch;
+    bool current() =>
+        context.mounted &&
+        ref.read(authUserIdProvider) == uid &&
+        ref.read(tokenStoreProvider).sessionEpoch == epoch;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
+        scrollable: true,
         content: Text(t.auth.logoutConfirm),
         actions: <Widget>[
           TextButton(
@@ -468,9 +482,10 @@ class SettingsPage extends ConsumerWidget {
         ],
       ),
     );
-    if (confirmed != true || !context.mounted) return;
+    if (confirmed != true || !current()) return;
     // 账号标识缓存随登出清除（下次 U1 成功后重新写入）。
     await ref.read(accountIdentityStoreProvider)?.clear();
+    if (!current()) return;
     await ref.read(authControllerProvider.notifier).logout();
     if (context.mounted) {
       ScaffoldMessenger.of(

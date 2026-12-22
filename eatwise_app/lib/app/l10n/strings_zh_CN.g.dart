@@ -2555,6 +2555,9 @@ class Translations$settings$account$zh_CN {
 	/// zh-CN: '登录'
 	String get login => '登录';
 
+	/// zh-CN: '账号不可用，请重新登录'
+	String get signInAgain => '账号不可用，请重新登录';
+
 	/// zh-CN: '点击重试'
 	String get retryIdentity => '点击重试';
 
@@ -5672,6 +5675,7 @@ extension on Translations {
 			'settings.account.logout' => '登出',
 			'settings.account.notLoggedIn' => '未登录',
 			'settings.account.login' => '登录',
+			'settings.account.signInAgain' => '账号不可用，请重新登录',
 			'settings.account.retryIdentity' => '点击重试',
 			'settings.account.avatar.edit' => '更换头像',
 			'settings.account.avatar.takePhoto' => '拍照',
@@ -5927,9 +5931,9 @@ extension on Translations {
 			'social.compose.leaveDraft' => '退出后不会保留正文和图片，请在此页重试。',
 			'auth.login.title' => '登录',
 			'auth.login.subtitle' => '使用账号密码登录',
-			'auth.login.phoneLabel' => '手机号',
 			_ => null,
 		} ?? switch (path) {
+			'auth.login.phoneLabel' => '手机号',
 			'auth.login.phoneHint' => '请输入 11 位手机号',
 			'auth.login.codeLabel' => '验证码',
 			'auth.login.codeHint' => '6 位验证码',

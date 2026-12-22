@@ -1006,6 +1006,7 @@
       "logout": "Sign out",
       "notLoggedIn": "Not signed in",
       "login": "Sign in",
+      "signInAgain": "Account unavailable. Sign in again",
       "retryIdentity": "Tap to retry",
       "avatar": {
         "edit": "Change avatar",

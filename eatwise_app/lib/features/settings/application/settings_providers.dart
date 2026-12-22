@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:eatwise/app/l10n/strings.g.dart';
+import 'package:eatwise/core/network/api_exception.dart';
 import 'package:eatwise/core/network/network_providers.dart';
 import 'package:eatwise/features/auth/application/auth_providers.dart';
 import 'package:eatwise/features/onboarding/application/onboarding_controller.dart';
@@ -239,6 +240,12 @@ final accountIdentityStoreProvider = Provider<AccountIdentityStore?>((ref) {
   return prefs == null ? null : AccountIdentityStore(prefs, userId: userId);
 });
 
+/// Reset on session changes. Offline failures never invalidate an identity.
+final accountMissingProvider = StateProvider<bool>((ref) {
+  ref.watch(authControllerProvider);
+  return false;
+});
+
 /// 当前用户视图（设置页账号区：账号标识 + 删除预约状态）；
 /// 未登录/离线/接口失败回落 null（UI 降级显示）。uid 变化会废弃整个视图，
 /// 慢响应在写账号缓存或返回前还要再次核对会话，防止 role/avatar 串号。
@@ -261,10 +268,22 @@ final userMeProvider = FutureProvider<UserMeView?>((ref) async {
         (userId != 'anonymous' && me.id != userId)) {
       return null;
     }
+    if (userId != 'anonymous') {
+      ref.read(accountMissingProvider.notifier).state = false;
+    }
     final identity = me.username.isNotEmpty ? me.username : me.maskedPhone;
     if (identity.isNotEmpty) await identityStore?.save(identity);
     return me;
-  } on Object {
+  } on Object catch (error) {
+    if (!disposed &&
+        userId != 'anonymous' &&
+        userId == _readAuthUserId(ref) &&
+        error is BusinessApiException &&
+        error.httpStatus == 404 &&
+        error.code == 'NOT_FOUND') {
+      ref.read(accountMissingProvider.notifier).state = true;
+      return null;
+    }
     if (!disposed) {
       timer = Timer(const Duration(seconds: 30), ref.invalidateSelf);
     }

@@ -397,6 +397,33 @@ void main() {
     await unmount(tester);
   });
 
+  testWidgets('明确的账号不存在才引导重新登录，取消保留会话', (tester) async {
+    await tokenStore.saveTokens(
+      accessToken: 'a',
+      refreshToken: 'r',
+      userId: 'missing',
+    );
+    final c = await pumpSettings(tester);
+    await tester.pumpAndSettle();
+    adapter.stub(
+      '/users/me',
+      StubResponse.json(404, {
+        'error': {'code': 'NOT_FOUND', 'message': 'x'},
+      }),
+    );
+    await c.read(authControllerProvider.notifier).restore();
+    c.invalidate(userMeProvider);
+    await tester.pump();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('账号不可用，请重新登录'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('取消'));
+    await tester.pumpAndSettle();
+    expect(authGate.loggedIn, isTrue);
+    expect(await tokenStore.userId, 'missing');
+    await unmount(tester);
+  });
+
   testWidgets('账号标识兜底：U1 失败但有本地缓存时显示缓存标识', (tester) async {
     await prefs.setString(
       AccountIdentityStore.keyFor('anonymous'),

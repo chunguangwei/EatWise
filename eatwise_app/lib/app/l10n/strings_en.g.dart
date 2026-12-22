@@ -1403,6 +1403,7 @@ class _Translations$settings$account$en extends Translations$settings$account$zh
 	@override String get logout => 'Sign out';
 	@override String get notLoggedIn => 'Not signed in';
 	@override String get login => 'Sign in';
+	@override String get signInAgain => 'Account unavailable. Sign in again';
 	@override String get retryIdentity => 'Tap to retry';
 	@override late final _Translations$settings$account$avatar$en avatar = _Translations$settings$account$avatar$en._(_root);
 }
@@ -3406,6 +3407,7 @@ extension on TranslationsEn {
 			'settings.account.logout' => 'Sign out',
 			'settings.account.notLoggedIn' => 'Not signed in',
 			'settings.account.login' => 'Sign in',
+			'settings.account.signInAgain' => 'Account unavailable. Sign in again',
 			'settings.account.retryIdentity' => 'Tap to retry',
 			'settings.account.avatar.edit' => 'Change avatar',
 			'settings.account.avatar.takePhoto' => 'Take photo',
@@ -3661,9 +3663,9 @@ extension on TranslationsEn {
 			'social.compose.leaveDraft' => 'Text and photos are discarded on exit. Retry here.',
 			'auth.login.title' => 'Sign in',
 			'auth.login.subtitle' => 'Sign in with your username and password',
-			'auth.login.phoneLabel' => 'Phone number',
 			_ => null,
 		} ?? switch (path) {
+			'auth.login.phoneLabel' => 'Phone number',
 			'auth.login.phoneHint' => 'Enter your 11-digit phone number',
 			'auth.login.codeLabel' => 'Verification code',
 			'auth.login.codeHint' => '6-digit code',
