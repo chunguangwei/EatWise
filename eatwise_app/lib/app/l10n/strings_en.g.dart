@@ -852,6 +852,14 @@ class _Translations$record$weight$en extends Translations$record$weight$zh_CN {
 	@override String get unitJin => 'jin';
 	@override String get bodyFatLabel => 'Body fat (%, optional)';
 	@override String get bodyFatInvalid => 'Enter a body fat between 1% and 70%';
+	@override String get localWeight => 'On device';
+	@override String get pendingWeight => 'Pending';
+	@override String get pendingDelete => 'Deletion pending';
+	@override String get syncedWeight => 'Synced';
+	@override String get retryWeight => 'Retry sync';
+	@override String get retryFailed => 'Still pending. Check connection and consent.';
+	@override String get weightChanged => 'Entry changed. Reopen to edit.';
+	@override String get writeFailed => 'Could not save. Try again.';
 	@override String get tapToEdit => 'Tap to log or edit';
 	@override String get deleteAction => 'Delete';
 	@override String get deleteConfirmTitle => 'Delete today\'s weight?';
@@ -1468,6 +1476,9 @@ class _Translations$settings$health$en extends Translations$settings$health$zh_C
 	@override String get stepsGoalInputLabel => 'Goal (steps, 500–100000)';
 	@override String get goalInvalid => 'Enter a valid number within the range';
 	@override String get partial => 'Some data could not be read';
+	@override String get stepsMissing => 'Steps unavailable';
+	@override String get energyMissing => 'Active energy unavailable';
+	@override String get weightMissing => 'No weight available in the last 30 days';
 	@override String get retryRead => 'Refresh data';
 	@override String measured({required Object date}) => 'Measured ${date}';
 	@override String weightConfirm({required Object kg}) => 'Save ${kg} kg for today and sync to this account? This replaces today’s weight and keeps any body fat entry.';
@@ -1790,6 +1801,7 @@ class _Translations$social$compose$en extends Translations$social$compose$zh_CN 
 	@override String get submitForReview => 'Submit for review';
 	@override String get photoReviewHint => 'Photo posts are reviewed before they become public.';
 	@override String get submittedForReview => 'Submitted for review. Only you can see it for now.';
+	@override String get discardDraft => 'Discard draft';
 	@override String get retryDraft => 'Retry original post';
 	@override String get leaveDraft => 'Text and photos are discarded on exit. Retry here.';
 }
@@ -2988,6 +3000,14 @@ extension on TranslationsEn {
 			'record.weight.unitJin' => 'jin',
 			'record.weight.bodyFatLabel' => 'Body fat (%, optional)',
 			'record.weight.bodyFatInvalid' => 'Enter a body fat between 1% and 70%',
+			'record.weight.localWeight' => 'On device',
+			'record.weight.pendingWeight' => 'Pending',
+			'record.weight.pendingDelete' => 'Deletion pending',
+			'record.weight.syncedWeight' => 'Synced',
+			'record.weight.retryWeight' => 'Retry sync',
+			'record.weight.retryFailed' => 'Still pending. Check connection and consent.',
+			'record.weight.weightChanged' => 'Entry changed. Reopen to edit.',
+			'record.weight.writeFailed' => 'Could not save. Try again.',
 			'record.weight.tapToEdit' => 'Tap to log or edit',
 			'record.weight.deleteAction' => 'Delete',
 			'record.weight.deleteConfirmTitle' => 'Delete today\'s weight?',
@@ -3141,6 +3161,8 @@ extension on TranslationsEn {
 			'fasting.home.gauge.fasting' => 'Fasting',
 			'fasting.home.gauge.eating' => 'Eating',
 			'fasting.home.gauge.fastingGoal' => ({required Object hours}) => '/${hours}h',
+			_ => null,
+		} ?? switch (path) {
 			'fasting.home.gauge.kcal' => 'Calories',
 			'fasting.home.gauge.kcalGoal' => ({required Object kcal}) => '/${kcal}',
 			'fasting.home.gauge.water' => 'Water',
@@ -3149,8 +3171,6 @@ extension on TranslationsEn {
 			'fasting.window.title' => 'Custom eating window',
 			'fasting.window.duration' => 'Eating duration',
 			'fasting.window.hoursOption' => ({required Object hours}) => '${hours} hours',
-			_ => null,
-		} ?? switch (path) {
 			'fasting.window.start' => 'Start time',
 			'fasting.window.preview' => ({required Object window, required Object hours}) => 'Eat ${window} · Fast ${hours} hours',
 			'fasting.window.resetRecommended' => 'Reset to recommended window',
@@ -3462,6 +3482,9 @@ extension on TranslationsEn {
 			'settings.health.stepsGoalInputLabel' => 'Goal (steps, 500–100000)',
 			'settings.health.goalInvalid' => 'Enter a valid number within the range',
 			'settings.health.partial' => 'Some data could not be read',
+			'settings.health.stepsMissing' => 'Steps unavailable',
+			'settings.health.energyMissing' => 'Active energy unavailable',
+			'settings.health.weightMissing' => 'No weight available in the last 30 days',
 			'settings.health.retryRead' => 'Refresh data',
 			'settings.health.measured' => ({required Object date}) => 'Measured ${date}',
 			'settings.health.weightConfirm' => ({required Object kg}) => 'Save ${kg} kg for today and sync to this account? This replaces today’s weight and keeps any body fat entry.',
@@ -3652,6 +3675,8 @@ extension on TranslationsEn {
 			'social.compose.polishLoadingModel' => 'Loading on-device model…',
 			'social.compose.polishInferring' => 'Polishing…',
 			'social.compose.polishFailed' => 'Polish failed. Please try again.',
+			_ => null,
+		} ?? switch (path) {
 			'social.compose.polishDone' => 'Polished for you',
 			'social.compose.polishUndo' => 'Undo polish',
 			'social.compose.anonymous' => 'Post anonymously',
@@ -3659,12 +3684,11 @@ extension on TranslationsEn {
 			'social.compose.submitForReview' => 'Submit for review',
 			'social.compose.photoReviewHint' => 'Photo posts are reviewed before they become public.',
 			'social.compose.submittedForReview' => 'Submitted for review. Only you can see it for now.',
+			'social.compose.discardDraft' => 'Discard draft',
 			'social.compose.retryDraft' => 'Retry original post',
 			'social.compose.leaveDraft' => 'Text and photos are discarded on exit. Retry here.',
 			'auth.login.title' => 'Sign in',
 			'auth.login.subtitle' => 'Sign in with your username and password',
-			_ => null,
-		} ?? switch (path) {
 			'auth.login.phoneLabel' => 'Phone number',
 			'auth.login.phoneHint' => 'Enter your 11-digit phone number',
 			'auth.login.codeLabel' => 'Verification code',

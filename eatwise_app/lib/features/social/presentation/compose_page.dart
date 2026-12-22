@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:eatwise/app/l10n/strings.g.dart';
@@ -328,6 +329,37 @@ class _ComposePageState extends ConsumerState<_AccountDraft> {
   }
 
   bool _submitting = false;
+  bool _leaving = false;
+  Future<void> _confirmExit(Translations t) async {
+    if (_leaving || _submitting || !_unconfirmed) return;
+    _leaving = true;
+    final route = ModalRoute.of(context);
+    final discard = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        scrollable: true,
+        content: Text(t.social.compose.leaveDraft),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(t.common.action.cancel),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(t.social.compose.discardDraft),
+          ),
+        ],
+      ),
+    );
+    _leaving = false;
+    if (discard == true &&
+        mounted &&
+        route?.isCurrent == true &&
+        !_submitting &&
+        _unconfirmed) {
+      Navigator.pop(context);
+    }
+  }
 
   /// 配图区：本地预览（上传前）→ 网络图（上传后）+ 上传态/失败重试。
   Widget _buildPhotoSection(Translations t) {
@@ -510,7 +542,10 @@ class _ComposePageState extends ConsumerState<_AccountDraft> {
                 MediaQuery.viewInsetsOf(context).bottom <
             320;
     return PopScope(
-      canPop: !_submitting,
+      canPop: !_submitting && !_unconfirmed,
+      onPopInvokedWithResult: (didPop, result) {
+        if (!didPop && _unconfirmed && !_submitting) unawaited(_confirmExit(t));
+      },
       child: Scaffold(
         backgroundColor: colors.bgPrimary,
         appBar: compact

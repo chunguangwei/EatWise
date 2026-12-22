@@ -21,6 +21,88 @@ void main() {
     store = WeightLogStore.inMemory();
   });
 
+  test('已同步后离线修改再删除，重连后旧值不应复活', () async {
+    final s = WeightLogStore.inMemory(userId: 'testA');
+    const d = '2026-12-22';
+    await s.save(d, 65);
+    await s.markSynced(
+      d,
+      s.pendingEntries().single.value.clientRequestId,
+      serverId: 'remote',
+    );
+    await s.save(d, 66);
+    await s.remove(d);
+    expect(s.pendingDeletions().single.value.serverId, 'remote');
+    await s.mergeRemote([
+      (
+        date: d,
+        kg: 65.0,
+        bodyFatPct: null,
+        updatedAtUtc: '2026-12-22T01:00:00Z',
+        serverId: 'remote',
+      ),
+    ]);
+    expect(s.loadRange(d, d), isEmpty);
+  });
+
+  for (final matches in [true, false]) {
+    test('首笔回执未知，编辑再删除，仅移除原请求 matches=$matches', () async {
+      const day = '2026-12-21';
+      await store.save(day, 66);
+      final key = store.pendingEntries().single.value.clientRequestId;
+      adapter.stub('/weight-logs', StubResponse.networkError('lost'));
+      await sync.pushPending(store);
+      await store.save(day, 67);
+      await store.remove(day);
+      expect(store.pendingDeletions().single.value.sentKeys, [key]);
+      adapter.stub(
+        '/weight-logs',
+        StubResponse.json(
+          200,
+          StubResponse.envelope({
+            'logs': [
+              {
+                'date': day,
+                'id': 'w',
+                'clientRequestId': matches ? key : 'other',
+              },
+            ],
+          }),
+        ),
+      );
+      adapter.stub(
+        '/weight-logs/w',
+        StubResponse.json(200, StubResponse.envelope({'id': 'w'})),
+      );
+      await sync.pushDeletions(store);
+      expect(adapter.requestsTo('/weight-logs/w'), matches ? 1 : 0);
+      expect(store.hasPending, isFalse);
+    });
+  }
+  test('回执晚于删除时仅绑定身份，保留删除', () async {
+    const day = '2026-12-21';
+    await store.save(day, 66);
+    final key = store.pendingEntries().single.value.clientRequestId;
+    expect(await store.prepareUpload(day, key), isTrue);
+    await store.remove(day);
+    await store.markSynced(day, key, serverId: 'w');
+    expect(store.pendingDeletions().single.value.serverId, 'w');
+    expect(store.pendingDeletions().single.value.synced, isFalse);
+  });
+  test('旧远端删除不清除同日新身份', () async {
+    const day = '2026-12-21';
+    await store.save(day, 66);
+    await store.markSynced(
+      day,
+      store.pendingEntries().single.value.clientRequestId,
+      serverId: 'new',
+    );
+    await store.mergeRemote(
+      const [],
+      tombstones: const [(id: 'old', date: day)],
+    );
+    expect(store.entryForDay(day)?.serverId, 'new');
+  });
   Map<String, dynamic> postBody(int index) =>
       (adapter.requestBodies[index] as Map<dynamic, dynamic>).cast();
 

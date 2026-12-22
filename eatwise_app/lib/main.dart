@@ -32,6 +32,7 @@ import 'package:eatwise/features/fasting/application/fasting_notification_texts.
 import 'package:eatwise/features/fasting/data/fasting_plan_sync.dart';
 import 'package:eatwise/features/fasting/presentation/fasting_timer_controller.dart';
 import 'package:eatwise/features/fasting/presentation/mini_signal_cards.dart';
+import 'package:eatwise/features/health/application/health_sync_controller.dart';
 import 'package:eatwise/features/home/presentation/fold_companion.dart';
 import 'package:eatwise/features/legal/application/legal_providers.dart';
 import 'package:eatwise/features/legal/application/privacy_gate.dart';
@@ -210,6 +211,16 @@ Future<void> main() async {
 /// 同步触发器与 ProviderContainer 同生命周期，不在页面切换时重复注册。
 final _foregroundSyncLifecycleProvider = Provider<void>((ref) {
   final authGate = ref.read(authGateProvider);
+  final healthLifecycle = AppLifecycleListener(
+    onResume: () {
+      if (!ref.read(exerciseSyncConsentStoreProvider).consented) return;
+      final health = ref.read(healthSyncControllerProvider);
+      if (health.status != HealthSyncStatus.connecting) {
+        unawaited(ref.read(healthSyncControllerProvider.notifier).refresh());
+      }
+    },
+  );
+  ref.onDispose(healthLifecycle.dispose);
   final observer = ForegroundSyncObserver(
     isLoggedIn: () => authGate.loggedIn,
     hasPending: () =>

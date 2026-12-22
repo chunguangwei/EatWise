@@ -221,6 +221,26 @@ void main() {
     );
     await unmount(tester);
   });
+  testWidgets('离线原稿退出需确认，取消保留正文并可重试', (tester) async {
+    api.createError = networkException;
+    await pumpCompose(tester);
+    await tester.enterText(find.byType(TextField), '临时原稿');
+    await tester.tap(find.byType(BusyFilledButton));
+    await tester.pumpAndSettle();
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('取消'));
+    await tester.pumpAndSettle();
+    expect(find.text('临时原稿'), findsOneWidget);
+    expect(find.text('重试原稿'), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('放弃原稿'));
+    await tester.pumpAndSettle();
+    expect(find.text('FEED'), findsOneWidget);
+    expect(api.createCalls, 1);
+    await unmount(tester);
+  });
   testWidgets('回执未知时相同稿件复用请求键，修改正文后轮换', (tester) async {
     api.createError = networkException;
     await pumpCompose(tester);

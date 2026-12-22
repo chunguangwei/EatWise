@@ -44,7 +44,12 @@ void main() {
         .read(privacyConsentControllerProvider.notifier)
         .agree(healthDataGranted: true);
     Future<void> noProfile() async {
-      for (final path in ['/users/me', '/streak', '/weight-logs']) {
+      for (final path in [
+        '/users/me',
+        '/streak',
+        '/posts/feed',
+        '/weight-logs',
+      ]) {
         await expectLater(dio.get<void>(path), throwsA(isA<DioException>()));
       }
     }

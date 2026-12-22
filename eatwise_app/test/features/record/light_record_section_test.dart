@@ -1,6 +1,8 @@
 import 'package:eatwise/app/l10n/strings.g.dart';
 import 'package:eatwise/core/storage/database.dart';
 import 'package:eatwise/core/theme/app_theme.dart';
+import 'package:eatwise/features/auth/application/auth_providers.dart';
+import 'package:eatwise/features/legal/application/legal_providers.dart';
 import 'package:eatwise/features/onboarding/application/onboarding_controller.dart';
 import 'package:eatwise/features/record/data/water_log_repository.dart';
 import 'package:eatwise/features/record/presentation/light_record_section.dart';
@@ -60,6 +62,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 1));
   }
 
+  final uid = StateProvider((ref) => 'anonymous');
   Future<void> pumpSection(WidgetTester tester) async {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 1;
@@ -67,6 +70,8 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: <Override>[
+          authUserIdProvider.overrideWith((ref) => ref.watch(uid)),
+          healthAllowedProvider.overrideWithValue(true),
           waterLogRepositoryProvider.overrideWithValue(waterRepo),
           sharedPreferencesProvider.overrideWithValue(prefs),
         ],
@@ -80,6 +85,86 @@ void main() {
     );
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
+  }
+
+  for (final size in [
+    const Size(844, 390),
+    const Size(740, 360),
+    const Size(568, 320),
+  ]) {
+    testWidgets('横屏键盘保留输入并能滚动保存 $size', (tester) async {
+      await LocaleSettings.setLocale(AppLocale.zhCn);
+      await pumpSection(tester);
+      await tester.tap(find.text('体重'));
+      await tester.pumpAndSettle();
+      final field = find.byType(EditableText).first;
+      final state = tester.state<EditableTextState>(field);
+      tester.testTextInput.enterText('65');
+      tester.view.physicalSize = size;
+      tester.view.viewInsets = const FakeViewPadding(bottom: 176);
+      await tester.pumpAndSettle();
+      expect(tester.state<EditableTextState>(field), same(state));
+      expect(state.widget.focusNode.hasFocus, isTrue);
+      expect(tester.getCenter(field).dy, lessThan(size.height - 176));
+      expect(tester.getCenter(field).dy, greaterThan(0));
+      tester.testTextInput.enterText('65.5');
+      await tester.pumpAndSettle();
+      await tester.drag(
+        find.byType(SingleChildScrollView).last,
+        const Offset(0, -400),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('确认记录'));
+      await tester.pumpAndSettle();
+      expect(weightStore.loadRange(todayKey(), todayKey())[todayKey()], 65.5);
+      expect(tester.takeException(), isNull);
+      await settleUi(tester);
+    });
+  }
+
+  testWidgets('跨设备更新后旧表单不能覆盖新体重', (tester) async {
+    await LocaleSettings.setLocale(AppLocale.zhCn);
+    await pumpSection(tester);
+    await tester.tap(find.text('体重'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).first, '65');
+    await weightStore.save(todayKey(), 72);
+    await tester.tap(find.text('确认记录'));
+    await tester.pumpAndSettle();
+    expect(find.text('记录已更新，请重新打开'), findsOneWidget);
+    expect(weightStore.entryForDay(todayKey())?.kg, 72);
+    await settleUi(tester);
+  });
+  for (final deleting in [true, false]) {
+    testWidgets('切换账号自动关闭旧体重表单与确认框 delete=$deleting', (tester) async {
+      await LocaleSettings.setLocale(AppLocale.zhCn);
+      await pumpSection(tester);
+      final c = ProviderScope.containerOf(
+        tester.element(find.byType(LightRecordSection)),
+      );
+      c.read(uid.notifier).state = 'A';
+      await tester.pumpAndSettle();
+      final a = c.read(weightLogStoreProvider);
+      await a.save(todayKey(), 66);
+      await tester.pumpAndSettle();
+      expect(find.text('待同步'), findsOneWidget);
+      await tester.tap(find.text('体重'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField).first, '65');
+      if (deleting) {
+        await tester.tap(find.byKey(const ValueKey('record.weight.delete')));
+        await tester.pumpAndSettle();
+        expect(find.byType(AlertDialog), findsOneWidget);
+      }
+      c.read(uid.notifier).state = 'B';
+      await tester.pumpAndSettle();
+      expect(find.byType(Dialog), findsNothing);
+      final b = c.read(weightLogStoreProvider);
+      expect(b.userId, 'B');
+      expect(b.pendingEntries(), isEmpty);
+      expect(a.entryForDay(todayKey())!.kg, 66);
+      await settleUi(tester);
+    });
   }
 
   testWidgets('饮水：快捷档位一键入账 → 累计刷新 → 撤销撤回（中文）', (tester) async {

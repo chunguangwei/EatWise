@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:eatwise/core/analytics/analytics_context.dart';
 import 'package:eatwise/core/analytics/analytics_providers.dart';
 import 'package:eatwise/core/analytics/analytics_service.dart';
+import 'package:eatwise/core/network/network_providers.dart';
 import 'package:eatwise/core/theme/app_colors.dart';
 import 'package:eatwise/core/theme/app_radii.dart';
 import 'package:eatwise/core/theme/app_shadows.dart';
@@ -12,6 +13,7 @@ import 'package:eatwise/core/time/day_change.dart';
 import 'package:eatwise/core/widgets/glass.dart';
 import 'package:eatwise/features/account/application/weight_unit_controller.dart';
 import 'package:eatwise/features/account/domain/weight_unit.dart';
+import 'package:eatwise/features/legal/application/legal_providers.dart';
 import 'package:eatwise/features/record/application/water_reminder_planner.dart'
     show rescheduleWaterReminders;
 import 'package:eatwise/features/record/data/water_log_repository.dart';
@@ -240,8 +242,45 @@ class _WaterCard extends ConsumerWidget {
 }
 
 /// 体重卡：展示当日体重（未记录提示「记一下」），点按弹数字录入对话框。
-class _WeightCard extends ConsumerWidget {
+class _WeightCard extends ConsumerStatefulWidget {
   const _WeightCard();
+  @override
+  ConsumerState<_WeightCard> createState() => _WeightCardState();
+}
+
+class _WeightCardState extends ConsumerState<_WeightCard> {
+  bool _retrying = false;
+  Future<void> _retry() async {
+    if (_retrying) return;
+    final store = ref.read(weightLogStoreProvider);
+    final epoch = ref.read(tokenStoreProvider).sessionEpoch;
+    final day = localDayKey(ref.read(localDayProvider));
+    final key = store.entryForDay(day)?.clientRequestId;
+    setState(() => _retrying = true);
+    try {
+      await ref.read(recordSyncEngineProvider).syncNow(propagateErrors: true);
+    } on Object {
+      // The persisted queue determines the outcome, including partial success.
+    } finally {
+      if (mounted) setState(() => _retrying = false);
+    }
+    if (!mounted ||
+        !identical(store, ref.read(weightLogStoreProvider)) ||
+        epoch != ref.read(tokenStoreProvider).sessionEpoch ||
+        !TickerMode.valuesOf(context).enabled) {
+      return;
+    }
+    final row = store.entryForDay(day);
+    if (row != null && row.clientRequestId != key) return;
+    final s = RecordStrings.of(context);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          row == null || row.synced ? s.syncedWeight : s.retryFailed,
+        ),
+      ),
+    );
+  }
 
   /// 打开体重录入对话框；保存成功 → record_flow_success（record_kind=
   /// weight，体重数值不上报 §1.6-3），取消/关闭 → record_flow_abandon。
@@ -252,10 +291,24 @@ class _WeightCard extends ConsumerWidget {
   ) async {
     final analytics = ref.read(analyticsServiceProvider);
     final flowId = analytics.startRecordFlow();
+    final store = ref.read(weightLogStoreProvider);
+    final epoch = ref.read(tokenStoreProvider).sessionEpoch;
+    final day = localDayKey(ref.read(localDayProvider));
     final saved = await showDialog<bool>(
       context: context,
-      builder: (dialogContext) => _WeightDialog(current: current),
+      builder: (dialogContext) =>
+          _WeightDialog(current: current, store: store, day: day, epoch: epoch),
     );
+    if (!context.mounted ||
+        !identical(store, ref.read(weightLogStoreProvider)) ||
+        epoch != ref.read(tokenStoreProvider).sessionEpoch) {
+      analytics.endRecordFlow(flowId);
+      return;
+    }
+    if ((saved ?? false) && store.loadEntries(day, day).isEmpty) {
+      analytics.endRecordFlow(flowId);
+      return;
+    }
     if (saved ?? false) {
       final flow = analytics.endRecordFlow(flowId);
       analytics.track(
@@ -294,13 +347,28 @@ class _WeightCard extends ConsumerWidget {
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final s = RecordStrings.of(context);
     final colors = Theme.of(context).extension<AppColors>()!;
     final textStyles = Theme.of(context).extension<AppTextStyles>()!;
     final radii = Theme.of(context).extension<AppRadii>()!;
     final shadows = Theme.of(context).extension<AppShadows>()!;
-    final weight = ref.watch(todayWeightEntryProvider).value;
+    ref.watch(weightLogRevisionProvider);
+    final store = ref.watch(weightLogStoreProvider);
+    final row = store.entryForDay(localDayKey(ref.watch(localDayProvider)));
+    final weight = row?.deleted == true ? null : row;
+    final allowed =
+        store.userId != 'anonymous' && ref.watch(healthAllowedProvider);
+    final pending = row != null && !row.synced && allowed;
+    final status = row == null
+        ? s.weightTapToEdit
+        : !allowed
+        ? s.localWeight
+        : row.synced
+        ? s.syncedWeight
+        : row.deleted
+        ? s.pendingDelete
+        : s.pendingWeight;
 
     return Semantics(
       button: true,
@@ -349,13 +417,21 @@ class _WeightCard extends ConsumerWidget {
                 // 并排时矮一截且看不出可点——补同饮水卡风格的灰色小字。
                 const Spacer(),
                 Text(
-                  s.weightTapToEdit,
+                  status,
                   style: textStyles.textXs.copyWith(
                     color: colors.textSecondary,
                   ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
                 ),
+                if (pending)
+                  TextButton(
+                    onPressed: _retrying ? null : _retry,
+                    child: _retrying
+                        ? const SizedBox.square(
+                            dimension: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : Text(s.retryWeight),
+                  ),
               ],
             ),
           ),
@@ -368,7 +444,15 @@ class _WeightCard extends ConsumerWidget {
 /// 体重录入对话框：48px 数字输入（公斤/斤可切换，存储统一 kg 一位小数）+
 /// 可空体脂率（%）+ 校验 + 同日覆写（阶段 C：落库 pending，登录态后台上行）。
 class _WeightDialog extends ConsumerStatefulWidget {
-  const _WeightDialog({this.current});
+  const _WeightDialog({
+    required this.store,
+    required this.day,
+    required this.epoch,
+    this.current,
+  });
+  final WeightLogStore store;
+  final String day;
+  final int epoch;
 
   /// 当日已记录条目（预填体重与体脂率，同日重复记取最新）。
   final WeightLogEntry? current;
@@ -378,7 +462,60 @@ class _WeightDialog extends ConsumerStatefulWidget {
 }
 
 class _WeightDialogState extends ConsumerState<_WeightDialog> {
+  bool _busy = false;
   late WeightUnit _unit;
+  final _kgKey = GlobalKey();
+  final _fatKey = GlobalKey();
+  final _kgFocus = FocusNode();
+  final _fatFocus = FocusNode();
+  Route<bool>? _confirmation;
+  bool get _active =>
+      mounted &&
+      identical(widget.store, ref.read(weightLogStoreProvider)) &&
+      widget.epoch == ref.read(tokenStoreProvider).sessionEpoch &&
+      widget.day == localDayKey(ref.read(localDayProvider));
+
+  void _dismissStale() {
+    final route = ModalRoute.of(context);
+    final confirm = _confirmation;
+    if (confirm != null && confirm.isActive) {
+      confirm.navigator?.removeRoute(confirm);
+    }
+    if (route != null && route.isActive) route.navigator?.removeRoute(route);
+  }
+
+  bool _valid() {
+    if (!_active) {
+      if (mounted) _dismissStale();
+      return false;
+    }
+    final row = widget.store.loadEntries(widget.day, widget.day)[widget.day];
+    if (row?.clientRequestId != widget.current?.clientRequestId) {
+      setState(() => _error = RecordStrings.of(context).weightChanged);
+      _reveal(_kgKey);
+      return false;
+    }
+    return true;
+  }
+
+  void _reveal(GlobalKey key) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final target = key.currentContext;
+      if (target != null && mounted) {
+        unawaited(Scrollable.ensureVisible(target, alignment: 0.45));
+      }
+    });
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    MediaQuery.viewInsetsOf(context);
+    if (_kgFocus.hasFocus || _fatFocus.hasFocus) {
+      _reveal(_fatFocus.hasFocus ? _fatKey : _kgKey);
+    }
+  }
+
   late final TextEditingController _controller;
   late final TextEditingController _bodyFatController = TextEditingController(
     text: widget.current?.bodyFatPct?.toStringAsFixed(1) ?? '',
@@ -413,6 +550,8 @@ class _WeightDialogState extends ConsumerState<_WeightDialog> {
   @override
   void dispose() {
     _controller.dispose();
+    _kgFocus.dispose();
+    _fatFocus.dispose();
     _bodyFatController.dispose();
     super.dispose();
   }
@@ -446,40 +585,60 @@ class _WeightDialogState extends ConsumerState<_WeightDialog> {
   /// WeightLogStore.remove（已上行置 tombstone 待上行 DELETE）→ 触发一轮
   /// 同步 → 刷新记录页与 M6 趋势。
   Future<void> _delete(RecordStrings s) async {
-    final navigator = Navigator.of(context);
-    final route = ModalRoute.of(context);
+    if (_busy || !_valid()) return;
+    FocusScope.of(context).unfocus();
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(s.weightDeleteConfirmTitle),
-        content: Text(s.weightDeleteConfirmBody),
-        actions: <Widget>[
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: Text(s.cancelAction),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: Text(s.weightDeleteAction),
-          ),
-        ],
-      ),
+      builder: (ctx) {
+        _confirmation = ModalRoute.of<bool>(ctx);
+        return AlertDialog(
+          scrollable: true,
+          title: Text(s.weightDeleteConfirmTitle),
+          content: Text(s.weightDeleteConfirmBody),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: Text(s.cancelAction),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: Text(s.weightDeleteAction),
+            ),
+          ],
+        );
+      },
     );
-    if (confirmed != true) return;
-    await ref
-        .read(weightLogStoreProvider)
-        .remove(localDayKey(ref.read(localDayProvider)));
-    if (!mounted || route?.isCurrent == false) return;
-    // 删除后触发一轮同步（tombstone 上行 DELETE + 下行合并，登录态生效）。
-    try {
-      unawaited(ref.read(recordSyncEngineProvider).syncNow());
-    } on Object {
-      // 防御：同步引擎未装配（如测试环境仅注入仓储）时跳过。
+    _confirmation = null;
+    if (confirmed == true && mounted && _valid()) {
+      await _commit(s, () async {
+        if (!await widget.store.remove(widget.day)) {
+          throw StateError('Weight changed');
+        }
+      });
     }
+  }
+
+  Future<void> _commit(RecordStrings s, Future<void> Function() action) async {
+    if (_busy || !_valid()) return;
+    final route = ModalRoute.of(context);
+    setState(() => _busy = true);
+    try {
+      await action();
+    } on Object {
+      if (_active) {
+        setState(() {
+          _busy = false;
+          _error = s.writeFailed;
+        });
+        _reveal(_kgKey);
+      }
+      return;
+    }
+    if (!mounted || !_active || route?.isCurrent == false) return;
     ref.invalidate(todayWeightProvider);
     ref.invalidate(todayWeightEntryProvider);
     ref.invalidate(reportWeightProvider);
-    navigator.pop(true);
+    Navigator.of(context).pop(true);
   }
 
   /// 保存：校验（按存储单位 kg，斤输入先换算）→ 写 M6 WeightLogStore
@@ -489,7 +648,11 @@ class _WeightDialogState extends ConsumerState<_WeightDialog> {
     final kgValue = value == null
         ? null
         : (_unit == WeightUnit.jin ? jinToKg(value) : value);
-    if (kgValue == null || kgValue < _minKg || kgValue > _maxKg) {
+    if (kgValue == null ||
+        !kgValue.isFinite ||
+        kgValue < _minKg ||
+        kgValue > _maxKg) {
+      _reveal(_kgKey);
       setState(
         () => _error = _unit == WeightUnit.jin
             ? s.weightInvalidJin
@@ -502,7 +665,11 @@ class _WeightDialogState extends ConsumerState<_WeightDialog> {
     double? bodyFatPct;
     if (bodyFatText.isNotEmpty) {
       final parsed = double.tryParse(bodyFatText);
-      if (parsed == null || parsed < _minBodyFat || parsed > _maxBodyFat) {
+      if (parsed == null ||
+          !parsed.isFinite ||
+          parsed < _minBodyFat ||
+          parsed > _maxBodyFat) {
+        _reveal(_kgKey);
         setState(() => _error = s.bodyFatInvalid);
         return;
       }
@@ -510,31 +677,22 @@ class _WeightDialogState extends ConsumerState<_WeightDialog> {
     }
     // 统一一位小数存储（i18n 规格：存储层统一 kg，展示保留 1 位小数）。
     final kg = (kgValue * 10).round() / 10;
-    final navigator = Navigator.of(context);
-    final route = ModalRoute.of(context);
-    await ref
-        .read(weightLogStoreProvider)
-        .save(
-          localDayKey(ref.read(localDayProvider)),
-          kg,
-          bodyFatPct: bodyFatPct,
-        );
-    if (!mounted || route?.isCurrent == false) return;
-    // 记录后触发一轮同步（体重 pending 上行 + 下行合并，登录态生效）。
-    try {
-      unawaited(ref.read(recordSyncEngineProvider).syncNow());
-    } on Object {
-      // 防御：同步引擎未装配（如测试环境仅注入仓储）时跳过。
-    }
-    ref.invalidate(todayWeightProvider);
-    ref.invalidate(todayWeightEntryProvider);
-    // M6 趋势（reportWeightProvider）即刻反映新体重。
-    ref.invalidate(reportWeightProvider);
-    navigator.pop(true);
+    await _commit(
+      s,
+      () => widget.store.save(widget.day, kg, bodyFatPct: bodyFatPct),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
+    void checkSession() {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && !_active) _dismissStale();
+      });
+    }
+
+    ref.listen(weightLogStoreProvider, (_, _) => checkSession());
+    ref.listen(localDayProvider, (_, _) => checkSession());
     // 单位偏好为单一事实源：他处切换时此处同步换算。
     ref.listen<WeightUnit>(
       weightUnitProvider,
@@ -545,113 +703,169 @@ class _WeightDialogState extends ConsumerState<_WeightDialog> {
     final textStyles = Theme.of(context).extension<AppTextStyles>()!;
     final radii = Theme.of(context).extension<AppRadii>()!;
 
-    return AlertDialog(
-      backgroundColor: colors.bgPrimary,
-      title: Text(s.weightDialogTitle, style: textStyles.textLg),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: <Widget>[
-          // 公斤/斤切换（真机走查防呆：国内用户常按斤填写；存储统一 kg）。
-          Align(
-            alignment: Alignment.centerRight,
-            child: SegmentedButton<WeightUnit>(
-              key: const ValueKey<String>('record.weight.unit'),
-              segments: <ButtonSegment<WeightUnit>>[
-                ButtonSegment<WeightUnit>(
-                  value: WeightUnit.kg,
-                  label: Text(s.weightUnitKg),
-                ),
-                ButtonSegment<WeightUnit>(
-                  value: WeightUnit.jin,
-                  label: Text(s.weightUnitJin),
-                ),
-              ],
-              selected: <WeightUnit>{_unit},
-              onSelectionChanged: (selection) =>
-                  _onUnitChanged(selection.first),
+    final compact =
+        MediaQuery.sizeOf(context).height -
+            MediaQuery.viewInsetsOf(context).bottom <
+        350;
+    return PopScope(
+      canPop: !_busy,
+      child: Dialog(
+        insetPadding: EdgeInsets.symmetric(
+          horizontal: compact ? 12 : 24,
+          vertical: compact ? 4 : 20,
+        ),
+        backgroundColor: colors.bgPrimary,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 440),
+          child: AbsorbPointer(
+            absorbing: _busy,
+            child: SingleChildScrollView(
+              padding: EdgeInsets.all(compact ? 12 : 20),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  Text(s.weightDialogTitle, style: textStyles.textLg),
+                  // 公斤/斤切换（真机走查防呆：国内用户常按斤填写；存储统一 kg）。
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: SegmentedButton<WeightUnit>(
+                      key: const ValueKey<String>('record.weight.unit'),
+                      segments: <ButtonSegment<WeightUnit>>[
+                        ButtonSegment<WeightUnit>(
+                          value: WeightUnit.kg,
+                          label: Text(s.weightUnitKg),
+                        ),
+                        ButtonSegment<WeightUnit>(
+                          value: WeightUnit.jin,
+                          label: Text(s.weightUnitJin),
+                        ),
+                      ],
+                      selected: <WeightUnit>{_unit},
+                      onSelectionChanged: (selection) =>
+                          _onUnitChanged(selection.first),
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.s2),
+                  TextField(
+                    key: _kgKey,
+                    focusNode: _kgFocus,
+                    controller: _controller,
+                    autofocus: true,
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
+                    style: textStyles.textBase,
+                    onSubmitted: (_) => unawaited(_save(s)),
+                    decoration: InputDecoration(
+                      labelText: _unit == WeightUnit.jin
+                          ? s.weightInputLabelJin
+                          : s.weightInputLabel,
+                      errorText: _error,
+                      errorMaxLines: 4,
+                      filled: true,
+                      fillColor: colors.bgSecondary,
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.s4,
+                        vertical: AppSpacing.s3,
+                      ),
+                      constraints: const BoxConstraints(minHeight: 48),
+                      border: OutlineInputBorder(
+                        borderRadius: radii.rMd,
+                        borderSide: BorderSide.none,
+                      ),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: radii.rMd,
+                        borderSide: BorderSide(
+                          color: colors.brandPrimary,
+                          width: 2,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.s2),
+                  // 体脂率（%，可空；阶段 C 体重管理闭环同步采集）。
+                  TextField(
+                    key: _fatKey,
+                    focusNode: _fatFocus,
+                    controller: _bodyFatController,
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
+                    style: textStyles.textBase,
+                    onSubmitted: (_) => unawaited(_save(s)),
+                    decoration: InputDecoration(
+                      labelText: s.bodyFatLabel,
+                      filled: true,
+                      fillColor: colors.bgSecondary,
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.s4,
+                        vertical: AppSpacing.s3,
+                      ),
+                      constraints: const BoxConstraints(minHeight: 48),
+                      border: OutlineInputBorder(
+                        borderRadius: radii.rMd,
+                        borderSide: BorderSide.none,
+                      ),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: radii.rMd,
+                        borderSide: BorderSide(
+                          color: colors.brandPrimary,
+                          width: 2,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Wrap(
+                    alignment: WrapAlignment.end,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 4,
+                    runSpacing: 4,
+                    children: [
+                      // 删除入口仅在已有当日记录时出现（编辑态）。
+                      if (widget.current != null)
+                        TextButton(
+                          key: const ValueKey<String>('record.weight.delete'),
+                          onPressed: () => unawaited(_delete(s)),
+                          child: Text(
+                            s.weightDeleteAction,
+                            style: textStyles.textBase.copyWith(
+                              color: colors.signalRed,
+                            ),
+                          ),
+                        ),
+                      TextButton(
+                        onPressed: () => Navigator.of(context).pop(false),
+                        child: Text(s.cancelAction, style: textStyles.textBase),
+                      ),
+                      FilledButton(
+                        onPressed: () => unawaited(_save(s)),
+                        style: FilledButton.styleFrom(
+                          backgroundColor: colors.actionPrimary,
+                          minimumSize: const Size(88, 48),
+                        ),
+                        child: _busy
+                            ? const SizedBox.square(
+                                dimension: 18,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              )
+                            : Text(
+                                s.confirm,
+                                style: textStyles.textBase.copyWith(
+                                  color: colors.onActionPrimary,
+                                ),
+                              ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
             ),
           ),
-          const SizedBox(height: AppSpacing.s2),
-          TextField(
-            controller: _controller,
-            autofocus: true,
-            keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            style: textStyles.textBase,
-            onSubmitted: (_) => unawaited(_save(s)),
-            decoration: InputDecoration(
-              labelText: _unit == WeightUnit.jin
-                  ? s.weightInputLabelJin
-                  : s.weightInputLabel,
-              errorText: _error,
-              filled: true,
-              fillColor: colors.bgSecondary,
-              contentPadding: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.s4,
-                vertical: AppSpacing.s3,
-              ),
-              constraints: const BoxConstraints(minHeight: 48),
-              border: OutlineInputBorder(
-                borderRadius: radii.rMd,
-                borderSide: BorderSide.none,
-              ),
-              focusedBorder: OutlineInputBorder(
-                borderRadius: radii.rMd,
-                borderSide: BorderSide(color: colors.brandPrimary, width: 2),
-              ),
-            ),
-          ),
-          const SizedBox(height: AppSpacing.s2),
-          // 体脂率（%，可空；阶段 C 体重管理闭环同步采集）。
-          TextField(
-            controller: _bodyFatController,
-            keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            style: textStyles.textBase,
-            onSubmitted: (_) => unawaited(_save(s)),
-            decoration: InputDecoration(
-              labelText: s.bodyFatLabel,
-              filled: true,
-              fillColor: colors.bgSecondary,
-              contentPadding: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.s4,
-                vertical: AppSpacing.s3,
-              ),
-              constraints: const BoxConstraints(minHeight: 48),
-              border: OutlineInputBorder(
-                borderRadius: radii.rMd,
-                borderSide: BorderSide.none,
-              ),
-              focusedBorder: OutlineInputBorder(
-                borderRadius: radii.rMd,
-                borderSide: BorderSide(color: colors.brandPrimary, width: 2),
-              ),
-            ),
-          ),
-        ],
+        ),
       ),
-      actions: <Widget>[
-        // 删除入口仅在已有当日记录时出现（编辑态）。
-        if (widget.current != null)
-          TextButton(
-            key: const ValueKey<String>('record.weight.delete'),
-            onPressed: () => unawaited(_delete(s)),
-            child: Text(
-              s.weightDeleteAction,
-              style: textStyles.textBase.copyWith(color: colors.signalRed),
-            ),
-          ),
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(false),
-          child: Text(s.cancelAction, style: textStyles.textBase),
-        ),
-        FilledButton(
-          onPressed: () => unawaited(_save(s)),
-          style: FilledButton.styleFrom(
-            backgroundColor: colors.actionPrimary,
-            minimumSize: const Size(88, 48),
-          ),
-          child: Text(s.confirm, style: textStyles.textBase),
-        ),
-      ],
     );
   }
 }

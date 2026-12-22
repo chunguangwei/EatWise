@@ -382,11 +382,13 @@ void main() {
     controller();
     container.read(uid.notifier).state = 'anonymous';
     controller();
+    expect(state().items, isEmpty);
+    expect(api.feedRequests, hasLength(1));
     container.read(uid.notifier).state = 'u-A';
     controller();
-    expect(api.feedRequests, hasLength(3));
+    expect(api.feedRequests, hasLength(2));
 
-    api.feedRequests[2].complete(
+    api.feedRequests[1].complete(
       FeedPage(
         items: <ServerPost>[stubPost(id: 'p-new-A')],
         nextCursor: 'cursor-new-A',
@@ -400,13 +402,6 @@ void main() {
       FeedPage(
         items: <ServerPost>[stubPost(id: 'p-old-A')],
         nextCursor: 'cursor-old-A',
-        hasMore: true,
-      ),
-    );
-    api.feedRequests[1].complete(
-      FeedPage(
-        items: <ServerPost>[stubPost(id: 'p-anonymous')],
-        nextCursor: 'cursor-anonymous',
         hasMore: true,
       ),
     );
