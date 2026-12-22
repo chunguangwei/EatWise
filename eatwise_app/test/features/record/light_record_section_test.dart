@@ -100,13 +100,18 @@ void main() {
       final field = find.byType(EditableText).first;
       final state = tester.state<EditableTextState>(field);
       tester.testTextInput.enterText('65');
+      tester.view.viewInsets = const FakeViewPadding(bottom: 348);
+      await tester.pumpAndSettle();
       tester.view.physicalSize = size;
       tester.view.viewInsets = const FakeViewPadding(bottom: 176);
       await tester.pumpAndSettle();
       expect(tester.state<EditableTextState>(field), same(state));
       expect(state.widget.focusNode.hasFocus, isTrue);
       expect(tester.getCenter(field).dy, lessThan(size.height - 176));
-      expect(tester.getCenter(field).dy, greaterThan(0));
+      expect(
+        tester.getTopLeft(find.byType(TextField).first).dy,
+        greaterThanOrEqualTo(12),
+      );
       tester.testTextInput.enterText('65.5');
       await tester.pumpAndSettle();
       await tester.drag(

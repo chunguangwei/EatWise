@@ -710,6 +710,8 @@ class _WeightDialogState extends ConsumerState<_WeightDialog> {
     return PopScope(
       canPop: !_busy,
       child: Dialog(
+        // 键盘本身逐帧变化，二次插值会让滚动定位使用旋转前的高度。
+        insetAnimationDuration: Duration.zero,
         insetPadding: EdgeInsets.symmetric(
           horizontal: compact ? 12 : 24,
           vertical: compact ? 4 : 20,
