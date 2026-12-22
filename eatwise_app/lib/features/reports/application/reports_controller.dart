@@ -12,6 +12,7 @@ import 'package:eatwise/features/fasting/presentation/fasting_timer_controller.d
     show fastingTimerControllerProvider;
 import 'package:eatwise/features/fasting/presentation/mini_signal_cards.dart'
     show nutritionGoalProvider;
+import 'package:eatwise/features/legal/application/legal_providers.dart';
 import 'package:eatwise/features/nutrition/application/nutrition_data_controller.dart'
     show dateOnly, localDateOf;
 import 'package:eatwise/features/onboarding/application/onboarding_controller.dart'
@@ -259,6 +260,7 @@ final FutureProvider<Map<String, double>> reportWeightProvider =
 /// 未设置回落服务端档案（GET /users/me）；均无 → null（趋势图不画目标线）。
 final Provider<double?> weightTargetProvider = Provider<double?>((ref) {
   try {
+    if (!ref.watch(healthAllowedProvider)) return null;
     final local = ref
         .watch(onboardingStoreProvider)
         .loadProfile()

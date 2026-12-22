@@ -8,6 +8,7 @@ import 'package:eatwise/core/time/day_change.dart';
 import 'package:eatwise/core/widgets/glass.dart';
 import 'package:eatwise/features/fasting/presentation/fasting_timer_controller.dart'
     show fastingClockProvider;
+import 'package:eatwise/features/legal/application/legal_providers.dart';
 import 'package:eatwise/features/onboarding/application/onboarding_controller.dart';
 import 'package:eatwise/features/reports/application/weight_log_store.dart';
 import 'package:flutter/material.dart';
@@ -69,6 +70,7 @@ class PlanProgressBar extends ConsumerWidget {
     final radii = Theme.of(context).extension<AppRadii>()!;
     final shadows = Theme.of(context).extension<AppShadows>()!;
 
+    if (!ref.watch(healthAllowedProvider)) return const SizedBox.shrink();
     final store = ref.watch(onboardingStoreProvider);
     final profile = store.loadProfile();
     final targetKg = profile?.targetWeightKg;

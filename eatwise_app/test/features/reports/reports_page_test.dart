@@ -5,6 +5,7 @@ import 'package:eatwise/core/storage/providers.dart';
 import 'package:eatwise/core/storage/sync_status.dart';
 import 'package:eatwise/core/theme/app_colors.dart';
 import 'package:eatwise/core/theme/app_theme.dart';
+import 'package:eatwise/features/legal/application/legal_providers.dart';
 import 'package:eatwise/features/onboarding/application/onboarding_controller.dart';
 import 'package:eatwise/features/onboarding/data/onboarding_store.dart';
 import 'package:eatwise/features/onboarding/domain/onboarding_profile.dart';
@@ -92,6 +93,7 @@ void main() {
       TranslationProvider(
         child: ProviderScope(
           overrides: <Override>[
+            healthAllowedProvider.overrideWithValue(true),
             sharedPreferencesProvider.overrideWithValue(prefs),
             appDatabaseProvider.overrideWithValue(db),
             reportsNowProvider.overrideWithValue(now),

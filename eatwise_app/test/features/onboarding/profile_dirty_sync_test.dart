@@ -40,6 +40,31 @@ void main() {
     return (sync: sync, calls: calls);
   }
 
+  test('离线撤回后仅同步引导状态，不能再发送排队的身体档案', () async {
+    await prefs.setString(
+      dirtyKey,
+      jsonEncode({
+        'onboardingStatus': 'completed',
+        'weightKg': 67,
+        'goal': 'fat_loss',
+      }),
+    );
+    final calls = <Map<String, Object?>>[];
+    final sync = RemoteProfileSyncService(
+      (patch) async {
+        calls.add(patch);
+        return UserMeView(id: uid, username: 'u', maskedPhone: '');
+      },
+      () => true,
+      prefs,
+      () => uid,
+      canUploadProfile: () => false,
+    );
+    await sync.flushDirty();
+    expect(calls.single, {'onboardingStatus': 'completed'});
+    expect(prefs.getString(dirtyKey), isNull);
+  });
+
   test('登录态写入：置脏 + 即时上行成功 → 清脏（compare-and-delete）', () async {
     final s = build();
     s.sync.syncOnboardingSkipped();

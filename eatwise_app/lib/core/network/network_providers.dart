@@ -4,7 +4,9 @@ import 'package:dio/dio.dart';
 import 'package:eatwise/app/l10n/strings.g.dart';
 import 'package:eatwise/core/network/api_client.dart';
 import 'package:eatwise/core/network/api_config.dart';
+import 'package:eatwise/core/network/api_exception.dart';
 import 'package:eatwise/core/network/token_store.dart';
+import 'package:eatwise/features/legal/application/legal_providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:timezone/timezone.dart' as tz;
 
@@ -32,7 +34,7 @@ final Provider<Uint8List?> pinnedCertDerProvider = Provider<Uint8List?>(
 /// refresh 失败清会话后的登出回调由集成方经
 /// [apiSessionClearedHandlerProvider] 注入（接到路由门禁）。
 final Provider<Dio> apiDioProvider = Provider<Dio>((ref) {
-  return createApiDio(
+  final dio = createApiDio(
     config: ref.watch(apiConfigProvider),
     tokenStore: ref.watch(tokenStoreProvider),
     // D-15：slang 当前语言；设置内切换后下次请求即生效。
@@ -42,8 +44,53 @@ final Provider<Dio> apiDioProvider = Provider<Dio>((ref) {
     onSessionCleared: () => ref.read(apiSessionClearedHandlerProvider)?.call(),
     pinnedCertDer: ref.watch(pinnedCertDerProvider),
   );
+  // Also runs on authenticated replays. Refuse before the adapter sends bytes.
+  dio.interceptors.add(
+    InterceptorsWrapper(
+      onRequest: (options, handler) {
+        if (requiresHealthConsent(options) &&
+            !ref.read(healthAllowedProvider)) {
+          return handler.reject(
+            DioException(
+              requestOptions: options,
+              type: DioExceptionType.cancel,
+              error: const SessionChangedException(),
+            ),
+          );
+        }
+        handler.next(options);
+      },
+    ),
+  );
+  return dio;
 });
 
 /// refresh 失败 → 清会话后的登出处理（main() 接 AuthGate 强制回登录页）。
 final Provider<void Function()?> apiSessionClearedHandlerProvider =
     Provider<void Function()?>((ref) => null);
+
+bool requiresHealthConsent(RequestOptions request) {
+  if (request.method == 'GET' || request.method == 'DELETE') return false;
+  final path = request.path;
+  if (path == '/users/me' && request.data is Map) {
+    return (request.data as Map).keys.any(
+      const {
+        'heightCm',
+        'weightKg',
+        'gender',
+        'birthYear',
+        'activityLevel',
+        'goal',
+        'targetWeightKg',
+        'targetDate',
+      }.contains,
+    );
+  }
+  return const {
+    '/sync/push',
+    '/weight-logs',
+    '/fasting/end',
+    '/fasting/extend',
+    '/fasting-plans/current',
+  }.contains(path);
+}

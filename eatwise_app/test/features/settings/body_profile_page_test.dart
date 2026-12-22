@@ -11,6 +11,7 @@ import 'package:eatwise/features/auth/application/auth_providers.dart';
 import 'package:eatwise/features/auth/data/auth_api.dart';
 import 'package:eatwise/features/fasting/domain/fasting_types.dart';
 import 'package:eatwise/features/fasting/domain/nutrition_types.dart';
+import 'package:eatwise/features/legal/data/privacy_consent_store.dart';
 import 'package:eatwise/features/onboarding/application/onboarding_controller.dart';
 import 'package:eatwise/features/onboarding/data/onboarding_store.dart';
 import 'package:eatwise/features/onboarding/domain/onboarding_profile.dart';
@@ -63,7 +64,14 @@ void main() {
   });
 
   /// 装配页面；[loggedIn] 为 true 时预置会话令牌并以登录态启动。
-  Future<void> pumpPage(WidgetTester tester, {required bool loggedIn}) async {
+  Future<void> pumpPage(
+    WidgetTester tester, {
+    required bool loggedIn,
+    bool allowed = true,
+  }) async {
+    await SharedPreferencesPrivacyConsentStore(
+      prefs,
+    ).agree(healthDataGranted: allowed);
     tester.view.physicalSize = const Size(1170, 2532);
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.reset);
@@ -134,6 +142,16 @@ void main() {
   int patchCount() => adapter.requests
       .where((r) => r.path == '/users/me' && r.method == 'PATCH')
       .length;
+
+  testWidgets('登录后拒绝健康授权阻止填写，主动授权后才可编辑', (tester) async {
+    await pumpPage(tester, loggedIn: true, allowed: false);
+    expect(find.byKey(const ValueKey('profile.weightKg')), findsNothing);
+    expect(patchCount(), 0);
+    await tester.tap(find.text('同意使用健康数据'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('profile.weightKg')), findsOneWidget);
+    expect(patchCount(), 0);
+  });
 
   testWidgets('未登录：保存只落本地（档案 + 营养目标重算），不发 PATCH', (tester) async {
     await pumpPage(tester, loggedIn: false);

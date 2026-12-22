@@ -22,6 +22,38 @@ class CommunityFeedPage extends ConsumerStatefulWidget {
 
 class _CommunityFeedPageState extends ConsumerState<CommunityFeedPage> {
   String? _selectedId;
+  bool _wasSplit = false;
+  String? _anchor;
+  final _anchorKey = GlobalKey();
+  final _expanded = <String>{};
+
+  // The selected item can be outside the lazy viewport. Walk by viewport
+  // heights until it mounts, then align it without assuming a fixed card size.
+  void _restore(String id) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _anchor != id || _wasSplit || !_scroll.hasClients) return;
+      if (!ref
+          .read(feedControllerProvider)
+          .items
+          .any((item) => item.post.id == id)) {
+        return;
+      }
+      final target = _anchorKey.currentContext;
+      final position = _scroll.position;
+      if (target != null) {
+        position.ensureVisible(target.findRenderObject()!);
+      } else if (position.extentAfter > 0 && position.viewportDimension > 0) {
+        _scroll.jumpTo(
+          (position.pixels + position.viewportDimension).clamp(
+            0.0,
+            position.maxScrollExtent,
+          ),
+        );
+        _restore(id);
+      }
+    });
+  }
+
   final ScrollController _scroll = ScrollController();
 
   @override
@@ -38,7 +70,7 @@ class _CommunityFeedPageState extends ConsumerState<CommunityFeedPage> {
 
   void _maybeLoadMore() {
     if (!_scroll.hasClients) return;
-    if (_scroll.position.extentAfter < 200) {
+    if (_scroll.positions.length == 1 && _scroll.position.extentAfter < 200) {
       ref.read(feedControllerProvider.notifier).loadMore();
     }
   }
@@ -50,19 +82,37 @@ class _CommunityFeedPageState extends ConsumerState<CommunityFeedPage> {
     final textStyles = Theme.of(context).extension<AppTextStyles>()!;
     final feed = ref.watch(feedControllerProvider);
 
+    _expanded.removeWhere(
+      (id) => !feed.items.any((item) => item.post.id == id),
+    );
+    if (feed.status == FeedStatus.loading) _selectedId = null;
     return Scaffold(
       backgroundColor: colors.bgPrimary,
       appBar: AppBar(
         backgroundColor: colors.bgPrimary,
         title: Text(t.social.feed.title, style: textStyles.textXl),
-      ),
-      floatingActionButton: FloatingActionButton(
-        heroTag: 'community-compose',
-        backgroundColor: colors.actionPrimary,
-        foregroundColor: colors.onActionPrimary,
-        tooltip: t.social.compose.title,
-        onPressed: () => context.push('/community/compose'),
-        child: Icon(Icons.add, color: colors.onActionPrimary),
+        actions: [
+          if (feed.status == FeedStatus.ready && feed.items.isEmpty)
+            IconButton(
+              tooltip: t.common.action.retry,
+              onPressed: ref.read(feedControllerProvider.notifier).refresh,
+              icon: const Icon(Icons.refresh),
+            ),
+          Padding(
+            padding: const EdgeInsetsDirectional.only(end: 12),
+            child: SizedBox.square(
+              dimension: 48,
+              child: FloatingActionButton.small(
+                heroTag: 'community-compose',
+                backgroundColor: colors.actionPrimary,
+                foregroundColor: colors.onActionPrimary,
+                tooltip: t.social.compose.title,
+                onPressed: () => context.push('/community/compose'),
+                child: Icon(Icons.add, color: colors.onActionPrimary),
+              ),
+            ),
+          ),
+        ],
       ),
       body: SafeArea(
         child: LayoutBuilder(
@@ -72,6 +122,15 @@ class _CommunityFeedPageState extends ConsumerState<CommunityFeedPage> {
                 MediaQuery.textScalerOf(context).scale(16) <= 21 &&
                 feed.status == FeedStatus.ready &&
                 feed.items.isNotEmpty;
+            if (_wasSplit &&
+                !split &&
+                _selectedId != null &&
+                feed.items.any((i) => i.post.id == _selectedId)) {
+              _anchor = _selectedId;
+              _expanded.add(_selectedId!);
+              _restore(_selectedId!);
+            }
+            _wasSplit = split;
             final list = _buildBody(context, feed, split: split);
             if (!split) {
               return Center(
@@ -151,70 +210,92 @@ class _CommunityFeedPageState extends ConsumerState<CommunityFeedPage> {
             onCta: () => context.push('/community/compose'),
           );
         }
-        return RefreshIndicator(
-          color: colors.brandPrimary,
-          onRefresh: () => ref.read(feedControllerProvider.notifier).refresh(),
-          child: ListView.builder(
-            controller: _scroll,
-            physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.fromLTRB(
-              AppSpacing.s4,
-              AppSpacing.s4,
-              AppSpacing.s4,
-              96,
-            ),
-            itemCount: feed.items.length + (feed.loadingMore ? 1 : 0),
-            itemBuilder: (context, index) {
-              if (index >= feed.items.length) {
-                return const Padding(
-                  padding: EdgeInsets.all(AppSpacing.s4),
-                  child: Center(child: CircularProgressIndicator()),
-                );
-              }
-              if (split) {
-                final post = feed.items[index].post;
-                final selected = post.id == _selection(feed).post.id;
-                return Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: Material(
-                    color: selected
-                        ? colors.actionPrimary.withValues(alpha: .12)
-                        : colors.bgSecondary,
-                    borderRadius: BorderRadius.circular(16),
-                    clipBehavior: Clip.antiAlias,
-                    child: ListTile(
-                      selected: selected,
-                      selectedColor: colors.actionPrimary,
-                      title: Text(
-                        post.anonymous && !post.isAuthor
-                            ? t.social.feed.anonymousPoster
-                            : post.authorNickname?.trim().isNotEmpty == true
-                            ? post.authorNickname!
-                            : t.social.feed.anonymous,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      subtitle: Text(
-                        post.text,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      trailing: Icon(
-                        post.imageUrls.isNotEmpty
-                            ? Icons.photo_outlined
-                            : Icons.chevron_right,
-                      ),
-                      onTap: () => setState(() => _selectedId = post.id),
-                    ),
+        return Column(
+          children: [
+            if (feed.error != null)
+              TextButton.icon(
+                onPressed: ref.read(feedControllerProvider.notifier).refresh,
+                icon: const Icon(Icons.refresh),
+                label: Text(t.social.feed.refreshFailed),
+              ),
+            Expanded(
+              child: RefreshIndicator(
+                color: colors.brandPrimary,
+                onRefresh: () =>
+                    ref.read(feedControllerProvider.notifier).refresh(),
+                child: ListView.builder(
+                  controller: _scroll,
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.s4,
+                    AppSpacing.s4,
+                    AppSpacing.s4,
+                    16,
                   ),
-                );
-              }
-              return PostCard(
-                key: ValueKey(feed.items[index].post.id),
-                item: feed.items[index],
-              );
-            },
-          ),
+                  itemCount: feed.items.length + (feed.loadingMore ? 1 : 0),
+                  itemBuilder: (context, index) {
+                    if (index >= feed.items.length) {
+                      return const Padding(
+                        padding: EdgeInsets.all(AppSpacing.s4),
+                        child: Center(child: CircularProgressIndicator()),
+                      );
+                    }
+                    if (split) {
+                      final post = feed.items[index].post;
+                      final selected = post.id == _selection(feed).post.id;
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: Material(
+                          color: selected
+                              ? colors.actionPrimary.withValues(alpha: .12)
+                              : colors.bgSecondary,
+                          borderRadius: BorderRadius.circular(16),
+                          clipBehavior: Clip.antiAlias,
+                          child: ListTile(
+                            selected: selected,
+                            selectedColor: colors.actionPrimary,
+                            title: Text(
+                              postName(t, post),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            subtitle: Text(
+                              post.text,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            trailing: Icon(
+                              post.imageUrls.isNotEmpty
+                                  ? Icons.photo_outlined
+                                  : Icons.chevron_right,
+                            ),
+                            onTap: () => setState(() => _selectedId = post.id),
+                          ),
+                        ),
+                      );
+                    }
+                    final item = feed.items[index];
+                    final id = item.post.id;
+                    final card = PostCard(
+                      key: ValueKey(id),
+                      item: item,
+                      initiallyExpanded: _expanded.contains(id),
+                      onExpansionChanged: (expanded) {
+                        if (expanded) {
+                          _expanded.add(id);
+                        } else {
+                          _expanded.remove(id);
+                        }
+                      },
+                    );
+                    return _anchor == id
+                        ? KeyedSubtree(key: _anchorKey, child: card)
+                        : card;
+                  },
+                ),
+              ),
+            ),
+          ],
         );
     }
   }

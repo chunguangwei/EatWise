@@ -24,6 +24,7 @@ import 'package:eatwise/features/health/domain/exercise_screenshot_logic.dart';
 import 'package:eatwise/features/health/domain/exercise_types.dart';
 import 'package:eatwise/features/health/presentation/exercise_save_conflict.dart';
 import 'package:eatwise/features/health/presentation/exercise_type_names.dart';
+import 'package:eatwise/features/legal/application/legal_providers.dart';
 import 'package:eatwise/features/onboarding/application/onboarding_controller.dart';
 import 'package:eatwise/features/record/presentation/record_providers.dart'
     show photoPickerGatewayProvider;
@@ -268,10 +269,9 @@ class _ExerciseScreenshotConfirmSheetState
   bool _saving = false;
 
   /// 估算用体重（kg）：档案体重，缺省 60 兜底并标注估算。
-  late final double? _profileWeightKg = ref
-      .read(onboardingStoreProvider)
-      .loadProfile()
-      ?.weightKg;
+  double? get _profileWeightKg => !ref.read(healthAllowedProvider)
+      ? null
+      : ref.read(onboardingStoreProvider).loadProfile()?.weightKg;
 
   double get _weightKg => _profileWeightKg ?? defaultExerciseWeightKg;
 

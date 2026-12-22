@@ -9,6 +9,7 @@ import 'package:eatwise/features/fasting/presentation/mini_signal_cards.dart';
 import 'package:eatwise/features/fasting/presentation/plan_progress_bar.dart';
 import 'package:eatwise/features/health/application/health_sync_controller.dart';
 import 'package:eatwise/features/health/data/health_gateway.dart';
+import 'package:eatwise/features/legal/application/legal_providers.dart';
 import 'package:eatwise/features/onboarding/application/onboarding_controller.dart';
 import 'package:eatwise/features/onboarding/data/onboarding_store.dart';
 import 'package:eatwise/features/onboarding/domain/onboarding_profile.dart';
@@ -77,6 +78,7 @@ void main() {
       TranslationProvider(
         child: ProviderScope(
           overrides: <Override>[
+            healthAllowedProvider.overrideWithValue(true),
             sharedPreferencesProvider.overrideWithValue(prefs),
             fastingCycleStoreProvider.overrideWithValue(cycleStore),
             fastingNotificationSchedulerProvider.overrideWithValue(scheduler),

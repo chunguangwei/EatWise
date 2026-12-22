@@ -984,6 +984,11 @@ class _Translations$fasting$home$en extends Translations$fasting$home$zh_CN {
 	@override String get extend => 'Extend';
 	@override String get startPlan => 'Choose your fasting plan';
 	@override String get stateEating => 'Eating window';
+	@override String get remainingFast => 'Fast left';
+	@override String get remainingEat => 'Window left';
+	@override String get elapsedFast => 'Fasted';
+	@override String get elapsedEat => 'Elapsed';
+	@override String get extendedLeft => 'Extra left';
 	@override String get stateFasting => 'Fasting now';
 	@override String get stateFastingExtended => 'Fasting now · Extended';
 	@override String get stateNoPlan => 'No fasting plan yet';
@@ -1413,6 +1418,8 @@ class _Translations$settings$privacy$en extends Translations$settings$privacy$zh
 	@override String get userAgreement => 'Terms of Service';
 	@override String get exportData => 'Export my data';
 	@override String exportSuccess({required Object path}) => 'Data exported: ${path}';
+	@override String get allowHealth => 'Allow health data use';
+	@override String get localOnly => 'Saved on device · Allow health data sync';
 	@override String get healthData => 'Health data consent';
 	@override String get healthDataSubtitle => 'Processing of sensitive personal info such as height/weight and meal/fasting records';
 	@override String get healthDataRevoked => 'Health data consent withdrawn — nutrition targets will use defaults';
@@ -1714,6 +1721,8 @@ class _Translations$social$feed$en extends Translations$social$feed$zh_CN {
 	@override String get deleteConfirm => 'Delete this check-in? This can\'t be undone.';
 	@override String get deleted => 'Deleted';
 	@override String get deleteFailed => 'Couldn\'t delete. Please try again later.';
+	@override String get myAnonymous => 'You · Anonymous';
+	@override String get refreshFailed => 'Could not refresh. Showing earlier posts.';
 	@override String get anonymousPoster => 'Anonymous buddy';
 	@override String get block => 'Block this user';
 	@override String get blockConfirm => 'You won\'t see their posts anymore. You can unblock them anytime in Settings - Blocked users.';
@@ -3067,6 +3076,11 @@ extension on TranslationsEn {
 			'fasting.home.extend' => 'Extend',
 			'fasting.home.startPlan' => 'Choose your fasting plan',
 			'fasting.home.stateEating' => 'Eating window',
+			'fasting.home.remainingFast' => 'Fast left',
+			'fasting.home.remainingEat' => 'Window left',
+			'fasting.home.elapsedFast' => 'Fasted',
+			'fasting.home.elapsedEat' => 'Elapsed',
+			'fasting.home.extendedLeft' => 'Extra left',
 			'fasting.home.stateFasting' => 'Fasting now',
 			'fasting.home.stateFastingExtended' => 'Fasting now · Extended',
 			'fasting.home.stateNoPlan' => 'No fasting plan yet',
@@ -3125,13 +3139,13 @@ extension on TranslationsEn {
 			'fasting.window.title' => 'Custom eating window',
 			'fasting.window.duration' => 'Eating duration',
 			'fasting.window.hoursOption' => ({required Object hours}) => '${hours} hours',
+			_ => null,
+		} ?? switch (path) {
 			'fasting.window.start' => 'Start time',
 			'fasting.window.preview' => ({required Object window, required Object hours}) => 'Eat ${window} · Fast ${hours} hours',
 			'fasting.window.resetRecommended' => 'Reset to recommended window',
 			'fasting.window.confirm' => 'Confirm',
 			'fasting.widget.dueEat' => ({required Object time}) => 'Eat at ${time}',
-			_ => null,
-		} ?? switch (path) {
 			'fasting.widget.dueEatEnd' => ({required Object time}) => 'Window ends ${time}',
 			'home.tab.home' => 'Home',
 			'home.tab.record' => 'Log',
@@ -3397,6 +3411,8 @@ extension on TranslationsEn {
 			'settings.privacy.userAgreement' => 'Terms of Service',
 			'settings.privacy.exportData' => 'Export my data',
 			'settings.privacy.exportSuccess' => ({required Object path}) => 'Data exported: ${path}',
+			'settings.privacy.allowHealth' => 'Allow health data use',
+			'settings.privacy.localOnly' => 'Saved on device · Allow health data sync',
 			'settings.privacy.healthData' => 'Health data consent',
 			'settings.privacy.healthDataSubtitle' => 'Processing of sensitive personal info such as height/weight and meal/fasting records',
 			'settings.privacy.healthDataRevoked' => 'Health data consent withdrawn — nutrition targets will use defaults',
@@ -3582,6 +3598,8 @@ extension on TranslationsEn {
 			'social.feed.deleteConfirm' => 'Delete this check-in? This can\'t be undone.',
 			'social.feed.deleted' => 'Deleted',
 			'social.feed.deleteFailed' => 'Couldn\'t delete. Please try again later.',
+			'social.feed.myAnonymous' => 'You · Anonymous',
+			'social.feed.refreshFailed' => 'Could not refresh. Showing earlier posts.',
 			'social.feed.anonymousPoster' => 'Anonymous buddy',
 			'social.feed.block' => 'Block this user',
 			'social.feed.blockConfirm' => 'You won\'t see their posts anymore. You can unblock them anytime in Settings - Blocked users.',
@@ -3635,6 +3653,8 @@ extension on TranslationsEn {
 			'auth.login.loggingIn' => 'Signing in…',
 			'auth.login.codeSent' => 'Verification code sent',
 			'auth.login.invalidPhone' => 'Please enter a valid phone number',
+			_ => null,
+		} ?? switch (path) {
 			'auth.login.invalidCode' => 'Please enter the 6-digit code',
 			'auth.login.mockHint' => 'In local dev the code is always 123456',
 			'auth.login.usernameLabel' => 'Username',
@@ -3644,8 +3664,6 @@ extension on TranslationsEn {
 			'auth.login.invalidUsername' => 'Username must be 3-20 letters, digits or underscores',
 			'auth.login.invalidPassword' => 'Password must be 8-64 characters',
 			'auth.login.noAccount' => 'No account?',
-			_ => null,
-		} ?? switch (path) {
 			'auth.login.toRegister' => 'Sign up',
 			'auth.login.otherLoginMethods' => 'Other sign-in methods',
 			'auth.logout' => 'Sign out',

@@ -4,6 +4,7 @@ import 'package:eatwise/core/storage/providers.dart';
 import 'package:eatwise/core/storage/sync_status.dart';
 import 'package:eatwise/features/fasting/domain/nutrition_types.dart';
 import 'package:eatwise/features/fasting/presentation/mini_signal_cards.dart';
+import 'package:eatwise/features/legal/application/legal_providers.dart';
 import 'package:eatwise/features/nutrition/application/nutrition_data_controller.dart';
 import 'package:eatwise/features/onboarding/application/onboarding_controller.dart';
 import 'package:eatwise/features/onboarding/data/onboarding_store.dart';
@@ -70,6 +71,7 @@ void main() {
   ProviderContainer makeContainer() {
     return ProviderContainer(
       overrides: <Override>[
+        healthAllowedProvider.overrideWithValue(true),
         sharedPreferencesProvider.overrideWithValue(prefs),
         appDatabaseProvider.overrideWithValue(db),
         nutritionNowProvider.overrideWithValue(now),
@@ -210,6 +212,7 @@ void main() {
       await seedGoal(withSnapshot: false);
       final container = ProviderContainer(
         overrides: [
+          healthAllowedProvider.overrideWithValue(true),
           sharedPreferencesProvider.overrideWithValue(prefs),
           nutritionNowProvider.overrideWithValue(now),
           // 固定 2026-07-28（Asia/Shanghai 正午）→ 35 岁。
@@ -267,6 +270,7 @@ void main() {
       );
       final container = ProviderContainer(
         overrides: [
+          healthAllowedProvider.overrideWithValue(true),
           sharedPreferencesProvider.overrideWithValue(prefs),
           nutritionNowProvider.overrideWithValue(now),
           userMeProvider.overrideWith((ref) => Future.value(null)),
@@ -295,6 +299,7 @@ void main() {
       );
       final container = ProviderContainer(
         overrides: [
+          healthAllowedProvider.overrideWithValue(true),
           sharedPreferencesProvider.overrideWithValue(prefs),
           nutritionNowProvider.overrideWithValue(now),
           userMeProvider.overrideWith((ref) => Future.value(null)),
@@ -406,6 +411,7 @@ void main() {
 
       final container = ProviderContainer(
         overrides: <Override>[
+          healthAllowedProvider.overrideWithValue(true),
           sharedPreferencesProvider.overrideWithValue(prefs),
           appDatabaseProvider.overrideWithValue(db),
           nutritionNowProvider.overrideWithValue(now),

@@ -22,6 +22,7 @@ import 'package:eatwise/core/widgets/adaptive_layout.dart';
 import 'package:eatwise/core/widgets/glass.dart';
 import 'package:eatwise/features/fasting/domain/nutrition_goal.dart';
 import 'package:eatwise/features/fasting/presentation/mini_signal_cards.dart';
+import 'package:eatwise/features/legal/application/legal_providers.dart';
 import 'package:eatwise/features/record/application/pending_sync.dart';
 import 'package:eatwise/features/record/data/record_remote.dart';
 import 'package:eatwise/features/record/data/record_repository.dart';
@@ -146,6 +147,7 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: <Override>[
+          healthAllowedProvider.overrideWithValue(true),
           recordRepositoryProvider.overrideWithValue(repository),
           if (manualSync != null)
             recordManualSyncProvider.overrideWithValue(manualSync),
@@ -1392,6 +1394,7 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: <Override>[
+          healthAllowedProvider.overrideWithValue(true),
           recordRepositoryProvider.overrideWithValue(repository),
           aiEngineAvailabilityFnProvider.overrideWithValue(
             () async => AiEngineAvailability.ondeviceReady,

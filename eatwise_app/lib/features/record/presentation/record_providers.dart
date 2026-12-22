@@ -11,6 +11,7 @@ import 'package:eatwise/features/fasting/data/fasting_plan_sync.dart';
 import 'package:eatwise/features/fasting/data/remote_fasting_record_sync.dart';
 import 'package:eatwise/features/health/application/exercise_log_providers.dart'
     show exerciseLogSyncProvider;
+import 'package:eatwise/features/legal/application/legal_providers.dart';
 import 'package:eatwise/features/moderation/application/moderation_controller.dart'
     show adminPendingAlertSyncProvider;
 import 'package:eatwise/features/onboarding/application/onboarding_controller.dart';
@@ -72,6 +73,7 @@ final Provider<RecordRemote> recordRemoteProvider = Provider<RecordRemote>((
 final Provider<RecordRepository> recordRepositoryProvider =
     Provider<RecordRepository>((ref) {
       final repo = RecordRepository(
+        canUpload: () => ref.read(healthAllowedProvider),
         db: ref.watch(appDatabaseProvider),
         remote: ref.watch(recordRemoteProvider),
         location: tz.local,

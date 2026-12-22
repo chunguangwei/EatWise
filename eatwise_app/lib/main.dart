@@ -211,7 +211,9 @@ final _foregroundSyncLifecycleProvider = Provider<void>((ref) {
   final authGate = ref.read(authGateProvider);
   final observer = ForegroundSyncObserver(
     isLoggedIn: () => authGate.loggedIn,
-    hasPending: () => (ref.read(recordPendingCountProvider).value ?? 0) > 0,
+    hasPending: () =>
+        ref.read(healthAllowedProvider) &&
+        (ref.read(recordPendingCountProvider).value ?? 0) > 0,
     initialState:
         WidgetsBinding.instance.lifecycleState ?? AppLifecycleState.resumed,
     triggerSync: () => unawaited(ref.read(recordSyncEngineProvider).syncNow()),
@@ -219,6 +221,12 @@ final _foregroundSyncLifecycleProvider = Provider<void>((ref) {
   WidgetsBinding.instance.addObserver(observer);
   authGate.addListener(observer.updateConditions);
   ref.listen(recordPendingCountProvider, (_, _) => observer.updateConditions());
+  ref.listen(healthAllowedProvider, (was, allowed) {
+    observer.updateConditions();
+    if (allowed && authGate.loggedIn) {
+      unawaited(ref.read(recordSyncEngineProvider).syncNow());
+    }
+  });
   observer.updateConditions();
   ref.onDispose(() {
     authGate.removeListener(observer.updateConditions);

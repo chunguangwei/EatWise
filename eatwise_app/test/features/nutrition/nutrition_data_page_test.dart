@@ -6,6 +6,7 @@ import 'package:eatwise/core/theme/app_colors.dart';
 import 'package:eatwise/core/theme/app_theme.dart';
 import 'package:eatwise/features/health/application/exercise_log_providers.dart';
 import 'package:eatwise/features/health/presentation/health_widgets.dart';
+import 'package:eatwise/features/legal/application/legal_providers.dart';
 import 'package:eatwise/features/nutrition/application/nutrition_data_controller.dart';
 import 'package:eatwise/features/nutrition/presentation/nutrition_data_page.dart';
 import 'package:eatwise/features/nutrition/presentation/pro_details.dart';
@@ -81,6 +82,7 @@ void main() {
       TranslationProvider(
         child: ProviderScope(
           overrides: <Override>[
+            healthAllowedProvider.overrideWithValue(true),
             sharedPreferencesProvider.overrideWithValue(prefs),
             appDatabaseProvider.overrideWithValue(db),
             nutritionNowProvider.overrideWithValue(now),

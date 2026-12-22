@@ -3,6 +3,8 @@ import 'package:eatwise/core/theme/app_colors.dart';
 import 'package:eatwise/core/theme/app_spacing.dart';
 import 'package:eatwise/core/theme/app_text_styles.dart';
 import 'package:eatwise/features/account/presentation/body_profile_form.dart';
+import 'package:eatwise/features/legal/application/legal_providers.dart';
+import 'package:eatwise/features/legal/presentation/health_permission.dart';
 import 'package:eatwise/features/onboarding/application/onboarding_controller.dart';
 import 'package:eatwise/features/onboarding/domain/onboarding_profile.dart';
 import 'package:eatwise/features/onboarding/domain/onboarding_types.dart';
@@ -70,62 +72,66 @@ class _OnboardingProfileScreenState
           ),
         ],
       ),
-      body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.all(AppSpacing.s4),
-          children: <Widget>[
-            Text(
-              t.onboarding.profile.subtitle,
-              style: textStyles.textSm.copyWith(color: colors.textSecondary),
-            ),
-            const SizedBox(height: AppSpacing.s4),
-            // 阶段 B：进食障碍筛查（仅存本地不上报；「是」→ 温和目标，
-            // 不阻止使用）。
-            _ScreeningSection(
-              selected: _screening,
-              onSelected: (value) => setState(() => _screening = value),
-            ),
-            const SizedBox(height: AppSpacing.s4),
-            BodyProfileForm(
-              currentYear: currentYear,
-              initial: stored ?? OnboardingProfile.empty,
-              onChanged: (profile, valid) {
-                _profile = profile;
-                if (valid != _valid) setState(() => _valid = valid);
-              },
-            ),
-            const SizedBox(height: AppSpacing.s6),
-            FilledButton(
-              key: const ValueKey<String>('onboarding.profile.save'),
-              onPressed: !_valid
-                  ? null
-                  : () {
-                      final profile = _profile.copyWith(
-                        eatingDisorderScreening: () => _screening,
-                      );
-                      controller.saveProfile(profile);
-                      // 产品决策：Q1=减脂一律进目标页（未填体重也进——
-                      // 目标页只收集目标体重+目标日期，不依赖当前体重）；
-                      // 非减脂直达推荐页。
-                      final goal = ref
-                          .read(onboardingControllerProvider)
-                          .answers
-                          .goal;
-                      if (goal == GoalAnswer.loseWeight) {
-                        context.go('/onboarding/goal');
-                      } else {
-                        context.go('/onboarding/recommendation');
-                      }
+      body: !ref.watch(healthAllowedProvider)
+          ? const SafeArea(child: HealthPermission())
+          : SafeArea(
+              child: ListView(
+                padding: const EdgeInsets.all(AppSpacing.s4),
+                children: <Widget>[
+                  Text(
+                    t.onboarding.profile.subtitle,
+                    style: textStyles.textSm.copyWith(
+                      color: colors.textSecondary,
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.s4),
+                  // 阶段 B：进食障碍筛查（仅存本地不上报；「是」→ 温和目标，
+                  // 不阻止使用）。
+                  _ScreeningSection(
+                    selected: _screening,
+                    onSelected: (value) => setState(() => _screening = value),
+                  ),
+                  const SizedBox(height: AppSpacing.s4),
+                  BodyProfileForm(
+                    currentYear: currentYear,
+                    initial: stored ?? OnboardingProfile.empty,
+                    onChanged: (profile, valid) {
+                      _profile = profile;
+                      if (valid != _valid) setState(() => _valid = valid);
                     },
-              style: FilledButton.styleFrom(
-                backgroundColor: colors.actionPrimary,
-                minimumSize: const Size.fromHeight(AppSpacing.s12),
+                  ),
+                  const SizedBox(height: AppSpacing.s6),
+                  FilledButton(
+                    key: const ValueKey<String>('onboarding.profile.save'),
+                    onPressed: !_valid
+                        ? null
+                        : () {
+                            final profile = _profile.copyWith(
+                              eatingDisorderScreening: () => _screening,
+                            );
+                            controller.saveProfile(profile);
+                            // 产品决策：Q1=减脂一律进目标页（未填体重也进——
+                            // 目标页只收集目标体重+目标日期，不依赖当前体重）；
+                            // 非减脂直达推荐页。
+                            final goal = ref
+                                .read(onboardingControllerProvider)
+                                .answers
+                                .goal;
+                            if (goal == GoalAnswer.loseWeight) {
+                              context.go('/onboarding/goal');
+                            } else {
+                              context.go('/onboarding/recommendation');
+                            }
+                          },
+                    style: FilledButton.styleFrom(
+                      backgroundColor: colors.actionPrimary,
+                      minimumSize: const Size.fromHeight(AppSpacing.s12),
+                    ),
+                    child: Text(t.onboarding.profile.save),
+                  ),
+                ],
               ),
-              child: Text(t.onboarding.profile.save),
             ),
-          ],
-        ),
-      ),
     );
   }
 }

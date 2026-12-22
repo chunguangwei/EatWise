@@ -1,6 +1,7 @@
 import 'package:eatwise/app/l10n/strings.g.dart';
 import 'package:eatwise/features/fasting/presentation/fasting_home_page.dart';
 import 'package:eatwise/features/fasting/presentation/fasting_timer_controller.dart';
+import 'package:eatwise/features/legal/application/legal_providers.dart';
 import 'package:eatwise/features/onboarding/application/onboarding_controller.dart';
 import 'package:eatwise/features/onboarding/application/onboarding_gate.dart';
 import 'package:eatwise/features/onboarding/application/profile_sync.dart';
@@ -50,6 +51,7 @@ void main() {
       TranslationProvider(
         child: ProviderScope(
           overrides: <Override>[
+            healthAllowedProvider.overrideWithValue(true),
             sharedPreferencesProvider.overrideWithValue(prefs),
             onboardingGateProvider.overrideWithValue(gate),
             deviceLocationProvider.overrideWithValue(shanghai),

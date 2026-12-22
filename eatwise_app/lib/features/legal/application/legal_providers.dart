@@ -22,6 +22,12 @@ final privacyGateProvider = Provider<PrivacyGate>((ref) {
   );
 });
 
+final healthAllowedProvider = Provider<bool>(
+  (ref) =>
+      ref.watch(privacyConsentControllerProvider).healthDataGranted &&
+      ref.watch(privacyConsentStoreProvider).hasAgreedCurrentPolicy,
+);
+
 /// 健康数据单独同意状态（UI 只读）。
 final class PrivacyConsentState {
   const PrivacyConsentState({required this.healthDataGranted});
@@ -59,8 +65,12 @@ final class PrivacyConsentController
 
   /// 设置页健康数据授权开关（§4.4 撤回路径：关闭后停止健康数据上云，
   /// 云端数据处理〔假设：30 天内删除或匿名化〕由服务端实现后接管）。
+  int _change = 0;
   Future<void> setHealthDataGranted(bool granted) async {
+    final change = ++_change;
+    if (!granted) state = const PrivacyConsentState(healthDataGranted: false);
     await store.setHealthDataGranted(granted);
+    if (change != _change || !mounted) return;
     state = PrivacyConsentState(healthDataGranted: granted);
   }
 }

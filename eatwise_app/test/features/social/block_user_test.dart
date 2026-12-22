@@ -143,7 +143,7 @@ void main() {
     ];
     await pumpBlockedUsers(tester);
     expect(find.text('扰民'), findsOneWidget);
-    expect(find.text('EatWise 伙伴'), findsOneWidget);
+    expect(find.textContaining('EatWise 伙伴 · '), findsOneWidget);
 
     await tester.tap(find.text('解除屏蔽').first);
     await tester.pumpAndSettle();

@@ -8,7 +8,10 @@ import 'package:eatwise/core/theme/app_shadows.dart';
 import 'package:eatwise/core/theme/app_spacing.dart';
 import 'package:eatwise/core/theme/app_text_styles.dart';
 import 'package:eatwise/core/widgets/glass.dart';
+import 'package:eatwise/features/auth/application/auth_providers.dart';
+import 'package:eatwise/features/settings/application/settings_providers.dart';
 import 'package:eatwise/features/social/application/feed_controller.dart';
+import 'package:eatwise/features/social/data/social_api.dart';
 import 'package:eatwise/features/social/domain/social_avatars.dart';
 import 'package:eatwise/features/social/presentation/pinned_post_image.dart';
 import 'package:flutter/material.dart';
@@ -27,15 +30,29 @@ String relativeTime(
   return t.daysAgo(n: diff.inDays);
 }
 
+String communityName(String fallback, String? id) => id == null || id.isEmpty
+    ? fallback
+    : '$fallback · ${anonymizedContentId(id).substring(2, 8).toUpperCase()}';
+
+String postName(Translations t, ServerPost post) {
+  if (post.anonymous && !post.isAuthor) return t.social.feed.anonymousPoster;
+  final name = post.authorNickname?.trim();
+  if (name != null && name.isNotEmpty) return name;
+  if (post.anonymous) return t.social.feed.myAnonymous;
+  return communityName(t.social.feed.anonymous, post.authorId);
+}
+
 /// 打卡卡（设计稿 §3.2 社区单列卡片：头像/昵称/时间/图文/连续天数徽章/
 /// 轻互动点赞/举报入口；四态规范 4.1 正文 3 行截断 + 展开）。
 class PostCard extends ConsumerStatefulWidget {
   const PostCard({
     required this.item,
     this.initiallyExpanded = false,
+    this.onExpansionChanged,
     super.key,
   });
   final bool initiallyExpanded;
+  final ValueChanged<bool>? onExpansionChanged;
 
   final FeedItem item;
 
@@ -57,11 +74,15 @@ class _PostCardState extends ConsumerState<PostCard> {
     final post = item.post;
     // 匿名帖对他人显示「匿名伙伴」（服务端已抹除昵称，这里再兜一层）；
     // 作者本人保留真实昵称，便于在流里认出自己的匿名帖。
-    final nickname = post.anonymous && !post.isAuthor
-        ? t.social.feed.anonymousPoster
-        : post.authorNickname?.trim().isNotEmpty == true
-        ? post.authorNickname!
-        : t.social.feed.anonymous;
+    final nickname = postName(t, post);
+    final ownAvatar =
+        post.isAuthor &&
+            !post.anonymous &&
+            !item.pendingSync &&
+            post.authorId != null &&
+            post.authorId == ref.watch(authUserIdProvider)
+        ? ref.watch(userMeProvider).valueOrNull?.avatarUrl
+        : null;
 
     // 打卡流卡片曝光（community_post_expose〔新增事件〕；§4.1 列表类曝光：
     // 逐条按 post_id 去重，重进重计，单卡可视 <500ms 不计）。
@@ -88,9 +109,21 @@ class _PostCardState extends ConsumerState<PostCard> {
             Row(
               children: <Widget>[
                 // 头像：匿名帖用发帖时选定的预设头像（微信/QQ 式纯色圆底 +
-                // 图标）；实名帖沿用占位头像（用户头像体系未上线）。
+                // 图标）。个人资料头像只在自己的非匿名帖本机显示。
                 Builder(
                   builder: (context) {
+                    if (ownAvatar != null && ownAvatar.isNotEmpty) {
+                      return ClipOval(
+                        child: SizedBox.square(
+                          dimension: 40,
+                          child: PinnedPostImage(
+                            url: ref
+                                .watch(apiConfigProvider)
+                                .resolveUrl(ownAvatar),
+                          ),
+                        ),
+                      );
+                    }
                     final avatar = post.anonymous
                         ? socialAvatarOf(post.avatarId)
                         : null;
@@ -120,7 +153,15 @@ class _PostCardState extends ConsumerState<PostCard> {
                         overflow: TextOverflow.ellipsis,
                       ),
                       Text(
-                        relativeTime(t.social.feed, post.createdAtUtc, now),
+                        post.isAuthor &&
+                                post.anonymous &&
+                                nickname != t.social.feed.myAnonymous
+                            ? '${t.social.feed.myAnonymous} · ${relativeTime(t.social.feed, post.createdAtUtc, now)}'
+                            : relativeTime(
+                                t.social.feed,
+                                post.createdAtUtc,
+                                now,
+                              ),
                         style: textStyles.textXs.copyWith(
                           color: colors.textSecondary,
                         ),
@@ -211,7 +252,10 @@ class _PostCardState extends ConsumerState<PostCard> {
               expandLabel: t.social.feed.expand,
               collapseLabel: t.social.feed.collapse,
               linkColor: colors.brandPrimary,
-              onToggle: () => setState(() => _expanded = !_expanded),
+              onToggle: () {
+                setState(() => _expanded = !_expanded);
+                widget.onExpansionChanged?.call(_expanded);
+              },
             ),
             // 图片：服务端回相对路径（/v1/uploads/<id>），渲染前补 origin；
             // 走带证书锁定的 dio 拉字节（`Image.network` 裸 HttpClient 不挂

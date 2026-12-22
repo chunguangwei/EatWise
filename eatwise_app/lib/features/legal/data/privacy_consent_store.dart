@@ -49,11 +49,12 @@ final class SharedPreferencesPrivacyConsentStore
 
   @override
   Future<void> agree({required bool healthDataGranted}) async {
+    await setHealthDataGranted(healthDataGranted);
     await _prefs.setString(
       _keyVersion,
       PrivacyConsentStore.currentPolicyVersion,
     );
-    await _prefs.setBool(_keyHealthData, healthDataGranted);
+
     await _prefs.setInt(
       _keyAgreedAt,
       DateTime.now().toUtc().millisecondsSinceEpoch ~/ 1000,
@@ -61,8 +62,11 @@ final class SharedPreferencesPrivacyConsentStore
   }
 
   @override
-  Future<void> setHealthDataGranted(bool granted) =>
-      _prefs.setBool(_keyHealthData, granted);
+  Future<void> setHealthDataGranted(bool granted) async {
+    if (!await _prefs.setBool(_keyHealthData, granted)) {
+      throw StateError('Consent persistence failed');
+    }
+  }
 }
 
 /// 内存实现（测试 / 未注入 SharedPreferences 的降级场景，缺省未同意）。

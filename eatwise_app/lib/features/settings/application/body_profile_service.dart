@@ -7,6 +7,7 @@ import 'package:eatwise/features/fasting/domain/nutrition_rule_config.dart';
 import 'package:eatwise/features/fasting/domain/nutrition_types.dart';
 import 'package:eatwise/features/fasting/presentation/mini_signal_cards.dart'
     show nutritionGoalProvider;
+import 'package:eatwise/features/legal/application/legal_providers.dart';
 import 'package:eatwise/features/onboarding/application/onboarding_controller.dart';
 import 'package:eatwise/features/onboarding/application/profile_sync.dart';
 import 'package:eatwise/features/onboarding/data/onboarding_store.dart';
@@ -30,6 +31,7 @@ final class BodyProfileService {
   /// 表单初值（[me] 为已解析的服务端档案，未登录/未加载完传 null）：
   /// 本地已采集档案优先；本地为空时回落服务端档案。
   OnboardingProfile initialProfile(UserMeView? me) {
+    if (!_ref.read(healthAllowedProvider)) return OnboardingProfile.empty;
     final local = _store.loadProfile();
     if (local != null && !local.isEmpty) return local;
     if (me == null) return local ?? OnboardingProfile.empty;
@@ -51,6 +53,8 @@ final class BodyProfileService {
   /// 保存：本地档案 + 重算营养目标落盘并刷新目标 Provider；
   /// 已登录再 PATCH（档案字段，字段级 LWW；减重目标显式传 null 支持清空）。
   Future<NutritionGoalSnapshot> save(OnboardingProfile profile) async {
+    if (!_ref.read(healthAllowedProvider)) throw StateError('Consent required');
+    final uid = _ref.read(authUserIdProvider);
     // 筛查作答仅存本地且不在本表单内编辑——保留已存值，不被表单保存抹掉。
     final screening =
         profile.eatingDisorderScreening ??
@@ -68,6 +72,10 @@ final class BodyProfileService {
             .patchMe(serverProfilePatch(merged, includeNullTargets: true));
         _ref.invalidate(userMeProvider);
       } on Object {
+        if (!_ref.read(healthAllowedProvider) ||
+            uid != _ref.read(authUserIdProvider)) {
+          rethrow;
+        }
         // 上行失败：置脏进同步轮重试链（v1.13.31，档案不再永久丢失），
         // UI 报错行为不变（原样上抛由表单提示）。
         _ref

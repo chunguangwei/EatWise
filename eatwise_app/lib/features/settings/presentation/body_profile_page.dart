@@ -8,6 +8,8 @@ import 'package:eatwise/features/account/presentation/body_profile_form.dart';
 import 'package:eatwise/features/account/presentation/weight_goal_fields.dart';
 import 'package:eatwise/features/fasting/domain/fasting_clock.dart';
 import 'package:eatwise/features/fasting/domain/fasting_types.dart';
+import 'package:eatwise/features/legal/application/legal_providers.dart';
+import 'package:eatwise/features/legal/presentation/health_permission.dart';
 import 'package:eatwise/features/onboarding/application/onboarding_controller.dart';
 import 'package:eatwise/features/onboarding/domain/onboarding_profile.dart';
 import 'package:eatwise/features/settings/application/body_profile_service.dart';
@@ -45,6 +47,12 @@ class _BodyProfilePageState extends ConsumerState<BodyProfilePage> {
     final t = Translations.of(context);
     final colors = Theme.of(context).extension<AppColors>()!;
     final textStyles = Theme.of(context).extension<AppTextStyles>()!;
+    if (!ref.watch(healthAllowedProvider)) {
+      return Scaffold(
+        appBar: AppBar(title: Text(t.settings.bodyProfile.title)),
+        body: const SafeArea(child: HealthPermission()),
+      );
+    }
     final nowUtc = ref.read(nowUtcProvider);
     final currentYear = DateTime.fromMillisecondsSinceEpoch(
       nowUtc * 1000,

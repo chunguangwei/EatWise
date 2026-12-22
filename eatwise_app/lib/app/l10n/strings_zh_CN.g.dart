@@ -1751,6 +1751,21 @@ class Translations$fasting$home$zh_CN {
 	/// zh-CN: '进食窗口中'
 	String get stateEating => '进食窗口中';
 
+	/// zh-CN: '断食剩余'
+	String get remainingFast => '断食剩余';
+
+	/// zh-CN: '进食窗剩余'
+	String get remainingEat => '进食窗剩余';
+
+	/// zh-CN: '已断食'
+	String get elapsedFast => '已断食';
+
+	/// zh-CN: '已用时'
+	String get elapsedEat => '已用时';
+
+	/// zh-CN: '延长剩余'
+	String get extendedLeft => '延长剩余';
+
 	/// zh-CN: '断食中'
 	String get stateFasting => '断食中';
 
@@ -2566,6 +2581,12 @@ class Translations$settings$privacy$zh_CN {
 	/// zh-CN: '数据已导出：${path}'
 	String exportSuccess({required Object path}) => '数据已导出：${path}';
 
+	/// zh-CN: '同意使用健康数据'
+	String get allowHealth => '同意使用健康数据';
+
+	/// zh-CN: '已保存在本机，点此授权同步健康数据'
+	String get localOnly => '已保存在本机，点此授权同步健康数据';
+
 	/// zh-CN: '健康数据授权'
 	String get healthData => '健康数据授权';
 
@@ -3214,6 +3235,12 @@ class Translations$social$feed$zh_CN {
 
 	/// zh-CN: '删除失败，请稍后重试'
 	String get deleteFailed => '删除失败，请稍后重试';
+
+	/// zh-CN: '我 · 匿名发布'
+	String get myAnonymous => '我 · 匿名发布';
+
+	/// zh-CN: '刷新失败，仍显示上次加载的内容'
+	String get refreshFailed => '刷新失败，仍显示上次加载的内容';
 
 	/// zh-CN: '匿名伙伴'
 	String get anonymousPoster => '匿名伙伴';
@@ -5297,6 +5324,11 @@ extension on Translations {
 			'fasting.home.extend' => '延长',
 			'fasting.home.startPlan' => '选择你的断食方案',
 			'fasting.home.stateEating' => '进食窗口中',
+			'fasting.home.remainingFast' => '断食剩余',
+			'fasting.home.remainingEat' => '进食窗剩余',
+			'fasting.home.elapsedFast' => '已断食',
+			'fasting.home.elapsedEat' => '已用时',
+			'fasting.home.extendedLeft' => '延长剩余',
 			'fasting.home.stateFasting' => '断食中',
 			'fasting.home.stateFastingExtended' => '断食中 · 已延长',
 			'fasting.home.stateNoPlan' => '还未开始断食方案',
@@ -5355,13 +5387,13 @@ extension on Translations {
 			'fasting.window.title' => '自定义进食窗口',
 			'fasting.window.duration' => '进食时长',
 			'fasting.window.hoursOption' => ({required Object hours}) => '${hours} 小时',
+			_ => null,
+		} ?? switch (path) {
 			'fasting.window.start' => '开始时间',
 			'fasting.window.preview' => ({required Object window, required Object hours}) => '进食 ${window} · 禁食 ${hours} 小时',
 			'fasting.window.resetRecommended' => '重置为推荐窗口',
 			'fasting.window.confirm' => '确定',
 			'fasting.widget.dueEat' => ({required Object time}) => '${time} 可进食',
-			_ => null,
-		} ?? switch (path) {
 			'fasting.widget.dueEatEnd' => ({required Object time}) => '${time} 进食截止',
 			'home.tab.home' => '首页',
 			'home.tab.record' => '记录',
@@ -5627,6 +5659,8 @@ extension on Translations {
 			'settings.privacy.userAgreement' => '用户协议',
 			'settings.privacy.exportData' => '导出我的数据',
 			'settings.privacy.exportSuccess' => ({required Object path}) => '数据已导出：${path}',
+			'settings.privacy.allowHealth' => '同意使用健康数据',
+			'settings.privacy.localOnly' => '已保存在本机，点此授权同步健康数据',
 			'settings.privacy.healthData' => '健康数据授权',
 			'settings.privacy.healthDataSubtitle' => '身高体重、饮食/断食记录等敏感个人信息处理',
 			'settings.privacy.healthDataRevoked' => '已撤回健康数据授权，营养目标将使用默认值',
@@ -5812,6 +5846,8 @@ extension on Translations {
 			'social.feed.deleteConfirm' => '确定删除这条打卡吗？删除后无法恢复。',
 			'social.feed.deleted' => '已删除',
 			'social.feed.deleteFailed' => '删除失败，请稍后重试',
+			'social.feed.myAnonymous' => '我 · 匿名发布',
+			'social.feed.refreshFailed' => '刷新失败，仍显示上次加载的内容',
 			'social.feed.anonymousPoster' => '匿名伙伴',
 			'social.feed.block' => '屏蔽该用户',
 			'social.feed.blockConfirm' => '屏蔽后将不再看到 TA 发布的内容。可随时在「设置 - 已屏蔽用户」中解除。',
@@ -5865,6 +5901,8 @@ extension on Translations {
 			'auth.login.loggingIn' => '登录中…',
 			'auth.login.codeSent' => '验证码已发送，请查收',
 			'auth.login.invalidPhone' => '请输入正确的手机号',
+			_ => null,
+		} ?? switch (path) {
 			'auth.login.invalidCode' => '请输入 6 位数字验证码',
 			'auth.login.mockHint' => '本地联调环境验证码固定为 123456',
 			'auth.login.usernameLabel' => '用户名',
@@ -5874,8 +5912,6 @@ extension on Translations {
 			'auth.login.invalidUsername' => '用户名需为 3-20 位字母、数字或下划线',
 			'auth.login.invalidPassword' => '密码需为 8-64 位',
 			'auth.login.noAccount' => '没有账号？',
-			_ => null,
-		} ?? switch (path) {
 			'auth.login.toRegister' => '注册',
 			'auth.login.otherLoginMethods' => '其他登录方式',
 			'auth.logout' => '退出登录',

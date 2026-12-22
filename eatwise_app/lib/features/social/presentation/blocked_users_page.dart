@@ -6,6 +6,7 @@ import 'package:eatwise/core/theme/app_spacing.dart';
 import 'package:eatwise/core/theme/app_text_styles.dart';
 import 'package:eatwise/features/social/application/blocked_users_controller.dart';
 import 'package:eatwise/features/social/data/social_api.dart';
+import 'package:eatwise/features/social/presentation/post_card.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -88,7 +89,7 @@ class _BlockedUserTile extends ConsumerWidget {
     final radii = Theme.of(context).extension<AppRadii>()!;
     final nickname = user.nickname?.trim().isNotEmpty == true
         ? user.nickname!
-        : t.social.blockedUsers.unknownUser;
+        : communityName(t.social.blockedUsers.unknownUser, user.userId);
     return Container(
       decoration: BoxDecoration(
         color: colors.bgSecondary,
