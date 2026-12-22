@@ -160,441 +160,501 @@ class _FoodDetailSheetState extends ConsumerState<FoodDetailSheet> {
     // 行内提示，替代「按钮看似可点、点了才报错」的截停链。
     final amountValid = preview != null;
     final inset = MediaQuery.viewInsetsOf(context).bottom;
-    final short = inset > 0 && MediaQuery.sizeOf(context).height - inset < 320;
+    final size = MediaQuery.sizeOf(context);
+    final visibleHeight = size.height - inset;
+    final short =
+        inset > 0 &&
+        (visibleHeight < 200 || (size.width >= 480 && visibleHeight < 320));
+    final mealFirst = size.width < 480 && visibleHeight < 420;
+    final mealChips = MealTypeChips(
+      value: _meal,
+      onChanged: (value) => setState(() => _meal = value),
+    );
     void submit(bool again) =>
         widget.onConfirm(_amountController.text.trim(), _meal, again);
     final summary = [
       MealTypeChips.labelOf(t, _meal),
       displayFoodName(t, food, isEn: isEn),
-      if (amountValid) '${_amountController.text.trim()} ${s.gramUnit}',
     ].join(' · ');
 
-    // 统一弹层骨架（封顶 90% + 内容内滚 + 确认按钮常驻底部，真机走查：
-    // 小屏/大字体/键盘下按钮不可被顶出）。
+    // In a short viewport the action already identifies the meal and food.
+    // Keep the same editor mounted while the keyboard changes size.
     return AppBottomSheet(
-      bottomBar: Row(
-        children: [
-          Expanded(
-            child: FilledButton(
-              onPressed: amountValid ? () => submit(false) : null,
-              style: FilledButton.styleFrom(
-                minimumSize: const Size.fromHeight(AppSpacing.s12),
-              ),
-              child: short
-                  ? Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Flexible(
-                          child: Tooltip(
-                            message: summary,
-                            child: Text(
-                              summary,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Flexible(
-                          child: Text(
-                            s.confirm,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                      ],
-                    )
-                  : Text(s.confirm, style: textStyles.textBase),
+      maxHeightFactor: short ? 1 : .9,
+      contentPadding: short
+          ? const EdgeInsets.fromLTRB(
+              AppSpacing.s3,
+              AppSpacing.s2,
+              AppSpacing.s3,
+              AppSpacing.s1,
+            )
+          : const EdgeInsets.all(AppSpacing.s4),
+      bottomBarPadding: short
+          ? const EdgeInsets.fromLTRB(
+              AppSpacing.s3,
+              0,
+              AppSpacing.s3,
+              AppSpacing.s1,
+            )
+          : const EdgeInsets.fromLTRB(
+              AppSpacing.s4,
+              AppSpacing.s2,
+              AppSpacing.s4,
+              AppSpacing.s4,
             ),
+      bottomBar: PortionActions(
+        compact: short,
+        onAnother: amountValid ? () => submit(true) : null,
+        confirm: FilledButton(
+          onPressed: amountValid ? () => submit(false) : null,
+          style: FilledButton.styleFrom(
+            minimumSize: const Size.fromHeight(AppSpacing.s12),
           ),
-          if (!short)
-            IconButton.filledTonal(
-              tooltip: t.record.page.addAnother,
-              icon: const Icon(Icons.playlist_add),
-              onPressed: amountValid ? () => submit(true) : null,
-            ),
-        ],
+          child: short
+              ? Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Flexible(
+                      child: Tooltip(
+                        message: summary,
+                        child: Text(
+                          summary,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ),
+                    if (amountValid) ...[
+                      const SizedBox(width: AppSpacing.s1),
+                      ConstrainedBox(
+                        constraints: BoxConstraints(maxWidth: size.width * .25),
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            '· ${_amountController.text.trim()} ${s.gramUnit}',
+                            maxLines: 1,
+                          ),
+                        ),
+                      ),
+                    ],
+                    const SizedBox(width: AppSpacing.s3),
+                    Text(s.confirm, maxLines: 1),
+                  ],
+                )
+              : Text(s.confirm, style: textStyles.textBase),
+        ),
       ),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          // 头部：名称 + 自定义/社区状态标签。占位行（名称==id，下行合成）
-          // 展示回退「未知食物」+ id 小字可查（回查补名后自动恢复真名）。
-          Row(
-            children: <Widget>[
-              Expanded(
-                child: Text(
-                  displayFoodName(t, food, isEn: isEn),
-                  style: textStyles.textXl,
-                ),
-              ),
-              if (cs.badgeFor(food) case final badgeText?)
-                Container(
-                  margin: const EdgeInsets.only(left: AppSpacing.s2),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.s2,
-                    vertical: AppSpacing.s1,
-                  ),
-                  decoration: BoxDecoration(
-                    color: colors.brandAccent.withValues(alpha: 0.14),
-                    borderRadius: radii.rSm,
-                  ),
-                  child: Text(
-                    badgeText,
-                    style: textStyles.textXs.copyWith(
-                      color: colors.textPrimary,
-                    ),
-                  ),
-                ),
-            ],
-          ),
-          // 占位行：id 小字可查（「未知食物」回退下仍可按 id 追溯）。
-          if (isPlaceholderFood(food))
-            Padding(
-              padding: const EdgeInsets.only(top: AppSpacing.s1),
-              child: Text(
-                food.id,
-                style: textStyles.textXs.copyWith(color: colors.textSecondary),
-              ),
-            ),
-          const SizedBox(height: AppSpacing.s2),
-          // 份量输入 + 营养预览（与记录页结果卡同格式；明确输入框形态：
-          // 可见描边 +「克」后缀，走查「看不出份量可点改」修复）。
-          TextField(
-            controller: _amountController,
-            onChanged: widget.onAmountChanged,
-            textInputAction: TextInputAction.done,
-            keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            style: textStyles.textBase,
-            decoration: portionInputDecoration(
-              t: t,
-              colors: colors,
-              radii: radii,
-              dense: short,
-              helperText: amountValid ? null : s.amountInvalid,
-            ),
-          ),
-          const SizedBox(height: AppSpacing.s2),
-          _SourceNote(origin: foodDataOrigin(food)),
-          const SizedBox(height: AppSpacing.s3),
-          // 显著热量卡（用户最关心，薄荷分层第一位）：千卡/千焦并列。
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(AppSpacing.s4),
-            decoration: BoxDecoration(
-              color: colors.bgSecondary,
-              borderRadius: radii.rLg,
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.baseline,
-                  textBaseline: TextBaseline.alphabetic,
-                  children: <Widget>[
-                    Text(
-                      '${food.kcalPer100g.round()}',
-                      // v1.16.0 大数字三级收敛：textTimer(48) 删除，
-                      // 千卡与首页环内/指标卡同阶 textDisplay(34)。
-                      style: textStyles.textDisplay.copyWith(
-                        color: colors.brandAccent,
-                      ),
-                    ),
-                    const SizedBox(width: AppSpacing.s2),
-                    // 窄屏 + 大字体下千卡/千焦并列行横向溢出（360dp 真机走查
-                    // 复现）：Expanded 给足宽度上限，FittedBox 等比缩小不溢出。
-                    Expanded(
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        alignment: Alignment.centerLeft,
-                        child: Text(
-                          t.record.foodDetail.kcalKj(
-                            kj: (food.kcalPer100g * kKjPerKcal).round(),
-                          ),
-                          maxLines: 1,
-                          style: textStyles.textSm.copyWith(
-                            color: colors.textSecondary,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: AppSpacing.s4),
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(AppSpacing.s3),
-            decoration: BoxDecoration(
-              color: colors.bgSecondary,
-              borderRadius: radii.rSm,
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Text(
-                  amount == null
-                      ? t.record.foodDetail.portionPrompt
-                      : targetPercent == null
-                      ? t.record.foodDetail.targetUnavailable
-                      : t.record.foodDetail.portionShare(
-                          percent: formatPortionPercent(targetPercent),
-                        ),
-                  key: targetPercent == null
-                      ? null
-                      : const ValueKey('foodDetail.portionShare'),
-                  style: textStyles.textSm.copyWith(color: colors.textPrimary),
-                ),
-                if (targetPercent != null) ...<Widget>[
-                  const SizedBox(height: AppSpacing.s1),
-                  Text(
-                    t.record.foodDetail.portionBasis(
-                      amount: amount!.toString().replaceFirst(
-                        RegExp(r'\.0$'),
-                        '',
-                      ),
-                      target: goal.targetKcal,
-                    ),
-                    style: textStyles.textXs.copyWith(
-                      color: colors.textSecondary,
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          ),
-          if (preview != null) ...<Widget>[
-            const SizedBox(height: AppSpacing.s2),
-            Wrap(
-              spacing: AppSpacing.s2,
-              runSpacing: AppSpacing.s1,
-              children: <Widget>[
-                _PreviewChip(
-                  text:
-                      '${s.nutritionKcal} '
-                      '${(food.kcalPer100g * preview).round()} '
-                      '${s.kcalUnit}',
-                ),
-                _PreviewChip(
-                  text:
-                      '${s.nutritionProtein} '
-                      '${(food.proteinPer100g * preview).toStringAsFixed(1)}'
-                      ' ${s.gramUnit}',
-                ),
-                _PreviewChip(
-                  text:
-                      '${s.nutritionCarb} '
-                      '${(food.carbPer100g * preview).toStringAsFixed(1)}'
-                      ' ${s.gramUnit}',
-                ),
-                _PreviewChip(
-                  text:
-                      '${s.nutritionFat} '
-                      '${(food.fatPer100g * preview).toStringAsFixed(1)}'
-                      ' ${s.gramUnit}',
-                ),
-              ],
-            ),
-          ],
-          const SizedBox(height: AppSpacing.s2),
-          // 餐次选择（优化点 2：默认按当前时间智能预判，可点选修改）。
-          MealTypeChips(
-            value: _meal,
-            onChanged: (value) => setState(() => _meal = value),
-          ),
-          const SizedBox(height: AppSpacing.s2),
-          // 三大营养素供能比例三圆环（供能占比，非重量占比）。
-          Text(t.record.foodDetail.macrosTitle, style: textStyles.textBase),
-          const SizedBox(height: AppSpacing.s1),
-          Text(
-            t.record.foodDetail.energyShareNote,
-            style: textStyles.textXs.copyWith(color: colors.textSecondary),
-          ),
-          const SizedBox(height: AppSpacing.s2),
-          Row(
-            children: <Widget>[
-              _MacroRing(
-                label: s.nutritionProtein,
-                energy: breakdown.protein,
-                color: colors.chartPurple,
-              ),
-              _MacroRing(
-                label: s.nutritionCarb,
-                energy: breakdown.carb,
-                color: colors.ringMove,
-              ),
-              _MacroRing(
-                label: s.nutritionFat,
-                energy: breakdown.fat,
-                color: colors.ringStand,
-              ),
-            ],
-          ),
-          const SizedBox(height: AppSpacing.s3),
-          const SizedBox(height: AppSpacing.s2),
-          // 其余明细折叠区（次级信息，默认收起）。
-          ExpansionTile(
-            title: Text(
-              t.record.foodDetail.moreTitle,
-              style: textStyles.textSm,
-            ),
-            tilePadding: EdgeInsets.zero,
-            childrenPadding: const EdgeInsets.only(bottom: AppSpacing.s2),
-            children: <Widget>[
-              // NRV% 表（GB 28050 国标 NRV 值；只有库里有的营养素出行）。
-              _NrvTable(
-                rows: computeNrvRows(
-                  kcalPer100g: food.kcalPer100g,
-                  proteinPer100g: food.proteinPer100g,
-                  carbPer100g: food.carbPer100g,
-                  fatPer100g: food.fatPer100g,
-                ),
-              ),
-              const SizedBox(height: AppSpacing.s2),
-              for (final row in <(String, MacroEnergy)>[
-                (s.nutritionProtein, breakdown.protein),
-                (s.nutritionCarb, breakdown.carb),
-                (s.nutritionFat, breakdown.fat),
-              ])
-                _DetailRow(
-                  text:
-                      '${row.$1} '
-                      '${row.$2.grams.toStringAsFixed(1)} ${s.gramUnit} · '
-                      '${t.record.foodDetail.supplyKcal(kcal: row.$2.kcal.round())}',
-                ),
-              if (_aliasText(food, isEn) case final aliasText?)
-                _DetailRow(text: t.record.foodDetail.aliases(names: aliasText)),
-            ],
-          ),
-          // 「数据有误？」纠错入口（薄荷走查 P3：复用众包审核链路——
-          // 建议值入审核池，管理台原值 vs 建议值）。主色 + 铅笔图标
-          // 给足可点击感知（走查：曾被 textSecondary+textXs 压成注释
-          // 文本没人点）。
-          Align(
-            alignment: Alignment.centerLeft,
-            child: TextButton.icon(
-              style: TextButton.styleFrom(
-                foregroundColor: colors.actionPrimary,
-                minimumSize: const Size(44, 44),
-                padding: EdgeInsets.zero,
-                visualDensity: VisualDensity.compact,
-              ),
-              onPressed: () =>
-                  unawaited(startFoodCorrectionFlow(context, ref, food)),
-              icon: const Icon(Icons.edit_rounded, size: 16),
-              label: Text(
-                t.record.foodDetail.reportIssue,
-                style: textStyles.textSm,
-              ),
-            ),
-          ),
-          // 终态上行失败（v1.13.31）：说明行 + 手动重试（复位失败态后
-          // 立即重试一轮；引用记录已按快照口径放行上行，见
-          // CustomFoodRepository.retryPending 终态收敛）。
-          if (food.customSyncFailed) ...<Widget>[
-            const SizedBox(height: AppSpacing.s1),
+          if (!short) ...[
+            // 头部：名称 + 自定义/社区状态标签。占位行（名称==id，下行合成）
+            // 展示回退「未知食物」+ id 小字可查（回查补名后自动恢复真名）。
             Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
                 Expanded(
                   child: Text(
-                    cs.syncFailedHint,
-                    style: textStyles.textXs.copyWith(color: colors.signalRed),
+                    displayFoodName(t, food, isEn: isEn),
+                    style: textStyles.textXl,
                   ),
                 ),
-                TextButton(
-                  key: const ValueKey<String>('foodDetail.retrySync'),
-                  style: TextButton.styleFrom(
-                    minimumSize: const Size(44, 44),
+                if (cs.badgeFor(food) case final badgeText?)
+                  Container(
+                    margin: const EdgeInsets.only(left: AppSpacing.s2),
                     padding: const EdgeInsets.symmetric(
                       horizontal: AppSpacing.s2,
+                      vertical: AppSpacing.s1,
+                    ),
+                    decoration: BoxDecoration(
+                      color: colors.brandAccent.withValues(alpha: 0.14),
+                      borderRadius: radii.rSm,
+                    ),
+                    child: Text(
+                      badgeText,
+                      style: textStyles.textXs.copyWith(
+                        color: colors.textPrimary,
+                      ),
                     ),
                   ),
-                  onPressed: _retryingSync
-                      ? null
-                      : () => unawaited(_onRetrySync(cs, messenger)),
-                  child: Text(cs.retrySync, style: textStyles.textSm),
+              ],
+            ),
+            // 占位行：id 小字可查（「未知食物」回退下仍可按 id 追溯）。
+            if (isPlaceholderFood(food))
+              Padding(
+                padding: const EdgeInsets.only(top: AppSpacing.s1),
+                child: Text(
+                  food.id,
+                  style: textStyles.textXs.copyWith(
+                    color: colors.textSecondary,
+                  ),
+                ),
+              ),
+            const SizedBox(height: AppSpacing.s2),
+          ],
+          // 份量输入 + 营养预览（与记录页结果卡同格式；明确输入框形态：
+          // 可见描边 +「克」后缀，走查「看不出份量可点改」修复）。
+          Row(
+            key: const ValueKey('detail-portion'),
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: _amountController,
+                  onChanged: widget.onAmountChanged,
+                  textInputAction: TextInputAction.done,
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  style: textStyles.textBase,
+                  decoration: portionInputDecoration(
+                    t: t,
+                    colors: colors,
+                    radii: radii,
+                    dense: short || mealFirst,
+                    helperText: amountValid || short ? null : s.amountInvalid,
+                  ),
+                ),
+              ),
+              if (short)
+                IconButton(
+                  tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
+                  onPressed: () => FocusScope.of(context).unfocus(),
+                  icon: const Icon(Icons.keyboard_hide_outlined),
+                ),
+            ],
+          ),
+          if (short && !amountValid && _amountController.text.isNotEmpty)
+            Text(s.amountInvalid, style: textStyles.textXs),
+          if (!short) ...[
+            const SizedBox(height: AppSpacing.s2),
+            if (mealFirst) ...[
+              mealChips,
+              const SizedBox(height: AppSpacing.s2),
+            ],
+            _SourceNote(origin: foodDataOrigin(food)),
+            const SizedBox(height: AppSpacing.s3),
+            // 显著热量卡（用户最关心，薄荷分层第一位）：千卡/千焦并列。
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(AppSpacing.s4),
+              decoration: BoxDecoration(
+                color: colors.bgSecondary,
+                borderRadius: radii.rLg,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.baseline,
+                    textBaseline: TextBaseline.alphabetic,
+                    children: <Widget>[
+                      Text(
+                        '${food.kcalPer100g.round()}',
+                        // v1.16.0 大数字三级收敛：textTimer(48) 删除，
+                        // 千卡与首页环内/指标卡同阶 textDisplay(34)。
+                        style: textStyles.textDisplay.copyWith(
+                          color: colors.actionPrimary,
+                        ),
+                      ),
+                      const SizedBox(width: AppSpacing.s2),
+                      // 窄屏 + 大字体下千卡/千焦并列行横向溢出（360dp 真机走查
+                      // 复现）：Expanded 给足宽度上限，FittedBox 等比缩小不溢出。
+                      Expanded(
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: Text(
+                            t.record.foodDetail.kcalKj(
+                              kj: (food.kcalPer100g * kKjPerKcal).round(),
+                            ),
+                            maxLines: 1,
+                            style: textStyles.textSm.copyWith(
+                              color: colors.textSecondary,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: AppSpacing.s4),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(AppSpacing.s3),
+              decoration: BoxDecoration(
+                color: colors.bgSecondary,
+                borderRadius: radii.rSm,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Text(
+                    amount == null
+                        ? t.record.foodDetail.portionPrompt
+                        : targetPercent == null
+                        ? t.record.foodDetail.targetUnavailable
+                        : t.record.foodDetail.portionShare(
+                            percent: formatPortionPercent(targetPercent),
+                          ),
+                    key: targetPercent == null
+                        ? null
+                        : const ValueKey('foodDetail.portionShare'),
+                    style: textStyles.textSm.copyWith(
+                      color: colors.textPrimary,
+                    ),
+                  ),
+                  if (targetPercent != null) ...<Widget>[
+                    const SizedBox(height: AppSpacing.s1),
+                    Text(
+                      t.record.foodDetail.portionBasis(
+                        amount: amount!.toString().replaceFirst(
+                          RegExp(r'\.0$'),
+                          '',
+                        ),
+                        target: goal.targetKcal,
+                      ),
+                      style: textStyles.textXs.copyWith(
+                        color: colors.textSecondary,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            if (preview != null) ...<Widget>[
+              const SizedBox(height: AppSpacing.s2),
+              Wrap(
+                spacing: AppSpacing.s2,
+                runSpacing: AppSpacing.s1,
+                children: <Widget>[
+                  _PreviewChip(
+                    text:
+                        '${s.nutritionKcal} '
+                        '${(food.kcalPer100g * preview).round()} '
+                        '${s.kcalUnit}',
+                  ),
+                  _PreviewChip(
+                    text:
+                        '${s.nutritionProtein} '
+                        '${(food.proteinPer100g * preview).toStringAsFixed(1)}'
+                        ' ${s.gramUnit}',
+                  ),
+                  _PreviewChip(
+                    text:
+                        '${s.nutritionCarb} '
+                        '${(food.carbPer100g * preview).toStringAsFixed(1)}'
+                        ' ${s.gramUnit}',
+                  ),
+                  _PreviewChip(
+                    text:
+                        '${s.nutritionFat} '
+                        '${(food.fatPer100g * preview).toStringAsFixed(1)}'
+                        ' ${s.gramUnit}',
+                  ),
+                ],
+              ),
+            ],
+            const SizedBox(height: AppSpacing.s2),
+            if (!mealFirst) ...[
+              mealChips,
+              const SizedBox(height: AppSpacing.s2),
+            ],
+            // 三大营养素供能比例三圆环（供能占比，非重量占比）。
+            Text(t.record.foodDetail.macrosTitle, style: textStyles.textBase),
+            const SizedBox(height: AppSpacing.s1),
+            Text(
+              t.record.foodDetail.energyShareNote,
+              style: textStyles.textXs.copyWith(color: colors.textSecondary),
+            ),
+            const SizedBox(height: AppSpacing.s2),
+            Row(
+              children: <Widget>[
+                _MacroRing(
+                  label: s.nutritionProtein,
+                  energy: breakdown.protein,
+                  color: colors.chartPurple,
+                ),
+                _MacroRing(
+                  label: s.nutritionCarb,
+                  energy: breakdown.carb,
+                  color: colors.ringMove,
+                ),
+                _MacroRing(
+                  label: s.nutritionFat,
+                  energy: breakdown.fat,
+                  color: colors.ringStand,
                 ),
               ],
             ),
-          ],
-          // 自定义食物动作行（编辑 / 分享给所有用户 / 删除）；
-          // 共享/社区食物无此三能力不渲染。**approved 后也不渲染**：
-          // 服务端晋升就地翻 isCustom=false，贡献者失去改删权（本地行
-          // 标记不回翻，若放行 PATCH/DELETE 必 404「资源不存在」）；
-          // 共享库改动走「数据有误？」纠错入口。审核中不提供分享入口
-          // （头部徽标已显示「审核中」），删除仍可用（服务端 409
-          // 兜底并提示等待审核）。
-          if (food.isCustom &&
-              food.contributionStatus != 'approved') ...<Widget>[
-            const SizedBox(height: AppSpacing.s1),
-            Wrap(
-              spacing: AppSpacing.s1,
+            const SizedBox(height: AppSpacing.s3),
+            const SizedBox(height: AppSpacing.s2),
+            // 其余明细折叠区（次级信息，默认收起）。
+            ExpansionTile(
+              title: Text(
+                t.record.foodDetail.moreTitle,
+                style: textStyles.textSm,
+              ),
+              tilePadding: EdgeInsets.zero,
+              childrenPadding: const EdgeInsets.only(bottom: AppSpacing.s2),
               children: <Widget>[
-                TextButton(
-                  key: const ValueKey<String>('foodDetail.edit'),
-                  style: TextButton.styleFrom(
-                    minimumSize: const Size(44, 44),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.s2,
+                // NRV% 表（GB 28050 国标 NRV 值；只有库里有的营养素出行）。
+                _NrvTable(
+                  rows: computeNrvRows(
+                    kcalPer100g: food.kcalPer100g,
+                    proteinPer100g: food.proteinPer100g,
+                    carbPer100g: food.carbPer100g,
+                    fatPer100g: food.fatPer100g,
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.s2),
+                for (final row in <(String, MacroEnergy)>[
+                  (s.nutritionProtein, breakdown.protein),
+                  (s.nutritionCarb, breakdown.carb),
+                  (s.nutritionFat, breakdown.fat),
+                ])
+                  _DetailRow(
+                    text:
+                        '${row.$1} '
+                        '${row.$2.grams.toStringAsFixed(1)} ${s.gramUnit} · '
+                        '${t.record.foodDetail.supplyKcal(kcal: row.$2.kcal.round())}',
+                  ),
+                if (_aliasText(food, isEn) case final aliasText?)
+                  _DetailRow(
+                    text: t.record.foodDetail.aliases(names: aliasText),
+                  ),
+              ],
+            ),
+            // 「数据有误？」纠错入口（薄荷走查 P3：复用众包审核链路——
+            // 建议值入审核池，管理台原值 vs 建议值）。主色 + 铅笔图标
+            // 给足可点击感知（走查：曾被 textSecondary+textXs 压成注释
+            // 文本没人点）。
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                style: TextButton.styleFrom(
+                  foregroundColor: colors.actionPrimary,
+                  minimumSize: const Size(44, 44),
+                  padding: EdgeInsets.zero,
+                  visualDensity: VisualDensity.compact,
+                ),
+                onPressed: () =>
+                    unawaited(startFoodCorrectionFlow(context, ref, food)),
+                icon: const Icon(Icons.edit_rounded, size: 16),
+                label: Text(
+                  t.record.foodDetail.reportIssue,
+                  style: textStyles.textSm,
+                ),
+              ),
+            ),
+            // 终态上行失败（v1.13.31）：说明行 + 手动重试（复位失败态后
+            // 立即重试一轮；引用记录已按快照口径放行上行，见
+            // CustomFoodRepository.retryPending 终态收敛）。
+            if (food.customSyncFailed) ...<Widget>[
+              const SizedBox(height: AppSpacing.s1),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Expanded(
+                    child: Text(
+                      cs.syncFailedHint,
+                      style: textStyles.textXs.copyWith(
+                        color: colors.signalRed,
+                      ),
                     ),
                   ),
-                  onPressed: () =>
-                      unawaited(_onEdit(messenger, cs, textStyles)),
-                  child: Text(cs.editAction, style: textStyles.textSm),
-                ),
-                if (food.contributionStatus != 'pending')
                   TextButton(
-                    key: const ValueKey<String>('foodDetail.share'),
+                    key: const ValueKey<String>('foodDetail.retrySync'),
                     style: TextButton.styleFrom(
                       minimumSize: const Size(44, 44),
                       padding: const EdgeInsets.symmetric(
                         horizontal: AppSpacing.s2,
                       ),
                     ),
-                    onPressed: () => unawaited(_onShare()),
-                    child: Text(cs.shareAction, style: textStyles.textSm),
+                    onPressed: _retryingSync
+                        ? null
+                        : () => unawaited(_onRetrySync(cs, messenger)),
+                    child: Text(cs.retrySync, style: textStyles.textSm),
                   ),
-                TextButton(
-                  key: const ValueKey<String>('foodDetail.delete'),
+                ],
+              ),
+            ],
+            // 自定义食物动作行（编辑 / 分享给所有用户 / 删除）；
+            // 共享/社区食物无此三能力不渲染。**approved 后也不渲染**：
+            // 服务端晋升就地翻 isCustom=false，贡献者失去改删权（本地行
+            // 标记不回翻，若放行 PATCH/DELETE 必 404「资源不存在」）；
+            // 共享库改动走「数据有误？」纠错入口。审核中不提供分享入口
+            // （头部徽标已显示「审核中」），删除仍可用（服务端 409
+            // 兜底并提示等待审核）。
+            if (food.isCustom &&
+                food.contributionStatus != 'approved') ...<Widget>[
+              const SizedBox(height: AppSpacing.s1),
+              Wrap(
+                spacing: AppSpacing.s1,
+                children: <Widget>[
+                  TextButton(
+                    key: const ValueKey<String>('foodDetail.edit'),
+                    style: TextButton.styleFrom(
+                      minimumSize: const Size(44, 44),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.s2,
+                      ),
+                    ),
+                    onPressed: () =>
+                        unawaited(_onEdit(messenger, cs, textStyles)),
+                    child: Text(cs.editAction, style: textStyles.textSm),
+                  ),
+                  if (food.contributionStatus != 'pending')
+                    TextButton(
+                      key: const ValueKey<String>('foodDetail.share'),
+                      style: TextButton.styleFrom(
+                        minimumSize: const Size(44, 44),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.s2,
+                        ),
+                      ),
+                      onPressed: () => unawaited(_onShare()),
+                      child: Text(cs.shareAction, style: textStyles.textSm),
+                    ),
+                  TextButton(
+                    key: const ValueKey<String>('foodDetail.delete'),
+                    style: TextButton.styleFrom(
+                      foregroundColor: colors.signalRed,
+                      minimumSize: const Size(44, 44),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.s2,
+                      ),
+                    ),
+                    onPressed: () =>
+                        unawaited(_onDelete(t, cs, messenger, textStyles)),
+                    child: Text(cs.deleteAction, style: textStyles.textSm),
+                  ),
+                ],
+              ),
+            ]
+            // 管理员删除（role==admin 对任意食品可见；自定义食物 owner 删除
+            // 入口保留不动、与管理员入口互斥避免双删除钮）——服务端软删 +
+            // 跨用户级联 tombstone（共享库重复/存疑行治理，对齐 web 管理台）。
+            else if (isAdmin) ...<Widget>[
+              const SizedBox(height: AppSpacing.s1),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(
+                  key: const ValueKey<String>('foodDetail.adminDelete'),
                   style: TextButton.styleFrom(
                     foregroundColor: colors.signalRed,
                     minimumSize: const Size(44, 44),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.s2,
-                    ),
+                    padding: EdgeInsets.zero,
+                    visualDensity: VisualDensity.compact,
                   ),
                   onPressed: () =>
-                      unawaited(_onDelete(t, cs, messenger, textStyles)),
-                  child: Text(cs.deleteAction, style: textStyles.textSm),
+                      unawaited(_onAdminDelete(t, cs, messenger, textStyles)),
+                  icon: const Icon(Icons.delete_forever_rounded, size: 16),
+                  label: Text(cs.adminDeleteAction, style: textStyles.textSm),
                 ),
-              ],
-            ),
-          ]
-          // 管理员删除（role==admin 对任意食品可见；自定义食物 owner 删除
-          // 入口保留不动、与管理员入口互斥避免双删除钮）——服务端软删 +
-          // 跨用户级联 tombstone（共享库重复/存疑行治理，对齐 web 管理台）。
-          else if (isAdmin) ...<Widget>[
-            const SizedBox(height: AppSpacing.s1),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: TextButton.icon(
-                key: const ValueKey<String>('foodDetail.adminDelete'),
-                style: TextButton.styleFrom(
-                  foregroundColor: colors.signalRed,
-                  minimumSize: const Size(44, 44),
-                  padding: EdgeInsets.zero,
-                  visualDensity: VisualDensity.compact,
-                ),
-                onPressed: () =>
-                    unawaited(_onAdminDelete(t, cs, messenger, textStyles)),
-                icon: const Icon(Icons.delete_forever_rounded, size: 16),
-                label: Text(cs.adminDeleteAction, style: textStyles.textSm),
               ),
-            ),
+            ],
           ],
         ],
       ),

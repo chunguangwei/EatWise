@@ -27,6 +27,7 @@ import 'package:eatwise/features/record/data/record_remote.dart';
 import 'package:eatwise/features/record/data/record_repository.dart';
 import 'package:eatwise/features/record/data/water_log_repository.dart';
 import 'package:eatwise/features/record/domain/record_models.dart';
+import 'package:eatwise/features/record/presentation/food_detail_sheet.dart';
 import 'package:eatwise/features/record/presentation/record_page.dart';
 import 'package:eatwise/features/record/presentation/record_providers.dart';
 import 'package:eatwise/features/record/recognition/domain/engine_availability.dart';
@@ -711,6 +712,44 @@ void main() {
     await settleUi(tester);
   });
 
+  testWidgets('平板份量框下方显示食物，折到外屏让出餐次和确认空间', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(1180, 820);
+    addTearDown(tester.view.reset);
+    await pumpPage(tester);
+    await tester.tap(find.widgetWithText(ListTile, '白米饭'));
+    await tester.pumpAndSettle();
+    final field = find.byKey(const ValueKey('portion-editor'));
+    await tester.tap(field);
+    await tester.pumpAndSettle();
+    final input = find.descendant(
+      of: field,
+      matching: find.byType(EditableText),
+    );
+    final original = tester.state<EditableTextState>(input);
+    tester.testTextInput.enterText('12');
+    await tester.pumpAndSettle();
+    expect(
+      tester.getRect(find.text('白米饭').last).top,
+      greaterThanOrEqualTo(tester.getRect(field).bottom),
+    );
+    tester.view.physicalSize = const Size(360, 520);
+    await tester.pumpAndSettle();
+    expect(find.text('拍照记'), findsNothing);
+    expect(find.text('早餐').hitTestable(), findsOneWidget);
+    tester.view.viewInsets = const FakeViewPadding(bottom: 210);
+    await tester.pumpAndSettle();
+    expect(tester.state<EditableTextState>(input), same(original));
+    expect(original.widget.focusNode.hasFocus, isTrue);
+    tester.testTextInput.enterText('125');
+    await tester.pumpAndSettle();
+    expect(original.widget.controller.text, '125');
+    expect(input.hitTestable(), findsOneWidget);
+    expect(find.text('确认记录').hitTestable(), findsOneWidget);
+    expect(tester.getRect(find.text('确认记录')).bottom, lessThanOrEqualTo(310));
+    await settleUi(tester);
+  });
+
   testWidgets('份量编辑从宽屏切换至横屏，输入和确认无需滚动且保留连接', (tester) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(1024, 768);
@@ -938,6 +977,10 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('早餐'));
     await tester.pumpAndSettle();
+    expect(
+      find.widgetWithText(OutlinedButton, '记录并继续添加').hitTestable(),
+      findsOneWidget,
+    );
     await tester.tap(find.byTooltip('记录并继续添加'));
     await tester.pumpAndSettle();
     expect(
@@ -1017,10 +1060,16 @@ void main() {
     await tester.pumpAndSettle();
     expect(c.read(activeFoodPreviewProvider)?.food.id, 'f-egg');
     expect(c.read(activeFoodPreviewProvider)?.amount, '50');
-    await tester.ensureVisible(find.text('午餐').last);
+    final lunch = find.descendant(
+      of: find.byType(FoodDetailSheet),
+      matching: find.widgetWithText(ChoiceChip, '午餐'),
+    );
+    await tester.ensureVisible(lunch);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('午餐').last);
+    await tester.tap(lunch);
     await tester.pumpAndSettle();
+    expect(tester.widget<ChoiceChip>(lunch).selected, isTrue);
+    expect(c.read(recordMealTypeProvider), MealType.breakfast);
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(c.read(activeFoodPreviewProvider)?.food.id, 'f-rice');
