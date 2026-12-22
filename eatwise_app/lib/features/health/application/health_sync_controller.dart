@@ -1,8 +1,10 @@
 import 'dart:async';
 
 import 'package:eatwise/core/time/day_change.dart';
+import 'package:eatwise/features/auth/application/auth_providers.dart';
 import 'package:eatwise/features/health/data/health_gateway.dart';
 import 'package:eatwise/features/health/domain/health_activity.dart';
+import 'package:eatwise/features/legal/data/privacy_consent_store.dart';
 import 'package:eatwise/features/onboarding/application/onboarding_controller.dart'
     show sharedPreferencesProvider;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -18,9 +20,13 @@ abstract interface class ExerciseSyncConsentStore {
 
 final class SharedPreferencesExerciseSyncConsentStore
     implements ExerciseSyncConsentStore {
-  SharedPreferencesExerciseSyncConsentStore(this._prefs);
+  SharedPreferencesExerciseSyncConsentStore(
+    this._prefs, {
+    String userId = 'anonymous',
+  }) : _key =
+           'health.exerciseSyncConsent.v2.${PrivacyConsentStore.currentPolicyVersion}.$userId';
 
-  static const String _key = 'health.exerciseSyncConsent.v1';
+  final String _key;
 
   final SharedPreferences _prefs;
 
@@ -51,6 +57,7 @@ final exerciseSyncConsentStoreProvider = Provider<ExerciseSyncConsentStore>((
   try {
     return SharedPreferencesExerciseSyncConsentStore(
       ref.watch(sharedPreferencesProvider),
+      userId: ref.watch(authUserIdProvider),
     );
   } on Object {
     return InMemoryExerciseSyncConsentStore();

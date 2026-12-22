@@ -5,7 +5,10 @@ import 'package:eatwise/app/l10n/strings.g.dart';
 import 'package:eatwise/core/network/api_client.dart';
 import 'package:eatwise/core/network/api_config.dart';
 import 'package:eatwise/core/network/api_exception.dart';
+import 'package:eatwise/core/network/auth_interceptor.dart';
+import 'package:eatwise/core/network/session_lease.dart';
 import 'package:eatwise/core/network/token_store.dart';
+import 'package:eatwise/features/auth/application/auth_providers.dart';
 import 'package:eatwise/features/legal/application/legal_providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:timezone/timezone.dart' as tz;
@@ -44,12 +47,25 @@ final Provider<Dio> apiDioProvider = Provider<Dio>((ref) {
     onSessionCleared: () => ref.read(apiSessionClearedHandlerProvider)?.call(),
     pinnedCertDer: ref.watch(pinnedCertDerProvider),
   );
-  // Also runs on authenticated replays. Refuse before the adapter sends bytes.
+  // AuthController depends on this Dio. Inspect the live container only at
+  // dispatch, never make Dio depend on AuthController through its own Ref.
+  final container = ref.container;
+  bool mayUpload(RequestOptions options) {
+    final uid = options.extra[requestUserIdKey];
+    final lease = options.extra[requestSessionLeaseKey] as SessionLease?;
+    return uid is String &&
+        uid.isNotEmpty &&
+        uid != 'anonymous' &&
+        lease?.isCurrent == true &&
+        uid == container.read(authUserIdProvider) &&
+        container.read(healthAllowedProvider);
+  }
+
+  // Recheck on every authenticated replay before the adapter sends bytes.
   dio.interceptors.add(
     InterceptorsWrapper(
       onRequest: (options, handler) {
-        if (requiresHealthConsent(options) &&
-            !ref.read(healthAllowedProvider)) {
+        if (requiresHealthConsent(options) && !mayUpload(options)) {
           return handler.reject(
             DioException(
               requestOptions: options,

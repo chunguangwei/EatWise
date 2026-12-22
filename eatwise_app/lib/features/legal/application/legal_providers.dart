@@ -1,3 +1,4 @@
+import 'package:eatwise/features/auth/application/auth_providers.dart';
 import 'package:eatwise/features/legal/application/privacy_gate.dart';
 import 'package:eatwise/features/legal/data/privacy_consent_store.dart';
 import 'package:eatwise/features/onboarding/application/onboarding_controller.dart';
@@ -9,6 +10,7 @@ final privacyConsentStoreProvider = Provider<PrivacyConsentStore>((ref) {
   try {
     return SharedPreferencesPrivacyConsentStore(
       ref.watch(sharedPreferencesProvider),
+      userId: ref.watch(authUserIdProvider),
     );
   } on Object {
     return InMemoryPrivacyConsentStore();
@@ -59,6 +61,7 @@ final class PrivacyConsentController
   /// 缺省 false 已保证）。
   Future<void> agree({required bool healthDataGranted}) async {
     await store.agree(healthDataGranted: healthDataGranted);
+    if (!mounted) return;
     state = PrivacyConsentState(healthDataGranted: healthDataGranted);
     gate.agreed = true;
   }

@@ -263,6 +263,35 @@ void main() {
     });
   }
 
+  testWidgets('短列表下拉断网保留内容和游标，恢复后手动重试', (tester) async {
+    api.posts = [stubPost(id: 'p1', text: '原内容')];
+    await pumpFeed(tester);
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(CommunityFeedPage)),
+      listen: false,
+    );
+    final cursor = container.read(feedControllerProvider).nextCursor;
+    final calls = api.fetchFeedCalls;
+    api.feedError = networkException;
+    await tester.timedDrag(
+      find.byType(ListView),
+      const Offset(0, 445),
+      const Duration(milliseconds: 750),
+    );
+    await tester.pumpAndSettle();
+    expect(api.fetchFeedCalls, calls + 1);
+    expect(find.text('原内容'), findsOneWidget);
+    expect(container.read(feedControllerProvider).nextCursor, cursor);
+    expect(find.textContaining('刷新失败'), findsOneWidget);
+    api.feedError = null;
+    api.posts = [stubPost(id: 'p2', text: '恢复后')];
+    await tester.tap(find.textContaining('刷新失败'));
+    await tester.pumpAndSettle();
+    expect(find.text('恢复后'), findsOneWidget);
+    expect(find.textContaining('刷新失败'), findsNothing);
+    await unmount(tester);
+  });
+
   testWidgets('下拉刷新触发重新拉取', (tester) async {
     api.posts = <ServerPost>[stubPost(id: 'p1')];
     await pumpFeed(tester);
