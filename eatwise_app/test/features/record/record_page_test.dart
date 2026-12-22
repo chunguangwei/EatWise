@@ -747,7 +747,15 @@ void main() {
     tester.view.physicalSize = const Size(360, 520);
     await tester.pumpAndSettle();
     expect(find.text('拍照记'), findsNothing);
-    expect(find.text('早餐').hitTestable(), findsOneWidget);
+    // ChoiceChip handles taps even when its selected label ignores pointers.
+    // Exercise every actual control regardless of the runner's local hour.
+    for (final label in ['早餐', '午餐', '晚餐', '加餐', '早餐']) {
+      final chip = find.widgetWithText(ChoiceChip, label);
+      expect(chip.hitTestable(), findsOneWidget);
+      await tester.tapAt(tester.getCenter(find.text(label)));
+      await tester.pumpAndSettle();
+      expect(tester.widget<ChoiceChip>(chip).selected, isTrue);
+    }
     tester.view.viewInsets = const FakeViewPadding(bottom: 210);
     await tester.pumpAndSettle();
     expect(tester.state<EditableTextState>(input), same(original));
