@@ -69,6 +69,7 @@ final Provider<Dio> apiDioProvider = Provider<Dio>((ref) {
             options.method == 'GET' &&
             const {
               '/users/me',
+              '/posts/feed',
               '/streak',
               '/streak/milestones',
               '/weight-logs',

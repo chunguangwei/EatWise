@@ -272,6 +272,14 @@ final class RecordStrings {
   String weightCurrent(String kg) => _t.record.weight.current(kg: kg);
 
   /// record.weight.tapToEdit
+  String get localWeight => _t.record.weight.localWeight;
+  String get pendingWeight => _t.record.weight.pendingWeight;
+  String get pendingDelete => _t.record.weight.pendingDelete;
+  String get syncedWeight => _t.record.weight.syncedWeight;
+  String get retryWeight => _t.record.weight.retryWeight;
+  String get retryFailed => _t.record.weight.retryFailed;
+  String get weightChanged => _t.record.weight.weightChanged;
+  String get writeFailed => _t.record.weight.writeFailed;
   String get weightTapToEdit => _t.record.weight.tapToEdit;
 
   /// record.weight.deleteAction

@@ -1503,6 +1503,30 @@ class Translations$record$weight$zh_CN {
 	/// zh-CN: '体脂率需在 1–70% 之间'
 	String get bodyFatInvalid => '体脂率需在 1–70% 之间';
 
+	/// zh-CN: '仅本机'
+	String get localWeight => '仅本机';
+
+	/// zh-CN: '待同步'
+	String get pendingWeight => '待同步';
+
+	/// zh-CN: '待同步删除'
+	String get pendingDelete => '待同步删除';
+
+	/// zh-CN: '已同步'
+	String get syncedWeight => '已同步';
+
+	/// zh-CN: '重试同步'
+	String get retryWeight => '重试同步';
+
+	/// zh-CN: '仍待同步，请检查网络和授权'
+	String get retryFailed => '仍待同步，请检查网络和授权';
+
+	/// zh-CN: '记录已更新，请重新打开'
+	String get weightChanged => '记录已更新，请重新打开';
+
+	/// zh-CN: '保存失败，请重试'
+	String get writeFailed => '保存失败，请重试';
+
 	/// zh-CN: '点按记录或修改'
 	String get tapToEdit => '点按记录或修改';
 
@@ -2713,6 +2737,15 @@ class Translations$settings$health$zh_CN {
 	/// zh-CN: '部分数据读取失败'
 	String get partial => '部分数据读取失败';
 
+	/// zh-CN: '步数暂无数据'
+	String get stepsMissing => '步数暂无数据';
+
+	/// zh-CN: '活动能量暂无数据'
+	String get energyMissing => '活动能量暂无数据';
+
+	/// zh-CN: '近 30 天暂无体重数据'
+	String get weightMissing => '近 30 天暂无体重数据';
+
 	/// zh-CN: '重新读取'
 	String get retryRead => '重新读取';
 
@@ -3406,6 +3439,9 @@ class Translations$social$compose$zh_CN {
 
 	/// zh-CN: '已提交审核，暂时仅自己可见'
 	String get submittedForReview => '已提交审核，暂时仅自己可见';
+
+	/// zh-CN: '放弃原稿'
+	String get discardDraft => '放弃原稿';
 
 	/// zh-CN: '重试原稿'
 	String get retryDraft => '重试原稿';
@@ -5256,6 +5292,14 @@ extension on Translations {
 			'record.weight.unitJin' => '斤',
 			'record.weight.bodyFatLabel' => '体脂率（%，可不填）',
 			'record.weight.bodyFatInvalid' => '体脂率需在 1–70% 之间',
+			'record.weight.localWeight' => '仅本机',
+			'record.weight.pendingWeight' => '待同步',
+			'record.weight.pendingDelete' => '待同步删除',
+			'record.weight.syncedWeight' => '已同步',
+			'record.weight.retryWeight' => '重试同步',
+			'record.weight.retryFailed' => '仍待同步，请检查网络和授权',
+			'record.weight.weightChanged' => '记录已更新，请重新打开',
+			'record.weight.writeFailed' => '保存失败，请重试',
 			'record.weight.tapToEdit' => '点按记录或修改',
 			'record.weight.deleteAction' => '删除',
 			'record.weight.deleteConfirmTitle' => '删除今日体重？',
@@ -5409,6 +5453,8 @@ extension on Translations {
 			'fasting.home.gauge.fasting' => '断食',
 			'fasting.home.gauge.eating' => '进食',
 			'fasting.home.gauge.fastingGoal' => ({required Object hours}) => '/${hours} 小时',
+			_ => null,
+		} ?? switch (path) {
 			'fasting.home.gauge.kcal' => '热量',
 			'fasting.home.gauge.kcalGoal' => ({required Object kcal}) => '/${kcal} 千卡',
 			'fasting.home.gauge.water' => '饮水',
@@ -5417,8 +5463,6 @@ extension on Translations {
 			'fasting.window.title' => '自定义进食窗口',
 			'fasting.window.duration' => '进食时长',
 			'fasting.window.hoursOption' => ({required Object hours}) => '${hours} 小时',
-			_ => null,
-		} ?? switch (path) {
 			'fasting.window.start' => '开始时间',
 			'fasting.window.preview' => ({required Object window, required Object hours}) => '进食 ${window} · 禁食 ${hours} 小时',
 			'fasting.window.resetRecommended' => '重置为推荐窗口',
@@ -5730,6 +5774,9 @@ extension on Translations {
 			'settings.health.stepsGoalInputLabel' => '目标（步，500–100000）',
 			'settings.health.goalInvalid' => '请输入范围内的有效数值',
 			'settings.health.partial' => '部分数据读取失败',
+			'settings.health.stepsMissing' => '步数暂无数据',
+			'settings.health.energyMissing' => '活动能量暂无数据',
+			'settings.health.weightMissing' => '近 30 天暂无体重数据',
 			'settings.health.retryRead' => '重新读取',
 			'settings.health.measured' => ({required Object date}) => '测量日期 ${date}',
 			'settings.health.weightConfirm' => ({required Object kg}) => '将 ${kg} kg 记为今日体重并同步到当前账号？如今天已有记录，将替换体重并保留体脂率。',
@@ -5920,6 +5967,8 @@ extension on Translations {
 			'social.compose.polishLoadingModel' => '正在加载端侧模型…',
 			'social.compose.polishInferring' => 'AI 润色中…',
 			'social.compose.polishFailed' => '润色失败，请稍后重试',
+			_ => null,
+		} ?? switch (path) {
 			'social.compose.polishDone' => '已为你润色',
 			'social.compose.polishUndo' => '撤销润色',
 			'social.compose.anonymous' => '匿名发布',
@@ -5927,12 +5976,11 @@ extension on Translations {
 			'social.compose.submitForReview' => '提交审核',
 			'social.compose.photoReviewHint' => '图片帖需人工审核，通过后才会公开。',
 			'social.compose.submittedForReview' => '已提交审核，暂时仅自己可见',
+			'social.compose.discardDraft' => '放弃原稿',
 			'social.compose.retryDraft' => '重试原稿',
 			'social.compose.leaveDraft' => '退出后不会保留正文和图片，请在此页重试。',
 			'auth.login.title' => '登录',
 			'auth.login.subtitle' => '使用账号密码登录',
-			_ => null,
-		} ?? switch (path) {
 			'auth.login.phoneLabel' => '手机号',
 			'auth.login.phoneHint' => '请输入 11 位手机号',
 			'auth.login.codeLabel' => '验证码',

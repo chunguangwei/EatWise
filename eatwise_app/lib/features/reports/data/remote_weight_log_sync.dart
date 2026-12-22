@@ -54,13 +54,49 @@ final class RemoteWeightLogSync {
     for (final entry in store.pendingDeletions()) {
       checkActiveSession();
       final date = entry.key;
-      final serverId = entry.value.serverId;
-      if (serverId == null) {
-        // 防御：tombstone 必带 serverId（remove 只给已上行条目置 tombstone）。
-        await store.purgeDeleted(date, entry.value.clientRequestId);
+      final row = entry.value;
+      if (store.entryForDay(date)?.deleted != true ||
+          store.entryForDay(date)?.clientRequestId != row.clientRequestId) {
         continue;
       }
       try {
+        var serverId = row.serverId;
+        if (row.sentKeys.isNotEmpty) {
+          // Resolve an unknown acknowledgement by request identity, never
+          // delete a different device's replacement just because dates match.
+          final result = await dio.get<Map<String, dynamic>>(
+            '/weight-logs',
+            queryParameters: {'from': date, 'to': date},
+          );
+          checkActiveSession();
+          final logs = result.data?['logs'];
+          if (logs is! List) continue;
+          final current = store.entryForDay(date);
+          if (current == null ||
+              !current.deleted ||
+              current.clientRequestId != row.clientRequestId) {
+            continue;
+          }
+          if (logs.isEmpty) {
+            await store.purgeDeleted(date, row.clientRequestId);
+            continue;
+          }
+          final remote = logs.first;
+          if (logs.length != 1 ||
+              remote is! Map ||
+              remote['date'] != date ||
+              remote['id'] is! String ||
+              remote['clientRequestId'] is! String) {
+            continue;
+          }
+          if (remote['id'] != serverId &&
+              !row.sentKeys.contains(remote['clientRequestId'])) {
+            await store.purgeDeleted(date, row.clientRequestId);
+            continue;
+          }
+          serverId = remote['id'] as String;
+        }
+        if (serverId == null || serverId.isEmpty) continue;
         await dio.delete<Map<String, dynamic>>('/weight-logs/$serverId');
         checkActiveSession();
         _online = true;
@@ -73,7 +109,10 @@ final class RemoteWeightLogSync {
           _online = false;
           return; // 离线：整批保持 tombstone，下轮 syncNow 重试
         }
-        if (error is BusinessApiException && error.httpStatus == 404) {
+        if (error is BusinessApiException &&
+            error.httpStatus == 404 &&
+            error.code == 'NOT_FOUND' &&
+            e.requestOptions.method == 'DELETE') {
           // 服务端本无此行（已被删/从未上行成功）：tombstone 无意义，本地清除。
           await store.purgeDeleted(date, entry.value.clientRequestId);
         }
@@ -91,6 +130,8 @@ final class RemoteWeightLogSync {
       checkActiveSession();
       final date = entry.key;
       final log = entry.value;
+      if (!await store.prepareUpload(date, log.clientRequestId)) continue;
+      checkActiveSession();
       try {
         final response = await dio.post<Map<String, dynamic>>(
           '/weight-logs',
@@ -103,11 +144,9 @@ final class RemoteWeightLogSync {
         );
         checkActiveSession();
         _online = true;
-        await store.markSynced(
-          date,
-          log.clientRequestId,
-          serverId: response.data?['id'] as String?,
-        );
+        final id = response.data?['id'];
+        if (id is! String || id.isEmpty) continue;
+        await store.markSynced(date, log.clientRequestId, serverId: id);
       } on DioException catch (e) {
         checkActiveSession();
         final error = toApiException(e);

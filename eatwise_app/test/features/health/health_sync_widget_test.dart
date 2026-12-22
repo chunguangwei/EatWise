@@ -256,6 +256,20 @@ void main() {
     expect(find.textContaining('已填入今日体重记录'), findsOneWidget);
   });
 
+  testWidgets('部分健康数据缺失可见，刷新后显示新样本', (tester) async {
+    gateway.weightKg = null;
+    await pumpSection(tester);
+    await tester.tap(find.byType(Switch));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('同意并开启'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('近 30 天暂无体重数据'), findsOneWidget);
+    gateway.weightKg = 67;
+    await tester.tap(find.text('重新读取'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('最新体重 67.0 kg'), findsOneWidget);
+    expect(find.textContaining('近 30 天暂无体重数据'), findsNothing);
+  });
   for (final change in ['account', 'consent', 'edit']) {
     testWidgets('体重确认期间变更 $change 不写入旧值', (tester) async {
       await pumpSection(tester);
@@ -275,8 +289,12 @@ void main() {
       if (change == 'edit') {
         await store.save(DateTime.now().toIso8601String().substring(0, 10), 72);
       }
-      await tester.tap(find.text('确定'));
       await tester.pumpAndSettle();
+      if (change == 'edit') {
+        await tester.tap(find.text('确定'));
+        await tester.pumpAndSettle();
+      }
+      expect(find.byType(AlertDialog), findsNothing);
       expect(store.revision, change == 'edit' ? 1 : 0);
       if (change == 'account') {
         expect(c.read(weightLogStoreProvider).revision, 0);

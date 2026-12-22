@@ -144,9 +144,11 @@ final class FeedController extends Notifier<FeedState> {
 
   @override
   FeedState build() {
-    ref.watch(authUserIdProvider);
+    final uid = ref.watch(authUserIdProvider);
+    final signingOut = _generation > 0 && uid == 'anonymous';
     _generation++;
     _liking.clear();
+    if (signingOut) return const FeedState(status: FeedStatus.ready);
     unawaited(refresh());
     return const FeedState(status: FeedStatus.loading);
   }

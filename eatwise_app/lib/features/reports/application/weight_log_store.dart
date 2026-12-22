@@ -27,6 +27,7 @@ final class WeightLogEntry {
     this.synced = false,
     this.serverId,
     this.deleted = false,
+    this.sentKeys = const [],
   });
 
   /// 体重（kg，一位小数）。
@@ -50,7 +51,16 @@ final class WeightLogEntry {
   /// 本地 tombstone：已上行条目的删除标记（待上行 DELETE，ack 后物理清除）。
   final bool deleted;
 
-  WeightLogEntry copyWith({bool? synced, String? serverId, bool? deleted}) {
+  /// Requests dispatched without a confirmed server identity. Never resend
+  /// deleted measurements just to discover whether the server accepted them.
+  final List<String> sentKeys;
+
+  WeightLogEntry copyWith({
+    bool? synced,
+    String? serverId,
+    bool? deleted,
+    List<String>? sentKeys,
+  }) {
     return WeightLogEntry(
       kg: kg,
       bodyFatPct: bodyFatPct,
@@ -59,6 +69,7 @@ final class WeightLogEntry {
       synced: synced ?? this.synced,
       serverId: serverId ?? this.serverId,
       deleted: deleted ?? this.deleted,
+      sentKeys: sentKeys ?? this.sentKeys,
     );
   }
 
@@ -70,6 +81,7 @@ final class WeightLogEntry {
     'synced': synced,
     if (serverId != null) 'serverId': serverId,
     'deleted': deleted,
+    if (sentKeys.isNotEmpty) 'sentKeys': sentKeys,
   };
 
   /// 容错解析（脏数据/缺字段返回 null，由调用方剔除）。
@@ -90,6 +102,8 @@ final class WeightLogEntry {
       synced: raw['synced'] as bool? ?? false,
       serverId: raw['serverId'] as String?,
       deleted: raw['deleted'] as bool? ?? false,
+      sentKeys:
+          (raw['sentKeys'] as List?)?.whereType<String>().toList() ?? const [],
     );
   }
 }
@@ -289,20 +303,52 @@ class WeightLogStore {
     };
   }
 
+  WeightLogEntry? entryForDay(String date) => _loadAll()[date];
+
+  Future<void> _persist(
+    Map<String, WeightLogEntry> all, {
+    bool notify = true,
+  }) async {
+    if (!await writeFn(_key, jsonEncode(all))) {
+      throw StateError('Weight log write failed');
+    }
+    if (notify) _notifyChanged();
+  }
+
+  Future<bool> prepareUpload(String date, String key) async {
+    final all = _loadAll();
+    final row = all[date];
+    if (row == null ||
+        row.deleted ||
+        row.synced ||
+        row.clientRequestId != key) {
+      return false;
+    }
+    if (!row.sentKeys.contains(key)) {
+      all[date] = row.copyWith(sentKeys: [...row.sentKeys, key]);
+      await _persist(all, notify: false);
+    }
+    final current = entryForDay(date);
+    return current != null &&
+        !current.deleted &&
+        !current.synced &&
+        current.clientRequestId == key;
+  }
+
   /// 写入某日体重（同日复写取最新；生成新幂等键并置 pending 待上行；
-  /// 删除待上行条目被重写时按新记录开启新上行周期，serverId 随之弃用）。
+  /// 保留原服务端身份和未确认请求，允许离线覆写后删除）。
   Future<void> save(String localDate, double kg, {double? bodyFatPct}) async {
     final all = _loadAll();
+    final previous = all[localDate];
     all[localDate] = WeightLogEntry(
+      serverId: previous?.serverId,
+      sentKeys: previous?.sentKeys ?? const [],
       kg: kg,
       bodyFatPct: bodyFatPct,
       clientRequestId: newClientRequestId(),
       updatedAtUtc: DateTime.now().toUtc().toIso8601String(),
     );
-    if (!await writeFn(_key, jsonEncode(all))) {
-      throw StateError('Weight log write failed');
-    }
-    _notifyChanged();
+    await _persist(all);
   }
 
   /// 删除某日体重（2026-09-29 拍板下行 tombstone）：已上行条目置 tombstone
@@ -311,15 +357,14 @@ class WeightLogStore {
     final all = _loadAll();
     final entry = all[localDate];
     if (entry == null || entry.deleted) return false;
-    if (entry.synced && entry.serverId != null) {
+    if (entry.serverId != null || entry.sentKeys.isNotEmpty) {
       // 保留 tombstone 待上行 DELETE；synced=false 兼作下行合并的
       // 「本地未同步优先」守卫（mergeRemote 不覆盖/不复活）。
       all[localDate] = entry.copyWith(deleted: true, synced: false);
     } else {
       all.remove(localDate);
     }
-    await writeFn(_key, jsonEncode(all));
-    _notifyChanged();
+    await _persist(all);
     return true;
   }
 
@@ -355,8 +400,7 @@ class WeightLogStore {
       return;
     }
     if (all.remove(localDate) != null) {
-      await writeFn(_key, jsonEncode(all));
-      _notifyChanged();
+      await _persist(all);
     }
   }
 
@@ -368,10 +412,20 @@ class WeightLogStore {
   }) async {
     final all = _loadAll();
     final entry = all[localDate];
-    if (entry == null || entry.clientRequestId != clientRequestId) return;
-    all[localDate] = entry.copyWith(synced: true, serverId: serverId);
-    await writeFn(_key, jsonEncode(all));
-    _notifyChanged();
+    if (entry == null) return;
+    final same = entry.clientRequestId == clientRequestId;
+    if (!same &&
+        (!entry.sentKeys.contains(clientRequestId) || serverId == null)) {
+      return;
+    }
+    all[localDate] = entry.copyWith(
+      synced: same && !entry.deleted,
+      serverId: serverId,
+      sentKeys: same
+          ? const []
+          : entry.sentKeys.where((k) => k != clientRequestId).toList(),
+    );
+    await _persist(all);
   }
 
   /// 下行合并（LWW）：本地 pending 条目不动（上行后服务端同日覆写收敛）；
@@ -397,7 +451,9 @@ class WeightLogStore {
     var changed = false;
     for (final tomb in tombstones) {
       final local = all[tomb.date];
-      if (local != null && local.synced) {
+      if (local != null &&
+          local.synced &&
+          (local.serverId == null || local.serverId == tomb.id)) {
         all.remove(tomb.date);
         changed = true;
       }
@@ -420,8 +476,7 @@ class WeightLogStore {
       changed = true;
     }
     if (changed) {
-      await writeFn(_key, jsonEncode(all));
-      _notifyChanged();
+      await _persist(all);
     }
   }
 }

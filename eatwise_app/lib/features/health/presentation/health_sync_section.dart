@@ -135,9 +135,10 @@ class HealthSyncSection extends ConsumerWidget {
                       ),
                     ),
                   ),
-                if (state.status == HealthSyncStatus.error ||
+                if (state.status == HealthSyncStatus.denied ||
+                    state.status == HealthSyncStatus.error ||
                     state.today?.partialFailure == true ||
-                    state.today?.isEmpty == true)
+                    state.today != null)
                   TextButton.icon(
                     onPressed: ref
                         .read(healthSyncControllerProvider.notifier)
@@ -223,15 +224,22 @@ class _TodayPreview extends ConsumerWidget {
 
     final measured = today.weightMeasuredAt;
     final lines = <String>[
-      if (today.steps != null) t.settings.health.steps(steps: '${today.steps}'),
+      if (today.steps != null)
+        t.settings.health.steps(steps: '${today.steps}')
+      else if (!today.isEmpty)
+        t.settings.health.stepsMissing,
       if (today.displayBurnKcal != null)
         t.settings.health.activeEnergy(
           kcal: today.displayBurnKcal!.toStringAsFixed(0),
-        ),
+        )
+      else if (!today.isEmpty)
+        t.settings.health.energyMissing,
       if (today.latestWeightKg != null)
         t.settings.health.latestWeight(
           kg: today.latestWeightKg!.toStringAsFixed(1),
-        ),
+        )
+      else if (!today.isEmpty)
+        t.settings.health.weightMissing,
       if (measured != null)
         t.settings.health.measured(
           date: MaterialLocalizations.of(context).formatMediumDate(measured),
@@ -322,22 +330,44 @@ class _TodayPreview extends ConsumerWidget {
     );
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        scrollable: true,
-        title: Text(health.fillWeight),
-        content: Text(
-          '$label\n${health.weightConfirm(kg: kg.toStringAsFixed(1))}',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: Text(t.common.action.cancel),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: Text(t.common.action.confirm),
-          ),
-        ],
+      builder: (ctx) => Consumer(
+        builder: (ctx, dialogRef, _) {
+          final route = ModalRoute.of(ctx);
+          final valid =
+              dialogRef.watch(authUserIdProvider) == store.userId &&
+              dialogRef.watch(healthAllowedProvider) &&
+              identical(dialogRef.watch(weightLogStoreProvider), store) &&
+              dialogRef
+                      .watch(healthSyncControllerProvider)
+                      .today
+                      ?.weightMeasuredAt ==
+                  sample.weightMeasuredAt;
+          if (!valid || !current()) {
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (route != null && route.isActive) {
+                route.navigator?.removeRoute(route);
+              }
+            });
+            return const SizedBox.shrink();
+          }
+          return AlertDialog(
+            scrollable: true,
+            title: Text(health.fillWeight),
+            content: Text(
+              '$label\n${health.weightConfirm(kg: kg.toStringAsFixed(1))}',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: Text(t.common.action.cancel),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(ctx, true),
+                child: Text(t.common.action.confirm),
+              ),
+            ],
+          );
+        },
       ),
     );
     if (confirmed != true || !context.mounted || !current()) return;
