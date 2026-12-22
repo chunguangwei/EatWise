@@ -1,4 +1,14 @@
-import { Body, Controller, Delete, Get, HttpCode, Param, Post, Query } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  Param,
+  BadRequestException,
+  Post,
+  Query,
+} from '@nestjs/common';
 import { AuthUser, CurrentUser } from '../auth/current-user.decorator';
 import { CreateWeightLogDto } from './weight.dto';
 import { WeightService } from './weight.service';
@@ -23,7 +33,17 @@ export class WeightController {
   /** 软删（tombstone；重复删除幂等，他人记录 404） */
   @Delete(':id')
   @HttpCode(200)
-  remove(@CurrentUser() user: AuthUser, @Param('id') id: string) {
-    return this.weight.remove(user.userId, id);
+  remove(
+    @CurrentUser() user: AuthUser,
+    @Param('id') id: string,
+    @Query('baseVersion') baseVersion?: string,
+  ) {
+    if (baseVersion !== undefined && !/^[1-9][0-9]{0,9}$/.test(baseVersion))
+      throw new BadRequestException();
+    return this.weight.remove(
+      user.userId,
+      id,
+      baseVersion === undefined ? undefined : Number(baseVersion),
+    );
   }
 }

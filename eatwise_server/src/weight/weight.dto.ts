@@ -1,7 +1,17 @@
-import { IsNumber, IsOptional, IsUUID, Matches, Max, Min } from 'class-validator';
+import { IsInt, IsNumber, IsOptional, IsUUID, Matches, Max, Min } from 'class-validator';
 
 /** POST /v1/weight-logs 载荷（阶段 C：幂等 upsert，同 userId+date 覆写） */
 export class CreateWeightLogDto {
+  // 0 means create only. Older clients omit both fields.
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  baseVersion?: number;
+
+  @IsOptional()
+  @IsUUID('4')
+  baseId?: string;
+
   @IsUUID('4')
   clientRequestId: string;
 

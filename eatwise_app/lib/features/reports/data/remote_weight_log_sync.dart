@@ -6,7 +6,7 @@ import 'package:eatwise/features/record/data/water_log_repository.dart'
 import 'package:eatwise/features/reports/application/weight_log_store.dart';
 
 /// 体重记录远端同步（阶段 C：本地优先 + 登录态后台推拉，两态 pending/synced，
-/// 与 RemoteWaterLogSync 同口径〔假设：体重无编辑冲突场景，同日覆写即最新〕）。
+/// 与 RemoteWaterLogSync 同口径，冲突交由用户确认）。
 ///
 /// 上行：逐条 POST /v1/weight-logs（服务端幂等 upsert：同 userId+date 覆写，
 /// clientRequestId 重放返回首次结果），成功 → [WeightLogStore.markSynced]
@@ -16,11 +16,48 @@ import 'package:eatwise/features/reports/application/weight_log_store.dart';
 /// [WeightLogStore.mergeRemote] LWW 合并 + tombstone 删除传播。
 /// 失败保持 pending 下轮重试（T5 保数据），401/匿名由调用方守门。
 final class RemoteWeightLogSync {
-  RemoteWeightLogSync({required this.dio, DateTime Function()? now})
-    : _now = now ?? DateTime.now;
+  RemoteWeightLogSync({
+    required this.dio,
+    this.allowed,
+    DateTime Function()? now,
+  }) : _now = now ?? DateTime.now;
 
   /// 已装配 dio（鉴权拦截器随登录态附加 token）。
   final Dio dio;
+  final bool Function()? allowed;
+  ApiException? lastFailure;
+  bool _canProceed() {
+    checkActiveSession();
+    return allowed?.call() ?? true;
+  }
+
+  Future<WeightLogEntry?> latest(WeightLogStore store, String day) =>
+      withApiSession(dio, () async {
+        if (!_canProceed()) throw const SessionChangedException();
+        final result = await dio.get<Map<String, dynamic>>(
+          '/weight-logs',
+          queryParameters: {'from': day, 'to': day},
+        );
+        if (!_canProceed()) throw const SessionChangedException();
+        final rows = result.data!['logs'] as List;
+        if (rows.isEmpty) return null;
+        final row = rows.single as Map;
+        if (row['date'] != day ||
+            row['id'] is! String ||
+            row['version'] is! int ||
+            (row['version'] as int) < 1) {
+          throw const FormatException();
+        }
+        return WeightLogEntry(
+          kg: (row['weightKg'] as num).toDouble(),
+          bodyFatPct: (row['bodyFatPct'] as num?)?.toDouble(),
+          clientRequestId: row['clientRequestId'] as String,
+          updatedAtUtc: row['updatedAt'] as String,
+          serverId: row['id'] as String,
+          version: row['version'] as int,
+          synced: true,
+        );
+      }, userId: store.userId);
   final DateTime Function() _now;
 
   bool _online = true;
@@ -34,12 +71,13 @@ final class RemoteWeightLogSync {
 
   Future<void> _sync(WeightLogStore store) async {
     // An empty deletion queue cannot update a previous offline result.
+    lastFailure = null;
     _online = true;
     await pushDeletions(store);
-    checkActiveSession();
+    if (!_canProceed()) return;
     if (!_online) return; // 上行已判离线：后续跳过，下轮重试
     await pushPending(store);
-    checkActiveSession();
+    if (!_canProceed()) return;
     if (!_online) return; // 上行已判离线：下行跳过，下轮重试
     await pullDown(store);
   }
@@ -52,7 +90,7 @@ final class RemoteWeightLogSync {
 
   Future<void> _pushDeletions(WeightLogStore store) async {
     for (final entry in store.pendingDeletions()) {
-      checkActiveSession();
+      if (!_canProceed()) return;
       final date = entry.key;
       final row = entry.value;
       if (store.entryForDay(date)?.deleted != true ||
@@ -61,6 +99,7 @@ final class RemoteWeightLogSync {
       }
       try {
         var serverId = row.serverId;
+        var version = row.version;
         if (row.sentKeys.isNotEmpty) {
           // Resolve an unknown acknowledgement by request identity, never
           // delete a different device's replacement just because dates match.
@@ -68,7 +107,7 @@ final class RemoteWeightLogSync {
             '/weight-logs',
             queryParameters: {'from': date, 'to': date},
           );
-          checkActiveSession();
+          if (!_canProceed()) return;
           final logs = result.data?['logs'];
           if (logs is! List) continue;
           final current = store.entryForDay(date);
@@ -94,16 +133,28 @@ final class RemoteWeightLogSync {
             await store.purgeDeleted(date, row.clientRequestId);
             continue;
           }
+          if (row.sentKeys.contains(remote['clientRequestId'])) {
+            version = remote['version'] as int?;
+          }
           serverId = remote['id'] as String;
         }
         if (serverId == null || serverId.isEmpty) continue;
-        await dio.delete<Map<String, dynamic>>('/weight-logs/$serverId');
-        checkActiveSession();
+        if (version == null || version < 1) {
+          await store.flagConflict(date, row.clientRequestId);
+          continue;
+        }
+        if (!_canProceed()) return;
+        await dio.delete<Map<String, dynamic>>(
+          '/weight-logs/$serverId',
+          queryParameters: {'baseVersion': version},
+        );
+        if (!_canProceed()) return;
         _online = true;
         await store.purgeDeleted(date, entry.value.clientRequestId);
       } on DioException catch (e) {
-        checkActiveSession();
+        if (!_canProceed()) return;
         final error = toApiException(e);
+        lastFailure = error;
         if (error is SessionChangedException) throw error;
         if (error is NetworkApiException || error is TimeoutApiException) {
           _online = false;
@@ -116,6 +167,9 @@ final class RemoteWeightLogSync {
           // 服务端本无此行（已被删/从未上行成功）：tombstone 无意义，本地清除。
           await store.purgeDeleted(date, entry.value.clientRequestId);
         }
+        if (error.code == 'CONFLICT') {
+          await store.flagConflict(date, row.clientRequestId);
+        }
         // 其余 4xx/5xx：本条保持 tombstone 下轮重试，继续后续条目。
       }
     }
@@ -127,33 +181,50 @@ final class RemoteWeightLogSync {
 
   Future<void> _pushPending(WeightLogStore store) async {
     for (final entry in store.pendingEntries()) {
-      checkActiveSession();
+      if (!_canProceed()) return;
       final date = entry.key;
       final log = entry.value;
+      if (log.serverId != null && log.version == null) {
+        await store.flagConflict(date, log.clientRequestId);
+        continue;
+      }
       if (!await store.prepareUpload(date, log.clientRequestId)) continue;
-      checkActiveSession();
+      if (!_canProceed()) return;
       try {
         final response = await dio.post<Map<String, dynamic>>(
           '/weight-logs',
           data: <String, dynamic>{
+            'baseVersion': log.version ?? 0,
+            if (log.serverId != null) 'baseId': log.serverId,
             'clientRequestId': log.clientRequestId,
             'date': date,
             'weightKg': log.kg,
             'bodyFatPct': log.bodyFatPct,
           },
         );
-        checkActiveSession();
+        if (!_canProceed()) return;
         _online = true;
         final id = response.data?['id'];
         if (id is! String || id.isEmpty) continue;
-        await store.markSynced(date, log.clientRequestId, serverId: id);
+        final version = response.data?['version'];
+        if (version is! int || version < 1) continue;
+        await store.markSynced(
+          date,
+          log.clientRequestId,
+          serverId: id,
+          version: version,
+        );
       } on DioException catch (e) {
-        checkActiveSession();
+        if (!_canProceed()) return;
         final error = toApiException(e);
+        lastFailure = error;
         if (error is SessionChangedException) throw error;
         if (error is NetworkApiException || error is TimeoutApiException) {
           _online = false;
           return; // 离线：整批保持 pending，下轮 syncNow 重试
+        }
+        if (error.code == 'CONFLICT') {
+          await store.flagConflict(date, log.clientRequestId);
         }
         // 4xx/5xx：本条保持 pending 下轮重试，继续后续条目（不阻塞整批）。
       }
@@ -177,18 +248,23 @@ final class RemoteWeightLogSync {
     required String from,
     String? to,
   }) async {
+    if (!_canProceed()) return;
     final effectiveTo = to ?? localDateKey(_now());
     try {
       final response = await dio.get<Map<String, dynamic>>(
         '/weight-logs',
         queryParameters: <String, dynamic>{'from': from, 'to': effectiveTo},
       );
-      checkActiveSession();
+      if (!_canProceed()) return;
       _online = true;
       final data = response.data ?? const <String, dynamic>{};
+      final versions = <String, int>{};
       final logs = (data['logs'] as List<dynamic>? ?? const <dynamic>[])
           .cast<Map<String, dynamic>>()
           .map((raw) {
+            if (raw['version'] is int && raw['date'] is String) {
+              versions[raw['date'] as String] = raw['version'] as int;
+            }
             return (
               date: raw['date'] as String? ?? '',
               kg: (raw['weightKg'] as num?)?.toDouble() ?? 0,
@@ -208,10 +284,15 @@ final class RemoteWeightLogSync {
                 );
               })
               .where((entry) => entry.date.isNotEmpty);
-      await store.mergeRemote(logs, tombstones: tombstones);
+      await store.mergeRemote(
+        logs.toList(),
+        versions: versions,
+        tombstones: tombstones,
+      );
     } on DioException catch (e) {
-      checkActiveSession();
+      if (!_canProceed()) return;
       final error = toApiException(e);
+      lastFailure = error;
       if (error is SessionChangedException) throw error;
       if (error is NetworkApiException || error is TimeoutApiException) {
         _online = false;

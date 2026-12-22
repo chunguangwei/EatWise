@@ -64,6 +64,15 @@ void main() {
     await consent.setHealthDataGranted(true);
     await send();
     await consent.setHealthDataGranted(false);
+    await expectLater(
+      dio.delete<void>('/weight-logs/entry'),
+      throwsA(isA<DioException>()),
+    );
+    await expectLater(
+      dio.get<void>('/weight-logs'),
+      throwsA(isA<DioException>()),
+    );
+    expect(adapter.requestsTo('/weight-logs/entry'), 0);
     await blocked();
     await consent.setHealthDataGranted(true);
     await tokens.saveTokens(accessToken: 'b', refreshToken: 'r', userId: 'B');

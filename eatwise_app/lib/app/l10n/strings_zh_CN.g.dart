@@ -1518,8 +1518,56 @@ class Translations$record$weight$zh_CN {
 	/// zh-CN: '重试同步'
 	String get retryWeight => '重试同步';
 
-	/// zh-CN: '仍待同步，请检查网络和授权'
-	String get retryFailed => '仍待同步，请检查网络和授权';
+	/// zh-CN: '已保存在本机，稍后自动重试'
+	String get retryFailed => '已保存在本机，稍后自动重试';
+
+	/// zh-CN: '网络不可用，已保存在本机，稍后自动重试'
+	String get weightOffline => '网络不可用，已保存在本机，稍后自动重试';
+
+	/// zh-CN: '连接超时，已保存在本机，稍后自动重试'
+	String get weightTimeout => '连接超时，已保存在本机，稍后自动重试';
+
+	/// zh-CN: '同步服务暂时不可用，稍后自动重试'
+	String get weightService => '同步服务暂时不可用，稍后自动重试';
+
+	/// zh-CN: '请重新登录后同步'
+	String get weightLogin => '请重新登录后同步';
+
+	/// zh-CN: '下一项'
+	String get nextField => '下一项';
+
+	/// zh-CN: '收起键盘'
+	String get hideKeys => '收起键盘';
+
+	/// zh-CN: '待核对'
+	String get conflictStatus => '待核对';
+
+	/// zh-CN: '核对体重'
+	String get reviewWeight => '核对体重';
+
+	/// zh-CN: '本机'
+	String get deviceValue => '本机';
+
+	/// zh-CN: '云端'
+	String get cloudValue => '云端';
+
+	/// zh-CN: '无记录'
+	String get noWeight => '无记录';
+
+	/// zh-CN: '采用云端记录'
+	String get useCloud => '采用云端记录';
+
+	/// zh-CN: '用本机记录替换云端'
+	String get useDevice => '用本机记录替换云端';
+
+	/// zh-CN: '确认删除云端记录'
+	String get removeCloud => '确认删除云端记录';
+
+	/// zh-CN: '其他设备更新了体重，请核对后选择要保留的记录。'
+	String get weightConflict => '其他设备更新了体重，请核对后选择要保留的记录。';
+
+	/// zh-CN: '暂时无法读取云端记录，请稍后重试'
+	String get checkFailed => '暂时无法读取云端记录，请稍后重试';
 
 	/// zh-CN: '记录已更新，请重新打开'
 	String get weightChanged => '记录已更新，请重新打开';
@@ -5297,7 +5345,23 @@ extension on Translations {
 			'record.weight.pendingDelete' => '待同步删除',
 			'record.weight.syncedWeight' => '已同步',
 			'record.weight.retryWeight' => '重试同步',
-			'record.weight.retryFailed' => '仍待同步，请检查网络和授权',
+			'record.weight.retryFailed' => '已保存在本机，稍后自动重试',
+			'record.weight.weightOffline' => '网络不可用，已保存在本机，稍后自动重试',
+			'record.weight.weightTimeout' => '连接超时，已保存在本机，稍后自动重试',
+			'record.weight.weightService' => '同步服务暂时不可用，稍后自动重试',
+			'record.weight.weightLogin' => '请重新登录后同步',
+			'record.weight.nextField' => '下一项',
+			'record.weight.hideKeys' => '收起键盘',
+			'record.weight.conflictStatus' => '待核对',
+			'record.weight.reviewWeight' => '核对体重',
+			'record.weight.deviceValue' => '本机',
+			'record.weight.cloudValue' => '云端',
+			'record.weight.noWeight' => '无记录',
+			'record.weight.useCloud' => '采用云端记录',
+			'record.weight.useDevice' => '用本机记录替换云端',
+			'record.weight.removeCloud' => '确认删除云端记录',
+			'record.weight.weightConflict' => '其他设备更新了体重，请核对后选择要保留的记录。',
+			'record.weight.checkFailed' => '暂时无法读取云端记录，请稍后重试',
 			'record.weight.weightChanged' => '记录已更新，请重新打开',
 			'record.weight.writeFailed' => '保存失败，请重试',
 			'record.weight.tapToEdit' => '点按记录或修改',
@@ -5437,6 +5501,8 @@ extension on Translations {
 			'fasting.home.metricBurnHint' => '系统活动 + 手动运动合计',
 			'fasting.home.metricWaterGoal' => ({required Object ml}) => '目标 ${ml} ml',
 			'fasting.home.planProgress' => ({required Object week, required Object lost, required Object goal}) => '第 ${week} 周 · 已减 ${lost} kg / 目标 ${goal} kg',
+			_ => null,
+		} ?? switch (path) {
 			'fasting.home.planProgressBehind' => ({required Object week, required Object gap}) => '第 ${week} 周 · 距目标还差 ${gap} kg',
 			'fasting.home.greeting.morning' => '早上好',
 			'fasting.home.greeting.noon' => '中午好',
@@ -5453,8 +5519,6 @@ extension on Translations {
 			'fasting.home.gauge.fasting' => '断食',
 			'fasting.home.gauge.eating' => '进食',
 			'fasting.home.gauge.fastingGoal' => ({required Object hours}) => '/${hours} 小时',
-			_ => null,
-		} ?? switch (path) {
 			'fasting.home.gauge.kcal' => '热量',
 			'fasting.home.gauge.kcalGoal' => ({required Object kcal}) => '/${kcal} 千卡',
 			'fasting.home.gauge.water' => '饮水',
@@ -5951,6 +6015,8 @@ extension on Translations {
 			'social.compose.hint' => '记录这一刻的坚持…',
 			'social.compose.charCount' => ({required Object n}) => '${n}/500',
 			'social.compose.addPhoto' => '添加图片',
+			_ => null,
+		} ?? switch (path) {
 			'social.compose.removePhoto' => '移除图片',
 			'social.compose.photoUploading' => '图片上传中…',
 			'social.compose.photoUploadFailed' => '图片上传失败',
@@ -5967,8 +6033,6 @@ extension on Translations {
 			'social.compose.polishLoadingModel' => '正在加载端侧模型…',
 			'social.compose.polishInferring' => 'AI 润色中…',
 			'social.compose.polishFailed' => '润色失败，请稍后重试',
-			_ => null,
-		} ?? switch (path) {
 			'social.compose.polishDone' => '已为你润色',
 			'social.compose.polishUndo' => '撤销润色',
 			'social.compose.anonymous' => '匿名发布',

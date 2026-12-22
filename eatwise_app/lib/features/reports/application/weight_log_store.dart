@@ -11,7 +11,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// 单条体重日志（yyyy-MM-dd 归属日 → 体重/体脂 + 同步元数据）。
 ///
 /// 同步口径（阶段 C）：本地优先 + 登录态同步，两态（pending/synced，与饮水
-/// 轻量同步一致〔假设：体重无编辑冲突场景，同日覆写即最新〕）；
+/// 轻量同步一致，云端冲突单独处理）；
 /// `clientRequestId` 为上行幂等键（同日覆写生成新键，重试复用），
 /// `updatedAtUtc` 为下行 LWW 仲裁依据。
 /// 删除（2026-09-29 拍板下行 tombstone）：已上行条目删除 = 置 `deleted`
@@ -27,6 +27,8 @@ final class WeightLogEntry {
     this.synced = false,
     this.serverId,
     this.deleted = false,
+    this.version,
+    this.conflict = false,
     this.sentKeys = const [],
   });
 
@@ -50,6 +52,8 @@ final class WeightLogEntry {
 
   /// 本地 tombstone：已上行条目的删除标记（待上行 DELETE，ack 后物理清除）。
   final bool deleted;
+  final int? version;
+  final bool conflict;
 
   /// Requests dispatched without a confirmed server identity. Never resend
   /// deleted measurements just to discover whether the server accepted them.
@@ -59,6 +63,8 @@ final class WeightLogEntry {
     bool? synced,
     String? serverId,
     bool? deleted,
+    int? version,
+    bool? conflict,
     List<String>? sentKeys,
   }) {
     return WeightLogEntry(
@@ -68,6 +74,8 @@ final class WeightLogEntry {
       updatedAtUtc: updatedAtUtc,
       synced: synced ?? this.synced,
       serverId: serverId ?? this.serverId,
+      version: version ?? this.version,
+      conflict: conflict ?? this.conflict,
       deleted: deleted ?? this.deleted,
       sentKeys: sentKeys ?? this.sentKeys,
     );
@@ -81,6 +89,8 @@ final class WeightLogEntry {
     'synced': synced,
     if (serverId != null) 'serverId': serverId,
     'deleted': deleted,
+    if (version != null) 'version': version,
+    if (conflict) 'conflict': true,
     if (sentKeys.isNotEmpty) 'sentKeys': sentKeys,
   };
 
@@ -101,6 +111,8 @@ final class WeightLogEntry {
       updatedAtUtc: updatedAtUtc,
       synced: raw['synced'] as bool? ?? false,
       serverId: raw['serverId'] as String?,
+      version: raw['version'] as int?,
+      conflict: raw['conflict'] == true,
       deleted: raw['deleted'] as bool? ?? false,
       sentKeys:
           (raw['sentKeys'] as List?)?.whereType<String>().toList() ?? const [],
@@ -342,6 +354,8 @@ class WeightLogStore {
     final previous = all[localDate];
     all[localDate] = WeightLogEntry(
       serverId: previous?.serverId,
+      version: previous?.version,
+      conflict: previous?.conflict ?? false,
       sentKeys: previous?.sentKeys ?? const [],
       kg: kg,
       bodyFatPct: bodyFatPct,
@@ -357,7 +371,7 @@ class WeightLogStore {
     final all = _loadAll();
     final entry = all[localDate];
     if (entry == null || entry.deleted) return false;
-    if (entry.serverId != null || entry.sentKeys.isNotEmpty) {
+    if (entry.conflict || entry.serverId != null || entry.sentKeys.isNotEmpty) {
       // 保留 tombstone 待上行 DELETE；synced=false 兼作下行合并的
       // 「本地未同步优先」守卫（mergeRemote 不覆盖/不复活）。
       all[localDate] = entry.copyWith(deleted: true, synced: false);
@@ -368,15 +382,71 @@ class WeightLogStore {
     return true;
   }
 
-  bool get hasPending =>
-      _loadAll().values.any((entry) => !entry.synced || entry.deleted);
+  List<MapEntry<String, WeightLogEntry>> conflicts() =>
+      _loadAll().entries.where((e) => e.value.conflict).toList()
+        ..sort((a, b) => a.key.compareTo(b.key));
+
+  Future<void> flagConflict(String day, String key) async {
+    final all = _loadAll();
+    final row = all[day];
+    if (row == null ||
+        row.synced ||
+        row.clientRequestId != key ||
+        row.conflict) {
+      return;
+    }
+    all[day] = row.copyWith(conflict: true);
+    await _persist(all);
+  }
+
+  Future<bool> resolve(
+    String day,
+    WeightLogEntry expected,
+    WeightLogEntry? cloud, {
+    required bool useLocal,
+  }) async {
+    final all = _loadAll();
+    final local = all[day];
+    if (local == null ||
+        !local.conflict ||
+        local.clientRequestId != expected.clientRequestId ||
+        local.deleted != expected.deleted) {
+      return false;
+    }
+    if (useLocal && !(local.deleted && cloud == null)) {
+      all[day] = WeightLogEntry(
+        kg: local.kg,
+        bodyFatPct: local.bodyFatPct,
+        deleted: local.deleted,
+        clientRequestId: newClientRequestId(),
+        updatedAtUtc: DateTime.now().toUtc().toIso8601String(),
+        serverId: cloud?.serverId,
+        version: cloud?.version,
+      );
+    } else if (cloud == null) {
+      all.remove(day);
+    } else {
+      all[day] = cloud;
+    }
+    await _persist(all);
+    return true;
+  }
+
+  bool get hasPending => _loadAll().values.any(
+    (entry) => !entry.conflict && (!entry.synced || entry.deleted),
+  );
 
   /// 全部待上行条目（pending 新建/覆写，按日期升序；删除待上行走
   /// [pendingDeletions]，不在本队列）。
   List<MapEntry<String, WeightLogEntry>> pendingEntries() {
     final rows =
         _loadAll().entries
-            .where((entry) => !entry.value.synced && !entry.value.deleted)
+            .where(
+              (entry) =>
+                  !entry.value.conflict &&
+                  !entry.value.synced &&
+                  !entry.value.deleted,
+            )
             .toList()
           ..sort((a, b) => a.key.compareTo(b.key));
     return rows;
@@ -385,7 +455,9 @@ class WeightLogStore {
   /// 全部待上行删除（tombstone，按日期升序）。
   List<MapEntry<String, WeightLogEntry>> pendingDeletions() {
     final rows =
-        _loadAll().entries.where((entry) => entry.value.deleted).toList()
+        _loadAll().entries
+            .where((entry) => !entry.value.conflict && entry.value.deleted)
+            .toList()
           ..sort((a, b) => a.key.compareTo(b.key));
     return rows;
   }
@@ -409,6 +481,7 @@ class WeightLogStore {
     String localDate,
     String clientRequestId, {
     String? serverId,
+    int? version,
   }) async {
     final all = _loadAll();
     final entry = all[localDate];
@@ -420,6 +493,7 @@ class WeightLogStore {
     }
     all[localDate] = entry.copyWith(
       synced: same && !entry.deleted,
+      version: version,
       serverId: serverId,
       sentKeys: same
           ? const []
@@ -445,6 +519,7 @@ class WeightLogStore {
       })
     >
     remote, {
+    Map<String, int> versions = const {},
     Iterable<({String id, String date})> tombstones = const [],
   }) async {
     final all = _loadAll();
@@ -461,8 +536,12 @@ class WeightLogStore {
     for (final entry in remote) {
       final local = all[entry.date];
       if (local != null && !local.synced) continue; // 本地待上行优先
+      final version = versions[entry.date];
       if (local != null &&
-          local.updatedAtUtc.compareTo(entry.updatedAtUtc) >= 0) {
+          (version == null
+              ? local.updatedAtUtc.compareTo(entry.updatedAtUtc) >= 0
+              : local.serverId == entry.serverId &&
+                    (local.version ?? 0) >= version)) {
         continue; // 本地不旧于远端
       }
       all[entry.date] = WeightLogEntry(
@@ -472,6 +551,7 @@ class WeightLogStore {
         updatedAtUtc: entry.updatedAtUtc,
         synced: true,
         serverId: entry.serverId,
+        version: version,
       );
       changed = true;
     }

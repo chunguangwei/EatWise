@@ -266,7 +266,8 @@ final class RecordSyncEngine {
       // 体重记录推拉（阶段 C）：仅登录态（匿名推送必 401，本地已可用）。
       final weightSync = this.weightSync;
       final weightStore = this.weightStore;
-      if (weightSync != null &&
+      if (repository.uploadAllowed &&
+          weightSync != null &&
           weightStore != null &&
           repository.userId != 'anonymous') {
         try {
@@ -277,6 +278,7 @@ final class RecordSyncEngine {
         }
       }
       _checkActive();
+      if (!repository.uploadAllowed) return;
       final remote = repository.remote;
       if (remote is RemoteRecordSync) {
         final token = await remote.pullDown(

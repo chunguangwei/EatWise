@@ -857,7 +857,23 @@ class _Translations$record$weight$en extends Translations$record$weight$zh_CN {
 	@override String get pendingDelete => 'Deletion pending';
 	@override String get syncedWeight => 'Synced';
 	@override String get retryWeight => 'Retry sync';
-	@override String get retryFailed => 'Still pending. Check connection and consent.';
+	@override String get retryFailed => 'Saved on device. Will retry automatically.';
+	@override String get weightOffline => 'Offline. Saved on device. Will retry automatically.';
+	@override String get weightTimeout => 'Timed out. Saved on device. Will retry automatically.';
+	@override String get weightService => 'Sync unavailable. Will retry automatically.';
+	@override String get weightLogin => 'Sign in again to sync.';
+	@override String get nextField => 'Next field';
+	@override String get hideKeys => 'Hide keyboard';
+	@override String get conflictStatus => 'Needs review';
+	@override String get reviewWeight => 'Review weight';
+	@override String get deviceValue => 'Device';
+	@override String get cloudValue => 'Cloud';
+	@override String get noWeight => 'No entry';
+	@override String get useCloud => 'Use cloud version';
+	@override String get useDevice => 'Replace cloud with device entry';
+	@override String get removeCloud => 'Delete cloud entry';
+	@override String get weightConflict => 'Weight changed on another device. Choose which entry to keep.';
+	@override String get checkFailed => 'Could not read cloud entry. Try again later.';
 	@override String get weightChanged => 'Entry changed. Reopen to edit.';
 	@override String get writeFailed => 'Could not save. Try again.';
 	@override String get tapToEdit => 'Tap to log or edit';
@@ -3005,7 +3021,23 @@ extension on TranslationsEn {
 			'record.weight.pendingDelete' => 'Deletion pending',
 			'record.weight.syncedWeight' => 'Synced',
 			'record.weight.retryWeight' => 'Retry sync',
-			'record.weight.retryFailed' => 'Still pending. Check connection and consent.',
+			'record.weight.retryFailed' => 'Saved on device. Will retry automatically.',
+			'record.weight.weightOffline' => 'Offline. Saved on device. Will retry automatically.',
+			'record.weight.weightTimeout' => 'Timed out. Saved on device. Will retry automatically.',
+			'record.weight.weightService' => 'Sync unavailable. Will retry automatically.',
+			'record.weight.weightLogin' => 'Sign in again to sync.',
+			'record.weight.nextField' => 'Next field',
+			'record.weight.hideKeys' => 'Hide keyboard',
+			'record.weight.conflictStatus' => 'Needs review',
+			'record.weight.reviewWeight' => 'Review weight',
+			'record.weight.deviceValue' => 'Device',
+			'record.weight.cloudValue' => 'Cloud',
+			'record.weight.noWeight' => 'No entry',
+			'record.weight.useCloud' => 'Use cloud version',
+			'record.weight.useDevice' => 'Replace cloud with device entry',
+			'record.weight.removeCloud' => 'Delete cloud entry',
+			'record.weight.weightConflict' => 'Weight changed on another device. Choose which entry to keep.',
+			'record.weight.checkFailed' => 'Could not read cloud entry. Try again later.',
 			'record.weight.weightChanged' => 'Entry changed. Reopen to edit.',
 			'record.weight.writeFailed' => 'Could not save. Try again.',
 			'record.weight.tapToEdit' => 'Tap to log or edit',
@@ -3145,6 +3177,8 @@ extension on TranslationsEn {
 			'fasting.home.metricBurnHint' => 'System activity + manual logs',
 			'fasting.home.metricWaterGoal' => ({required Object ml}) => 'Goal ${ml} ml',
 			'fasting.home.planProgress' => ({required Object week, required Object lost, required Object goal}) => 'Week ${week} · Lost ${lost} kg / Goal ${goal} kg',
+			_ => null,
+		} ?? switch (path) {
 			'fasting.home.planProgressBehind' => ({required Object week, required Object gap}) => 'Week ${week} · ${gap} kg to go',
 			'fasting.home.greeting.morning' => 'Good morning',
 			'fasting.home.greeting.noon' => 'Good noon',
@@ -3161,8 +3195,6 @@ extension on TranslationsEn {
 			'fasting.home.gauge.fasting' => 'Fasting',
 			'fasting.home.gauge.eating' => 'Eating',
 			'fasting.home.gauge.fastingGoal' => ({required Object hours}) => '/${hours}h',
-			_ => null,
-		} ?? switch (path) {
 			'fasting.home.gauge.kcal' => 'Calories',
 			'fasting.home.gauge.kcalGoal' => ({required Object kcal}) => '/${kcal}',
 			'fasting.home.gauge.water' => 'Water',
@@ -3659,6 +3691,8 @@ extension on TranslationsEn {
 			'social.compose.hint' => 'Capture this moment of persistence…',
 			'social.compose.charCount' => ({required Object n}) => '${n}/500',
 			'social.compose.addPhoto' => 'Add photo',
+			_ => null,
+		} ?? switch (path) {
 			'social.compose.removePhoto' => 'Remove photo',
 			'social.compose.photoUploading' => 'Uploading photo…',
 			'social.compose.photoUploadFailed' => 'Photo upload failed',
@@ -3675,8 +3709,6 @@ extension on TranslationsEn {
 			'social.compose.polishLoadingModel' => 'Loading on-device model…',
 			'social.compose.polishInferring' => 'Polishing…',
 			'social.compose.polishFailed' => 'Polish failed. Please try again.',
-			_ => null,
-		} ?? switch (path) {
 			'social.compose.polishDone' => 'Polished for you',
 			'social.compose.polishUndo' => 'Undo polish',
 			'social.compose.anonymous' => 'Post anonymously',

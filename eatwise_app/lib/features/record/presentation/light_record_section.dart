@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:eatwise/core/analytics/analytics_context.dart';
 import 'package:eatwise/core/analytics/analytics_providers.dart';
 import 'package:eatwise/core/analytics/analytics_service.dart';
+import 'package:eatwise/core/network/api_exception.dart';
 import 'package:eatwise/core/network/network_providers.dart';
 import 'package:eatwise/core/theme/app_colors.dart';
 import 'package:eatwise/core/theme/app_radii.dart';
@@ -250,6 +251,101 @@ class _WeightCard extends ConsumerStatefulWidget {
 
 class _WeightCardState extends ConsumerState<_WeightCard> {
   bool _retrying = false;
+  Future<void> _review(MapEntry<String, WeightLogEntry> item) async {
+    if (_retrying) return;
+    final store = ref.read(weightLogStoreProvider);
+    final epoch = ref.read(tokenStoreProvider).sessionEpoch;
+    bool active() =>
+        mounted &&
+        ref.read(healthAllowedProvider) &&
+        identical(store, ref.read(weightLogStoreProvider)) &&
+        ref.read(tokenStoreProvider).sessionEpoch == epoch;
+    final s = RecordStrings.of(context);
+    setState(() => _retrying = true);
+    try {
+      final cloud = await ref
+          .read(weightLogSyncProvider)
+          .latest(store, item.key);
+      if (!mounted || !active() || !TickerMode.valuesOf(context).enabled) {
+        return;
+      }
+      String describe(WeightLogEntry? row) {
+        if (row == null || row.deleted) return s.noWeight;
+        final fat = row.bodyFatPct;
+        return [
+          s.weightCurrent(row.kg.toStringAsFixed(1)),
+          if (fat != null) '${s.bodyFatLabel} ${fat.toStringAsFixed(1)}%',
+        ].join(' · ');
+      }
+
+      final local = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => Consumer(
+          builder: (ctx, r, _) {
+            final route = ModalRoute.of(ctx);
+            if (!identical(r.watch(weightLogStoreProvider), store) ||
+                !r.watch(healthAllowedProvider) ||
+                !active()) {
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                if (route?.isActive == true) {
+                  route!.navigator?.removeRoute(route);
+                }
+              });
+              return const SizedBox.shrink();
+            }
+            return AlertDialog(
+              scrollable: true,
+              title: Text('${s.reviewWeight} · ${item.key}'),
+              content: Text(
+                '${s.weightConflict}\n\n${s.deviceValue}  ${describe(item.value)}\n${s.cloudValue}  ${describe(cloud)}',
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(ctx),
+                  child: Text(s.cancelAction),
+                ),
+                if (!item.value.deleted || cloud != null)
+                  TextButton(
+                    onPressed: () => Navigator.pop(ctx, true),
+                    child: Text(
+                      item.value.deleted ? s.removeCloud : s.useDevice,
+                    ),
+                  ),
+                FilledButton(
+                  onPressed: () => Navigator.pop(ctx, false),
+                  child: Text(s.useCloud),
+                ),
+              ],
+            );
+          },
+        ),
+      );
+      if (local == null || !active()) return;
+      final ok = await store.resolve(
+        item.key,
+        item.value,
+        cloud,
+        useLocal: local,
+      );
+      if (!mounted || !active()) return;
+      if (!ok) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(s.weightChanged)));
+        return;
+      }
+      if (local) unawaited(ref.read(recordSyncEngineProvider).syncNow());
+    } on Object {
+      if (mounted && active()) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(s.checkFailed)));
+      }
+    } finally {
+      if (mounted) setState(() => _retrying = false);
+    }
+  }
+
   Future<void> _retry() async {
     if (_retrying) return;
     final store = ref.read(weightLogStoreProvider);
@@ -270,13 +366,27 @@ class _WeightCardState extends ConsumerState<_WeightCard> {
         !TickerMode.valuesOf(context).enabled) {
       return;
     }
+    if (!ref.read(healthAllowedProvider) ||
+        day != localDayKey(ref.read(localDayProvider))) {
+      return;
+    }
     final row = store.entryForDay(day);
     if (row != null && row.clientRequestId != key) return;
     final s = RecordStrings.of(context);
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
-          row == null || row.synced ? s.syncedWeight : s.retryFailed,
+          row == null || row.synced
+              ? s.syncedWeight
+              : row.conflict
+              ? s.weightConflict
+              : switch (ref.read(weightLogSyncProvider).lastFailure) {
+                  NetworkApiException() => s.weightOffline,
+                  TimeoutApiException() => s.weightTimeout,
+                  BusinessApiException(httpStatus: 401) => s.weightLogin,
+                  BusinessApiException() => s.weightService,
+                  _ => s.retryFailed,
+                },
         ),
       ),
     );
@@ -359,11 +469,14 @@ class _WeightCardState extends ConsumerState<_WeightCard> {
     final weight = row?.deleted == true ? null : row;
     final allowed =
         store.userId != 'anonymous' && ref.watch(healthAllowedProvider);
-    final pending = row != null && !row.synced && allowed;
+    final conflict = allowed ? store.conflicts().firstOrNull : null;
+    final pending = row != null && !row.synced && !row.conflict && allowed;
     final status = row == null
         ? s.weightTapToEdit
         : !allowed
         ? s.localWeight
+        : row.conflict
+        ? s.conflictStatus
         : row.synced
         ? s.syncedWeight
         : row.deleted
@@ -422,6 +535,13 @@ class _WeightCardState extends ConsumerState<_WeightCard> {
                     color: colors.textSecondary,
                   ),
                 ),
+                if (conflict != null)
+                  TextButton(
+                    onPressed: _retrying
+                        ? null
+                        : () => unawaited(_review(conflict)),
+                    child: Text(s.reviewWeight),
+                  ),
                 if (pending)
                   TextButton(
                     onPressed: _retrying ? null : _retry,
@@ -523,6 +643,7 @@ class _WeightDialogState extends ConsumerState<_WeightDialog> {
 
   /// 校验错误文案（null 为无错误）。
   String? _error;
+  String? _fatError;
 
   /// 合理体重区间（kg 存储口径，〔假设〕20–300 防误输；斤输入换算后判定）。
   static const double _minKg = 20;
@@ -652,6 +773,7 @@ class _WeightDialogState extends ConsumerState<_WeightDialog> {
         !kgValue.isFinite ||
         kgValue < _minKg ||
         kgValue > _maxKg) {
+      _kgFocus.requestFocus();
       _reveal(_kgKey);
       setState(
         () => _error = _unit == WeightUnit.jin
@@ -669,8 +791,12 @@ class _WeightDialogState extends ConsumerState<_WeightDialog> {
           !parsed.isFinite ||
           parsed < _minBodyFat ||
           parsed > _maxBodyFat) {
-        _reveal(_kgKey);
-        setState(() => _error = s.bodyFatInvalid);
+        _fatFocus.requestFocus();
+        _reveal(_fatKey);
+        setState(() {
+          _error = null;
+          _fatError = s.bodyFatInvalid;
+        });
         return;
       }
       bodyFatPct = (parsed * 10).round() / 10;
@@ -707,6 +833,11 @@ class _WeightDialogState extends ConsumerState<_WeightDialog> {
         MediaQuery.sizeOf(context).height -
             MediaQuery.viewInsetsOf(context).bottom <
         350;
+    final inlineUnits =
+        compact &&
+        MediaQuery.viewInsetsOf(context).bottom > 0 &&
+        MediaQuery.sizeOf(context).width >= 400 &&
+        MediaQuery.textScalerOf(context).scale(16) <= 22;
     return PopScope(
       canPop: !_busy,
       child: Dialog(
@@ -726,42 +857,97 @@ class _WeightDialogState extends ConsumerState<_WeightDialog> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: <Widget>[
-                  Text(s.weightDialogTitle, style: textStyles.textLg),
+                  if (!inlineUnits)
+                    Text(s.weightDialogTitle, style: textStyles.textLg),
                   // 公斤/斤切换（真机走查防呆：国内用户常按斤填写；存储统一 kg）。
-                  Align(
-                    alignment: Alignment.centerRight,
-                    child: SegmentedButton<WeightUnit>(
-                      key: const ValueKey<String>('record.weight.unit'),
-                      segments: <ButtonSegment<WeightUnit>>[
-                        ButtonSegment<WeightUnit>(
-                          value: WeightUnit.kg,
-                          label: Text(s.weightUnitKg),
-                        ),
-                        ButtonSegment<WeightUnit>(
-                          value: WeightUnit.jin,
-                          label: Text(s.weightUnitJin),
-                        ),
-                      ],
-                      selected: <WeightUnit>{_unit},
-                      onSelectionChanged: (selection) =>
-                          _onUnitChanged(selection.first),
+                  if (!inlineUnits)
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: SegmentedButton<WeightUnit>(
+                        key: const ValueKey<String>('record.weight.unit'),
+                        segments: <ButtonSegment<WeightUnit>>[
+                          ButtonSegment<WeightUnit>(
+                            value: WeightUnit.kg,
+                            label: Text(s.weightUnitKg),
+                          ),
+                          ButtonSegment<WeightUnit>(
+                            value: WeightUnit.jin,
+                            label: Text(s.weightUnitJin),
+                          ),
+                        ],
+                        selected: <WeightUnit>{_unit},
+                        onSelectionChanged: (selection) =>
+                            _onUnitChanged(selection.first),
+                      ),
                     ),
-                  ),
                   const SizedBox(height: AppSpacing.s2),
                   TextField(
                     key: _kgKey,
                     focusNode: _kgFocus,
                     controller: _controller,
                     autofocus: true,
+                    textInputAction: TextInputAction.next,
+                    onChanged: (_) {
+                      if (_error != null) setState(() => _error = null);
+                    },
                     keyboardType: const TextInputType.numberWithOptions(
                       decimal: true,
                     ),
                     style: textStyles.textBase,
-                    onSubmitted: (_) => unawaited(_save(s)),
+                    onEditingComplete: () {
+                      _fatFocus.requestFocus();
+                      _reveal(_fatKey);
+                    },
                     decoration: InputDecoration(
                       labelText: _unit == WeightUnit.jin
                           ? s.weightInputLabelJin
                           : s.weightInputLabel,
+                      suffixIcon: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (inlineUnits)
+                            PopupMenuButton<WeightUnit>(
+                              key: const ValueKey('weight.compactUnit'),
+                              initialValue: _unit,
+                              onSelected: _onUnitChanged,
+                              itemBuilder: (_) => [
+                                PopupMenuItem(
+                                  value: WeightUnit.kg,
+                                  child: Text(s.weightUnitKg),
+                                ),
+                                PopupMenuItem(
+                                  value: WeightUnit.jin,
+                                  child: Text(s.weightUnitJin),
+                                ),
+                              ],
+                              child: ConstrainedBox(
+                                constraints: const BoxConstraints(
+                                  minHeight: 48,
+                                  minWidth: 48,
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text(
+                                      _unit == WeightUnit.kg
+                                          ? s.weightUnitKg
+                                          : s.weightUnitJin,
+                                    ),
+                                    const Icon(Icons.arrow_drop_down),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          IconButton(
+                            tooltip: s.nextField,
+                            icon: const Icon(Icons.arrow_forward_rounded),
+                            onPressed: () {
+                              _fatFocus.requestFocus();
+                              _reveal(_fatKey);
+                            },
+                          ),
+                        ],
+                      ),
                       errorText: _error,
                       errorMaxLines: 4,
                       filled: true,
@@ -790,6 +976,10 @@ class _WeightDialogState extends ConsumerState<_WeightDialog> {
                     key: _fatKey,
                     focusNode: _fatFocus,
                     controller: _bodyFatController,
+                    textInputAction: TextInputAction.done,
+                    onChanged: (_) {
+                      if (_fatError != null) setState(() => _fatError = null);
+                    },
                     keyboardType: const TextInputType.numberWithOptions(
                       decimal: true,
                     ),
@@ -797,6 +987,13 @@ class _WeightDialogState extends ConsumerState<_WeightDialog> {
                     onSubmitted: (_) => unawaited(_save(s)),
                     decoration: InputDecoration(
                       labelText: s.bodyFatLabel,
+                      errorText: _fatError,
+                      errorMaxLines: 4,
+                      suffixIcon: IconButton(
+                        tooltip: s.hideKeys,
+                        icon: const Icon(Icons.keyboard_hide_outlined),
+                        onPressed: () => FocusScope.of(context).unfocus(),
+                      ),
                       filled: true,
                       fillColor: colors.bgSecondary,
                       contentPadding: const EdgeInsets.symmetric(

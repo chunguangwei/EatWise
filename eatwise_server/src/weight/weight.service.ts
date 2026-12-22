@@ -2,7 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { err } from '../common/errors/business.exception';
 import { WeightLogEntity } from '../common/store/data-store';
 import { STORE_DRIVER, StoreDriver } from '../common/store/store-driver';
-import { newId } from '../common/utils/id.util';
+import { newId, payloadHash } from '../common/utils/id.util';
 import { isValidDateStr } from '../common/utils/time.util';
 import { CreateWeightLogDto } from './weight.dto';
 
@@ -18,44 +18,73 @@ export class WeightService {
   /** POST /v1/weight-logs：幂等 upsert（同日覆写取最新） */
   async upsert(userId: string, dto: CreateWeightLogDto) {
     if (!isValidDateStr(dto.date)) throw err.validation({ date: 'invalid date' });
+    const endpoint = 'POST /weight-logs';
     const bodyFatPct = dto.bodyFatPct ?? null;
-    const dup = await this.driver.findWeightLogByClientRequestId(userId, dto.clientRequestId);
-    if (dup) {
-      // 幂等重放：同键同体返回首次结果；同键不同体 = 客户端 bug
-      const same =
-        dup.date === dto.date && dup.weightKg === dto.weightKg && dup.bodyFatPct === bodyFatPct;
-      if (!same) throw err.payloadMismatch();
-      return this.view(dup);
-    }
-    const now = new Date();
-    const existing = await this.driver.findWeightLogByUserAndDate(userId, dto.date);
-    if (existing) {
-      // 同日覆写：版本 +1，幂等键换绑为最新一次写入（重放按新键命中）
-      const updated: WeightLogEntity = {
-        ...existing,
+    const digest = (row: Pick<WeightLogEntity, 'date' | 'weightKg' | 'bodyFatPct'>) =>
+      payloadHash([row.date, row.weightKg, row.bodyFatPct]);
+    const hash = digest({ ...dto, bodyFatPct });
+    return this.driver.runInTransaction(['weight:' + userId], async (tx) => {
+      const receipt = await tx.findIdempotencyRecord(userId, endpoint, dto.clientRequestId);
+      if (receipt) {
+        if (receipt.payloadHash !== hash) throw err.payloadMismatch();
+        return receipt.responseBody as ReturnType<WeightService['view']>;
+      }
+      const remember = async (row: WeightLogEntity) => {
+        const responseBody = this.view(row);
+        await tx.saveIdempotencyRecord({
+          userId,
+          clientRequestId: row.clientRequestId,
+          endpoint,
+          payloadHash: digest(row),
+          responseBody,
+          createdAt: new Date(),
+        });
+        return responseBody;
+      };
+      const dup = await tx.findWeightLogByClientRequestId(userId, dto.clientRequestId);
+      if (dup) {
+        if (digest(dup) !== hash) throw err.payloadMismatch();
+        return remember(dup);
+      }
+      const now = new Date();
+      const existing = await tx.findWeightLogByUserAndDate(userId, dto.date);
+      if (dto.baseVersion != null || dto.baseId != null) {
+        if (
+          dto.baseVersion !== (existing?.version ?? 0) ||
+          (dto.baseId ?? null) !== (existing?.id ?? null)
+        )
+          throw err.conflict();
+      }
+      if (existing) {
+        // Backfill the last pre-upgrade request before replacing its key.
+        if (!(await tx.findIdempotencyRecord(userId, endpoint, existing.clientRequestId)))
+          await remember(existing);
+        const updated = {
+          ...existing,
+          clientRequestId: dto.clientRequestId,
+          weightKg: dto.weightKg,
+          bodyFatPct,
+          version: existing.version + 1,
+          updatedAt: now,
+        };
+        await tx.saveWeightLog(updated);
+        return remember(updated);
+      }
+      const log: WeightLogEntity = {
+        id: newId(),
+        userId,
         clientRequestId: dto.clientRequestId,
+        date: dto.date,
         weightKg: dto.weightKg,
         bodyFatPct,
-        version: existing.version + 1,
+        version: 1,
+        createdAt: now,
         updatedAt: now,
+        deletedAt: null,
       };
-      await this.driver.saveWeightLog(updated);
-      return this.view(updated);
-    }
-    const log: WeightLogEntity = {
-      id: newId(),
-      userId,
-      clientRequestId: dto.clientRequestId,
-      date: dto.date,
-      weightKg: dto.weightKg,
-      bodyFatPct,
-      version: 1,
-      createdAt: now,
-      updatedAt: now,
-      deletedAt: null,
-    };
-    await this.driver.saveWeightLog(log);
-    return this.view(log);
+      await tx.saveWeightLog(log);
+      return remember(log);
+    });
   }
 
   /** GET /v1/weight-logs?from&to：区间查询（含端点，date 升序）+
@@ -85,16 +114,19 @@ export class WeightService {
   }
 
   /** DELETE /v1/weight-logs/:id：软删 tombstone（重复删除幂等；他人记录 404） */
-  async remove(userId: string, id: string) {
-    const log = await this.driver.findWeightLogById(id);
-    if (!log || log.userId !== userId) throw err.notFound();
-    if (!log.deletedAt) {
-      log.deletedAt = new Date();
-      log.version += 1;
-      log.updatedAt = new Date();
-      await this.driver.saveWeightLog(log);
-    }
-    return this.view(log);
+  async remove(userId: string, id: string, baseVersion?: number) {
+    return this.driver.runInTransaction(['weight:' + userId], async (tx) => {
+      const log = await tx.findWeightLogById(id);
+      if (!log || log.userId !== userId) throw err.notFound();
+      if (!log.deletedAt) {
+        if (baseVersion != null && baseVersion !== log.version) throw err.conflict();
+        log.deletedAt = new Date();
+        log.version += 1;
+        log.updatedAt = new Date();
+        await tx.saveWeightLog(log);
+      }
+      return this.view(log);
+    });
   }
 
   private view(e: WeightLogEntity) {

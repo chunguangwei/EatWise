@@ -496,7 +496,12 @@ final Provider<RemoteWaterLogSync> waterLogSyncProvider =
 /// 体重推拉同步端（阶段 C：两态 pending/synced，挂 recordSyncEngineProvider 触发链）。
 final Provider<RemoteWeightLogSync> weightLogSyncProvider =
     Provider<RemoteWeightLogSync>((ref) {
-      return RemoteWeightLogSync(dio: ref.watch(apiDioProvider));
+      var disposed = false;
+      ref.onDispose(() => disposed = true);
+      return RemoteWeightLogSync(
+        dio: ref.watch(apiDioProvider),
+        allowed: () => !disposed && ref.read(healthAllowedProvider),
+      );
     });
 
 /// 饮水轻量记录仓库（本地落库 pending，经同步引擎上行云端）。

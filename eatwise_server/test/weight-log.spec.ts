@@ -55,7 +55,7 @@ describe('WeightService（体重记录，内存驱动）', () => {
     expect(second.weightKg).toBe(69.4);
     expect(second.version).toBe(2);
     expect(store.weightLogs.size).toBe(1);
-    // 旧幂等键不再命中（换绑新键）；新键重放返回覆写后结果
+    // 历史请求由回执表处理，新键重放返回覆写后结果
     const replay = await service.upsert(userId, {
       clientRequestId: second.clientRequestId,
       date: '2026-09-17',
@@ -115,5 +115,33 @@ describe('WeightService（体重记录，内存驱动）', () => {
     const list = await service.list(userId, '2026-09-17', '2026-09-17');
     expect(list.logs).toHaveLength(1);
     expect(list.logs[0].weightKg).toBe(64.9);
+  });
+
+  it('replays a historical receipt without rolling back a later version', async () => {
+    const a = dto({ baseVersion: 0 });
+    const first = await service.upsert(userId, a);
+    const second = await service.upsert(
+      userId,
+      dto({ weightKg: 69, baseId: first.id, baseVersion: 1 }),
+    );
+    expect(await service.upsert(userId, a)).toEqual(first);
+    await expect(service.remove(userId, first.id, 1)).rejects.toMatchObject({ code: 'CONFLICT' });
+    await expect(
+      service.upsert(userId, dto({ baseId: first.id, baseVersion: 1 })),
+    ).rejects.toMatchObject({ code: 'CONFLICT' });
+    expect((await service.list(userId, a.date, a.date)).logs).toEqual([second]);
+    await service.remove(userId, first.id, 2);
+    const replacement = await service.upsert(userId, dto({ baseVersion: 0 }));
+    expect(replacement.id).not.toEqual(first.id);
+    await expect(
+      service.upsert(userId, dto({ baseId: first.id, baseVersion: 1 })),
+    ).rejects.toMatchObject({ code: 'CONFLICT' });
+  });
+  it('serializes concurrent create-only writes', async () => {
+    const results = await Promise.allSettled(
+      [0, 1].map(() => service.upsert(userId, dto({ baseVersion: 0 }))),
+    );
+    expect(results.filter((x) => x.status === 'fulfilled')).toHaveLength(1);
+    expect(store.weightLogs.size).toBe(1);
   });
 });

@@ -1,4 +1,6 @@
 import 'package:eatwise/app/l10n/strings.g.dart';
+import 'package:eatwise/core/network/api_client.dart';
+import 'package:eatwise/core/network/api_config.dart';
 import 'package:eatwise/core/storage/database.dart';
 import 'package:eatwise/core/theme/app_theme.dart';
 import 'package:eatwise/features/auth/application/auth_providers.dart';
@@ -8,10 +10,13 @@ import 'package:eatwise/features/record/data/water_log_repository.dart';
 import 'package:eatwise/features/record/presentation/light_record_section.dart';
 import 'package:eatwise/features/record/presentation/record_providers.dart';
 import 'package:eatwise/features/reports/application/weight_log_store.dart';
+import 'package:eatwise/features/reports/data/remote_weight_log_sync.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../core/network/fake_http_adapter.dart';
 
 /// M3 轻量记录区 widget 测试（PRD M3 功能点 4）：饮水快捷档位 / 当日累计 /
 /// D-11 撤销、体重输入校验 / 同日覆写、中英双语。
@@ -63,6 +68,8 @@ void main() {
   }
 
   final uid = StateProvider((ref) => 'anonymous');
+  final granted = StateProvider((ref) => true);
+  final fake = FakeHttpAdapter();
   Future<void> pumpSection(WidgetTester tester) async {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 1;
@@ -71,7 +78,12 @@ void main() {
       ProviderScope(
         overrides: <Override>[
           authUserIdProvider.overrideWith((ref) => ref.watch(uid)),
-          healthAllowedProvider.overrideWithValue(true),
+          healthAllowedProvider.overrideWith((ref) => ref.watch(granted)),
+          weightLogSyncProvider.overrideWith(
+            (ref) => RemoteWeightLogSync(
+              dio: createApiDio(config: ApiConfig())..httpClientAdapter = fake,
+            ),
+          ),
           waterLogRepositoryProvider.overrideWithValue(waterRepo),
           sharedPreferencesProvider.overrideWithValue(prefs),
         ],
@@ -127,6 +139,91 @@ void main() {
     });
   }
 
+  testWidgets('横屏数字键盘可进入体脂率并收键盘', (tester) async {
+    await LocaleSettings.setLocale(AppLocale.zhCn);
+    await pumpSection(tester);
+    await tester.tap(find.text('体重'));
+    await tester.pumpAndSettle();
+    tester.testTextInput.enterText('65');
+    tester.view.physicalSize = const Size(844, 390);
+    tester.view.viewInsets = const FakeViewPadding(bottom: 240);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('weight.compactUnit')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('斤').last);
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<TextField>(find.byType(TextField).first).controller!.text,
+      startsWith('130'),
+    );
+    await tester.tap(find.byTooltip('下一项'));
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<TextField>(find.byType(TextField).last).focusNode!.hasFocus,
+      isTrue,
+    );
+    tester.testTextInput.enterText('23');
+    await tester.tap(find.byTooltip('收起键盘'));
+    tester.view.viewInsets = FakeViewPadding.zero;
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<TextField>(find.byType(TextField).last).focusNode!.hasFocus,
+      isFalse,
+    );
+    await tester.ensureVisible(find.text('确认记录'));
+    await tester.tap(find.text('确认记录'));
+    await tester.pumpAndSettle();
+    expect(weightStore.entryForDay(todayKey())?.bodyFatPct, 23);
+    await settleUi(tester);
+  });
+
+  for (final revoke in [true, false]) {
+    testWidgets('核对体重时撤权关闭弹窗或采用云端 revoke=$revoke', (tester) async {
+      await LocaleSettings.setLocale(AppLocale.zhCn);
+      await pumpSection(tester);
+      final c = ProviderScope.containerOf(
+        tester.element(find.byType(LightRecordSection)),
+      );
+      c.read(uid.notifier).state = 'A';
+      await tester.pumpAndSettle();
+      final store = c.read(weightLogStoreProvider);
+      final day = todayKey();
+      await store.save(day, 65);
+      await store.flagConflict(day, store.entryForDay(day)!.clientRequestId);
+      fake.stub(
+        '/weight-logs',
+        StubResponse.json(
+          200,
+          StubResponse.envelope({
+            'logs': [
+              {
+                'date': day,
+                'id': 'w',
+                'clientRequestId': 'remote',
+                'version': 2,
+                'weightKg': 71,
+                'updatedAt': '2026-10-22T00:00:00Z',
+              },
+            ],
+          }),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('核对体重'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('71.0'), findsOneWidget);
+      if (revoke) {
+        c.read(granted.notifier).state = false;
+      } else {
+        await tester.tap(find.text('采用云端记录'));
+      }
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(store.entryForDay(day)!.kg, revoke ? 65 : 71);
+      expect(store.entryForDay(day)!.conflict, revoke);
+      await settleUi(tester);
+    });
+  }
   testWidgets('跨设备更新后旧表单不能覆盖新体重', (tester) async {
     await LocaleSettings.setLocale(AppLocale.zhCn);
     await pumpSection(tester);
@@ -246,6 +343,20 @@ void main() {
     await tester.tap(find.text('确认记录'));
     await tester.pump();
     expect(find.text('体脂率需在 1–70% 之间'), findsOneWidget);
+    expect(
+      tester
+          .widget<TextField>(find.byType(TextField).first)
+          .decoration!
+          .errorText,
+      isNull,
+    );
+    expect(
+      tester
+          .widget<TextField>(find.byType(TextField).last)
+          .decoration!
+          .errorText,
+      isNotNull,
+    );
     expect(weightStore.loadRange(todayKey(), todayKey()), isEmpty);
 
     // 合法值 + 体脂率 → 保存成功（一位小数），对话框关闭，卡片展示。

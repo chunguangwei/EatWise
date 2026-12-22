@@ -21,6 +21,104 @@ void main() {
     store = WeightLogStore.inMemory();
   });
 
+  const day157 = '2026-12-22';
+  test('批次中途撤回不再发第二条，也不确认撤回后的回执', () async {
+    await store.save(day157, 65);
+    await store.save('2026-12-21', 66);
+    final dio = createApiDio(config: ApiConfig())..httpClientAdapter = adapter;
+    final guarded = RemoteWeightLogSync(
+      dio: dio,
+      allowed: () => adapter.requests.isEmpty,
+    );
+    adapter.stub(
+      '/weight-logs',
+      StubResponse.json(200, StubResponse.envelope({'id': 'w', 'version': 1})),
+    );
+    await guarded.sync(store);
+    expect(adapter.requests, hasLength(1));
+    expect(store.pendingEntries(), hasLength(2));
+  });
+
+  for (final deleting in [true, false]) {
+    test('旧版本写入冲突暂停自动重试，待用户核对 deleting=$deleting', () async {
+      await store.save(day157, 65);
+      await store.markSynced(
+        day157,
+        store.entryForDay(day157)!.clientRequestId,
+        serverId: 'w',
+        version: 1,
+      );
+      await store.save(day157, 68);
+      if (deleting) await store.remove(day157);
+      adapter.stub(
+        deleting ? '/weight-logs/w' : '/weight-logs',
+        StubResponse.json(409, {
+          'error': {'code': 'CONFLICT', 'message': 'changed'},
+        }),
+      );
+      await sync.pushDeletions(store);
+      await sync.pushPending(store);
+      final req = adapter.requests.single;
+      expect(
+        deleting
+            ? req.queryParameters['baseVersion']
+            : (req.data as Map)['baseVersion'],
+        1,
+      );
+      expect(store.hasPending, isFalse);
+      final local = store.conflicts().single.value;
+      expect(local.kg, 68);
+      expect(local.deleted, deleting);
+      await sync.pushDeletions(store);
+      await sync.pushPending(store);
+      expect(adapter.requests, hasLength(1));
+      const cloud = WeightLogEntry(
+        kg: 72,
+        clientRequestId: 'b',
+        updatedAtUtc: '2026-12-22T12:00:00Z',
+        serverId: 'w',
+        version: 2,
+        synced: true,
+      );
+      expect(
+        await store.resolve(day157, local, cloud, useLocal: !deleting),
+        isTrue,
+      );
+      expect(store.entryForDay(day157)!.kg, deleting ? 72 : 68);
+      expect(store.entryForDay(day157)!.version, 2);
+      expect(store.hasPending, !deleting);
+    });
+  }
+  test('版本优先于手机时钟，旧回执之后仍可拉取他端最新值', () async {
+    await store.save(day157, 65);
+    await store.markSynced(
+      day157,
+      store.entryForDay(day157)!.clientRequestId,
+      serverId: 'w',
+      version: 1,
+    );
+    adapter.stub(
+      '/weight-logs',
+      StubResponse.json(
+        200,
+        StubResponse.envelope({
+          'logs': [
+            {
+              'date': day157,
+              'id': 'w',
+              'version': 2,
+              'weightKg': 73,
+              'updatedAt': '2020-01-01T00:00:00Z',
+            },
+          ],
+        }),
+      ),
+    );
+    await sync.pullDown(store);
+    expect(store.entryForDay(day157)!.kg, 73);
+    expect(store.entryForDay(day157)!.version, 2);
+  });
+
   test('已同步后离线修改再删除，重连后旧值不应复活', () async {
     final s = WeightLogStore.inMemory(userId: 'testA');
     const d = '2026-12-22';
@@ -64,6 +162,7 @@ void main() {
               {
                 'date': day,
                 'id': 'w',
+                'version': 1,
                 'clientRequestId': matches ? key : 'other',
               },
             ],
@@ -72,7 +171,10 @@ void main() {
       );
       adapter.stub(
         '/weight-logs/w',
-        StubResponse.json(200, StubResponse.envelope({'id': 'w'})),
+        StubResponse.json(
+          200,
+          StubResponse.envelope({'id': 'w', 'version': 1}),
+        ),
       );
       await sync.pushDeletions(store);
       expect(adapter.requestsTo('/weight-logs/w'), matches ? 1 : 0);
@@ -114,7 +216,7 @@ void main() {
     expect(sync.isOnline, isFalse);
     adapter.stub(
       '/weight-logs',
-      StubResponse.json(200, StubResponse.envelope({'id': 'w'})),
+      StubResponse.json(200, StubResponse.envelope({'id': 'w', 'version': 1})),
     );
     adapter.stub(
       '/weight-logs',
@@ -154,14 +256,14 @@ void main() {
       '/weight-logs',
       StubResponse.json(
         200,
-        StubResponse.envelope(<String, dynamic>{'id': 'srv-1'}),
+        StubResponse.envelope(<String, dynamic>{'id': 'srv-1', 'version': 1}),
       ),
     );
     adapter.stub(
       '/weight-logs',
       StubResponse.json(
         200,
-        StubResponse.envelope(<String, dynamic>{'id': 'srv-2'}),
+        StubResponse.envelope(<String, dynamic>{'id': 'srv-2', 'version': 1}),
       ),
     );
 
@@ -289,7 +391,10 @@ void main() {
         '/weight-logs',
         StubResponse.json(
           200,
-          StubResponse.envelope(<String, dynamic>{'id': 'srv-w1'}),
+          StubResponse.envelope(<String, dynamic>{
+            'id': 'srv-w1',
+            'version': 1,
+          }),
         ),
       );
       await sync.pushPending(store);
@@ -326,7 +431,12 @@ void main() {
       // 404：服务端本无此行 → 本地 tombstone 清除。
       await store.save('2026-09-19', 71.0);
       final cid = store.pendingEntries().single.value.clientRequestId;
-      await store.markSynced('2026-09-19', cid, serverId: 'srv-gone');
+      await store.markSynced(
+        '2026-09-19',
+        cid,
+        serverId: 'srv-gone',
+        version: 1,
+      );
       await store.remove('2026-09-19');
       adapter.stub(
         '/weight-logs/srv-gone',
