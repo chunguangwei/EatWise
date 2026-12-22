@@ -2555,6 +2555,9 @@ class Translations$settings$account$zh_CN {
 	/// zh-CN: '登录'
 	String get login => '登录';
 
+	/// zh-CN: '账号不可用，请重新登录'
+	String get signInAgain => '账号不可用，请重新登录';
+
 	/// zh-CN: '点击重试'
 	String get retryIdentity => '点击重试';
 
@@ -2623,20 +2626,20 @@ class Translations$settings$health$zh_CN {
 
 	// Translations
 
-	/// zh-CN: '运动数据'
-	String get group => '运动数据';
+	/// zh-CN: '健康数据与权限'
+	String get group => '健康数据与权限';
 
 	/// zh-CN: '同步运动数据'
 	String get sync => '同步运动数据';
 
-	/// zh-CN: '读取系统健康数据（Apple 健康 / Health Connect），展示今日活动消耗'
-	String get syncSubtitle => '读取系统健康数据（Apple 健康 / Health Connect），展示今日活动消耗';
+	/// zh-CN: '仅在本机预览步数、活动能量和体重。系统权限请在 Apple 健康或 Health Connect 中管理。'
+	String get syncSubtitle => '仅在本机预览步数、活动能量和体重。系统权限请在 Apple 健康或 Health Connect 中管理。';
 
 	/// zh-CN: '开启运动数据同步？'
 	String get consentTitle => '开启运动数据同步？';
 
-	/// zh-CN: '将读取本机系统健康数据中的步数、活动能量与体重，仅用于在 App 内展示今日热量消耗与结余。 数据只在本机处理和展示，不会上传到服务器。你可以随时在这里关闭，关闭后将撤销系统授权并清除已读取的数据。'
-	String get consentBody => '将读取本机系统健康数据中的步数、活动能量与体重，仅用于在 App 内展示今日热量消耗与结余。\n\n数据只在本机处理和展示，不会上传到服务器。你可以随时在这里关闭，关闭后将撤销系统授权并清除已读取的数据。';
+	/// zh-CN: '允许当前账号读取本机步数、活动能量和体重用于预览？预览数据不会上传到服务器。仅当你另行确认保存时，体重才会作为账号记录同步。关闭后停止读取并清除预览。'
+	String get consentBody => '允许当前账号读取本机步数、活动能量和体重用于预览？预览数据不会上传到服务器。仅当你另行确认保存时，体重才会作为账号记录同步。关闭后停止读取并清除预览。';
 
 	/// zh-CN: '同意并开启'
 	String get consentAgree => '同意并开启';
@@ -2659,8 +2662,8 @@ class Translations$settings$health$zh_CN {
 	/// zh-CN: '读取失败，请稍后重试'
 	String get statusError => '读取失败，请稍后重试';
 
-	/// zh-CN: '已关闭运动数据同步，系统授权已撤销'
-	String get revoked => '已关闭运动数据同步，系统授权已撤销';
+	/// zh-CN: '已关闭运动数据同步，可在系统健康应用管理权限'
+	String get revoked => '已关闭运动数据同步，可在系统健康应用管理权限';
 
 	/// zh-CN: '步数 ${steps}'
 	String steps({required Object steps}) => '步数 ${steps}';
@@ -2677,8 +2680,8 @@ class Translations$settings$health$zh_CN {
 	/// zh-CN: '已填入今日体重记录 ${kg} kg'
 	String weightFilled({required Object kg}) => '已填入今日体重记录 ${kg} kg';
 
-	/// zh-CN: '今日暂无运动数据'
-	String get noData => '今日暂无运动数据';
+	/// zh-CN: '未读到数据，请检查系统权限或稍后刷新'
+	String get noData => '未读到数据，请检查系统权限或稍后刷新';
 
 	/// zh-CN: '每日消耗目标'
 	String get burnGoal => '每日消耗目标';
@@ -2706,6 +2709,24 @@ class Translations$settings$health$zh_CN {
 
 	/// zh-CN: '请输入范围内的有效数值'
 	String get goalInvalid => '请输入范围内的有效数值';
+
+	/// zh-CN: '部分数据读取失败'
+	String get partial => '部分数据读取失败';
+
+	/// zh-CN: '重新读取'
+	String get retryRead => '重新读取';
+
+	/// zh-CN: '测量日期 ${date}'
+	String measured({required Object date}) => '测量日期 ${date}';
+
+	/// zh-CN: '将 ${kg} kg 记为今日体重并同步到当前账号？如今天已有记录，将替换体重并保留体脂率。'
+	String weightConfirm({required Object kg}) => '将 ${kg} kg 记为今日体重并同步到当前账号？如今天已有记录，将替换体重并保留体脂率。';
+
+	/// zh-CN: '登录并开启健康数据授权后可保存体重。'
+	String get weightDisabled => '登录并开启健康数据授权后可保存体重。';
+
+	/// zh-CN: '未能保存，请检查体重和授权后重试。'
+	String get weightFailed => '未能保存，请检查体重和授权后重试。';
 }
 
 // Path: settings.theme
@@ -3385,6 +3406,12 @@ class Translations$social$compose$zh_CN {
 
 	/// zh-CN: '已提交审核，暂时仅自己可见'
 	String get submittedForReview => '已提交审核，暂时仅自己可见';
+
+	/// zh-CN: '重试原稿'
+	String get retryDraft => '重试原稿';
+
+	/// zh-CN: '退出后不会保留正文和图片，请在此页重试。'
+	String get leaveDraft => '退出后不会保留正文和图片，请在此页重试。';
 }
 
 // Path: auth.login
@@ -5648,6 +5675,7 @@ extension on Translations {
 			'settings.account.logout' => '登出',
 			'settings.account.notLoggedIn' => '未登录',
 			'settings.account.login' => '登录',
+			'settings.account.signInAgain' => '账号不可用，请重新登录',
 			'settings.account.retryIdentity' => '点击重试',
 			'settings.account.avatar.edit' => '更换头像',
 			'settings.account.avatar.takePhoto' => '拍照',
@@ -5673,11 +5701,11 @@ extension on Translations {
 			'settings.privacy.blockedUsersSubtitle' => '屏蔽后不再看到对方发布的内容',
 			'settings.privacy.exportFailed' => '导出失败，请检查网络后重试',
 			'settings.privacy.exportShareFailed' => ({required Object path}) => '文件已生成，但无法打开系统分享。文件位置：${path}',
-			'settings.health.group' => '运动数据',
+			'settings.health.group' => '健康数据与权限',
 			'settings.health.sync' => '同步运动数据',
-			'settings.health.syncSubtitle' => '读取系统健康数据（Apple 健康 / Health Connect），展示今日活动消耗',
+			'settings.health.syncSubtitle' => '仅在本机预览步数、活动能量和体重。系统权限请在 Apple 健康或 Health Connect 中管理。',
 			'settings.health.consentTitle' => '开启运动数据同步？',
-			'settings.health.consentBody' => '将读取本机系统健康数据中的步数、活动能量与体重，仅用于在 App 内展示今日热量消耗与结余。\n\n数据只在本机处理和展示，不会上传到服务器。你可以随时在这里关闭，关闭后将撤销系统授权并清除已读取的数据。',
+			'settings.health.consentBody' => '允许当前账号读取本机步数、活动能量和体重用于预览？预览数据不会上传到服务器。仅当你另行确认保存时，体重才会作为账号记录同步。关闭后停止读取并清除预览。',
 			'settings.health.consentAgree' => '同意并开启',
 			'settings.health.consentDecline' => '暂不同意',
 			'settings.health.statusConnecting' => '读取中…',
@@ -5685,13 +5713,13 @@ extension on Translations {
 			'settings.health.statusDenied' => '未授权，可在系统健康设置中开启后重试',
 			'settings.health.statusUnsupported' => '当前设备不支持系统健康数据（未检测到 Health Connect / 健康服务）',
 			'settings.health.statusError' => '读取失败，请稍后重试',
-			'settings.health.revoked' => '已关闭运动数据同步，系统授权已撤销',
+			'settings.health.revoked' => '已关闭运动数据同步，可在系统健康应用管理权限',
 			'settings.health.steps' => ({required Object steps}) => '步数 ${steps}',
 			'settings.health.activeEnergy' => ({required Object kcal}) => '活动消耗 ${kcal} kcal',
 			'settings.health.latestWeight' => ({required Object kg}) => '最新体重 ${kg} kg',
 			'settings.health.fillWeight' => '填入今日体重记录',
 			'settings.health.weightFilled' => ({required Object kg}) => '已填入今日体重记录 ${kg} kg',
-			'settings.health.noData' => '今日暂无运动数据',
+			'settings.health.noData' => '未读到数据，请检查系统权限或稍后刷新',
 			'settings.health.burnGoal' => '每日消耗目标',
 			'settings.health.burnGoalValue' => ({required Object kcal}) => '${kcal} 千卡',
 			'settings.health.stepsGoal' => '每日步数目标',
@@ -5701,6 +5729,12 @@ extension on Translations {
 			'settings.health.burnGoalInputLabel' => '目标（千卡，50–5000）',
 			'settings.health.stepsGoalInputLabel' => '目标（步，500–100000）',
 			'settings.health.goalInvalid' => '请输入范围内的有效数值',
+			'settings.health.partial' => '部分数据读取失败',
+			'settings.health.retryRead' => '重新读取',
+			'settings.health.measured' => ({required Object date}) => '测量日期 ${date}',
+			'settings.health.weightConfirm' => ({required Object kg}) => '将 ${kg} kg 记为今日体重并同步到当前账号？如今天已有记录，将替换体重并保留体脂率。',
+			'settings.health.weightDisabled' => '登录并开启健康数据授权后可保存体重。',
+			'settings.health.weightFailed' => '未能保存，请检查体重和授权后重试。',
 			'settings.theme.title' => '主题',
 			'settings.theme.system' => '跟随系统',
 			'settings.theme.light' => '浅色',
@@ -5893,8 +5927,12 @@ extension on Translations {
 			'social.compose.submitForReview' => '提交审核',
 			'social.compose.photoReviewHint' => '图片帖需人工审核，通过后才会公开。',
 			'social.compose.submittedForReview' => '已提交审核，暂时仅自己可见',
+			'social.compose.retryDraft' => '重试原稿',
+			'social.compose.leaveDraft' => '退出后不会保留正文和图片，请在此页重试。',
 			'auth.login.title' => '登录',
 			'auth.login.subtitle' => '使用账号密码登录',
+			_ => null,
+		} ?? switch (path) {
 			'auth.login.phoneLabel' => '手机号',
 			'auth.login.phoneHint' => '请输入 11 位手机号',
 			'auth.login.codeLabel' => '验证码',
@@ -5904,8 +5942,6 @@ extension on Translations {
 			'auth.login.login' => '登录',
 			'auth.login.loggingIn' => '登录中…',
 			'auth.login.codeSent' => '验证码已发送，请查收',
-			_ => null,
-		} ?? switch (path) {
 			'auth.login.invalidPhone' => '请输入正确的手机号',
 			'auth.login.invalidCode' => '请输入 6 位数字验证码',
 			'auth.login.mockHint' => '本地联调环境验证码固定为 123456',

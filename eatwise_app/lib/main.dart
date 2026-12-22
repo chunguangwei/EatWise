@@ -42,6 +42,7 @@ import 'package:eatwise/features/onboarding/application/onboarding_gate.dart';
 import 'package:eatwise/features/record/application/water_reminder_planner.dart';
 import 'package:eatwise/features/record/custom_food/presentation/custom_food_providers.dart';
 import 'package:eatwise/features/record/presentation/record_providers.dart';
+import 'package:eatwise/features/reports/application/weight_log_store.dart';
 import 'package:eatwise/features/settings/application/settings_prefs_sync.dart';
 import 'package:eatwise/features/settings/application/settings_providers.dart';
 import 'package:flutter/material.dart';
@@ -213,13 +214,15 @@ final _foregroundSyncLifecycleProvider = Provider<void>((ref) {
     isLoggedIn: () => authGate.loggedIn,
     hasPending: () =>
         ref.read(healthAllowedProvider) &&
-        (ref.read(recordPendingCountProvider).value ?? 0) > 0,
+        ((ref.read(recordPendingCountProvider).value ?? 0) > 0 ||
+            ref.read(weightPendingProvider)),
     initialState:
         WidgetsBinding.instance.lifecycleState ?? AppLifecycleState.resumed,
     triggerSync: () => unawaited(ref.read(recordSyncEngineProvider).syncNow()),
   );
   WidgetsBinding.instance.addObserver(observer);
   authGate.addListener(observer.updateConditions);
+  ref.listen(weightPendingProvider, (_, _) => observer.updateConditions());
   ref.listen(recordPendingCountProvider, (_, _) => observer.updateConditions());
   ref.listen(healthAllowedProvider, (was, allowed) {
     observer.updateConditions();

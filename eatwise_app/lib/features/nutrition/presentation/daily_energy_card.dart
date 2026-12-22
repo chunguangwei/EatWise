@@ -25,7 +25,7 @@ class DailyEnergyCard extends StatelessWidget {
     final colors = Theme.of(context).extension<AppColors>()!;
     final styles = Theme.of(context).extension<AppTextStyles>()!;
     final intake = intakeKcal;
-    final difference = intake == null ? null : targetKcal - intake;
+    final difference = intake == null ? null : targetKcal - intake.round();
     return Container(
       padding: const EdgeInsets.all(AppSpacing.s4),
       decoration: AppSurfaces.card(
@@ -53,8 +53,8 @@ class DailyEnergyCard extends StatelessWidget {
             difference == null
                 ? t.empty
                 : difference >= 0
-                ? t.remaining(kcal: difference.round().toString())
-                : t.over(kcal: (-difference).round().toString()),
+                ? t.remaining(kcal: difference.toString())
+                : t.over(kcal: (-difference).toString()),
             style: styles.textBase,
           ),
           const SizedBox(height: AppSpacing.s2),

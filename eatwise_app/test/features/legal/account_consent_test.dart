@@ -43,10 +43,18 @@ void main() {
     await c
         .read(privacyConsentControllerProvider.notifier)
         .agree(healthDataGranted: true);
+    Future<void> noProfile() async {
+      for (final path in ['/users/me', '/streak', '/weight-logs']) {
+        await expectLater(dio.get<void>(path), throwsA(isA<DioException>()));
+      }
+    }
+
+    await noProfile();
     await blocked();
     await tokens.saveTokens(accessToken: 'a', refreshToken: 'r', userId: 'A');
     await c.read(authControllerProvider.notifier).restore();
     await blocked();
+    await dio.get<void>('/users/me');
     final consent = c.read(privacyConsentControllerProvider.notifier);
     await consent.setHealthDataGranted(true);
     await send();
@@ -55,6 +63,9 @@ void main() {
     await consent.setHealthDataGranted(true);
     await tokens.saveTokens(accessToken: 'b', refreshToken: 'r', userId: 'B');
     await blocked();
+    await noProfile();
+    expect(adapter.requestsTo('/users/me'), 1);
+    expect(adapter.requestsTo('/streak'), 0);
     expect(adapter.requestsTo('/sync/push'), 1);
   });
 

@@ -303,7 +303,7 @@ final class _StubHealthGateway implements HealthGateway {
       activeEnergyKcal;
 
   @override
-  Future<double?> getLatestWeightKg(DateTime now) async => null;
+  Future<WeightSample?> getLatestWeight(DateTime now) async => null;
 }
 
 /// 经 enable() 真实链路走到 ready 态的控制器（stub 网关返回固定快照）。

@@ -10,6 +10,8 @@ final class HealthTodaySummary {
     this.steps,
     this.activeEnergyKcal,
     this.latestWeightKg,
+    this.weightMeasuredAt,
+    this.partialFailure = false,
   });
 
   /// 今日累计步数。
@@ -20,6 +22,8 @@ final class HealthTodaySummary {
 
   /// 最近一次体重记录（kg；仅展示 + 一键填入体重记录，不自动入账）。
   final double? latestWeightKg;
+  final DateTime? weightMeasuredAt;
+  final bool partialFailure;
 
   bool get isEmpty =>
       steps == null && activeEnergyKcal == null && latestWeightKg == null;

@@ -1006,6 +1006,7 @@
       "logout": "Sign out",
       "notLoggedIn": "Not signed in",
       "login": "Sign in",
+      "signInAgain": "Account unavailable. Sign in again",
       "retryIdentity": "Tap to retry",
       "avatar": {
         "edit": "Change avatar",
@@ -1037,11 +1038,11 @@
       "exportShareFailed": "File created, but system sharing could not be opened. File: ${path}"
     },
     "health": {
-      "group": "Activity data",
+      "group": "Health & permissions",
       "sync": "Sync activity data",
-      "syncSubtitle": "Read system health data (Apple Health / Health Connect) to show today's activity burn",
+      "syncSubtitle": "Preview steps, active energy and weight on this device. Manage access in Apple Health or Health Connect.",
       "consentTitle": "Turn on activity data sync?",
-      "consentBody": "EatWise will read steps, active energy and weight from your device's health app, only to show today's burn and energy balance in the app.\n\nData is processed and shown on this device only — it is never uploaded to our servers. You can turn this off anytime; doing so revokes the system permission and clears the data already read.",
+      "consentBody": "Allow this account to preview steps, active energy and weight on this device? Previews stay on device. Only a weight you confirm and save will sync as an account entry. Turning this off stops reading and clears the preview.",
       "consentAgree": "Agree & turn on",
       "consentDecline": "Not now",
       "statusConnecting": "Reading…",
@@ -1049,13 +1050,13 @@
       "statusDenied": "Not authorized — enable it in the system health settings and retry",
       "statusUnsupported": "System health data unavailable on this device (Health Connect not found)",
       "statusError": "Read failed — please try again later",
-      "revoked": "Activity data sync off — system permission revoked",
+      "revoked": "Activity sync off. Manage permissions in your health app.",
       "steps": "Steps ${steps}",
       "activeEnergy": "Active burn ${kcal} kcal",
       "latestWeight": "Latest weight ${kg} kg",
       "fillWeight": "Fill into today's weight log",
       "weightFilled": "Added to today's weight log: ${kg} kg",
-      "noData": "No activity data yet today",
+      "noData": "No data available. Check permissions or refresh later.",
       "burnGoal": "Daily burn goal",
       "burnGoalValue": "${kcal} kcal",
       "stepsGoal": "Daily steps goal",
@@ -1064,7 +1065,13 @@
       "stepsGoalDialogTitle": "Set daily steps goal",
       "burnGoalInputLabel": "Goal (kcal, 50–5000)",
       "stepsGoalInputLabel": "Goal (steps, 500–100000)",
-      "goalInvalid": "Enter a valid number within the range"
+      "goalInvalid": "Enter a valid number within the range",
+      "partial": "Some data could not be read",
+      "retryRead": "Refresh data",
+      "measured": "Measured ${date}",
+      "weightConfirm": "Save ${kg} kg for today and sync to this account? This replaces today’s weight and keeps any body fat entry.",
+      "weightDisabled": "Sign in and enable account health sync to save weight.",
+      "weightFailed": "Could not save. Check weight and permissions and retry."
     },
     "theme": {
       "title": "Theme",
@@ -1294,7 +1301,9 @@
       "pickAvatar": "Pick an avatar",
       "submitForReview": "Submit for review",
       "photoReviewHint": "Photo posts are reviewed before they become public.",
-      "submittedForReview": "Submitted for review. Only you can see it for now."
+      "submittedForReview": "Submitted for review. Only you can see it for now.",
+      "retryDraft": "Retry original post",
+      "leaveDraft": "Text and photos are discarded on exit. Retry here."
     }
   },
   "auth": {
