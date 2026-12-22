@@ -432,7 +432,7 @@ class _FoodDetailSheetState extends ConsumerState<FoodDetailSheet> {
                   _PreviewChip(
                     text:
                         '${s.nutritionKcal} '
-                        '${(food.kcalPer100g * preview).round()} '
+                        '${formatEntryKcal(food.kcalPer100g * preview)} '
                         '${s.kcalUnit}',
                   ),
                   _PreviewChip(

@@ -10,6 +10,7 @@ import 'package:eatwise/core/widgets/glass.dart';
 import 'package:eatwise/features/record/custom_food/presentation/custom_food_strings.dart';
 import 'package:eatwise/features/record/domain/meal_type.dart';
 import 'package:eatwise/features/record/domain/placeholder_food.dart';
+import 'package:eatwise/features/record/domain/record_models.dart';
 import 'package:eatwise/features/record/presentation/food_entry_edit_sheet.dart';
 import 'package:eatwise/features/record/presentation/meal_type_chips.dart';
 import 'package:eatwise/features/record/presentation/record_providers.dart';
@@ -63,7 +64,7 @@ class TodayMealList extends ConsumerWidget {
                 ),
               ),
               Text(
-                '${group.items.fold<double>(0, (sum, entry) => sum + entry.kcal).round()} ${t.record.nutrition.kcalUnit}',
+                '${formatEntryKcal(group.items.fold<double>(0, (sum, entry) => sum + entry.kcal))} ${t.record.nutrition.kcalUnit}',
                 style: textStyles.textSm.copyWith(color: colors.textSecondary),
               ),
             ],
@@ -189,7 +190,7 @@ class _EntryRow extends ConsumerWidget {
       ],
     );
     final energy = Text(
-      '${entry.kcal.round()} ${t.record.nutrition.kcalUnit}',
+      '${formatEntryKcal(entry.kcal)} ${t.record.nutrition.kcalUnit}',
       style: textStyles.textSm.copyWith(
         color: colors.textPrimary,
         fontWeight: FontWeight.w600,

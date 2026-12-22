@@ -85,6 +85,8 @@ class _RecordPageState extends ConsumerState<RecordPage> {
   int _stepCount = 0;
 
   final _recent = <_Recent>[];
+  // Keep the confirmation slot while typing, but never extend undo.
+  _Recent? _expiredConfirmation;
   final _drafts = <String, _Portion>{};
   MealType? _continueMeal;
   final _pending = <int>{};
@@ -156,7 +158,11 @@ class _RecordPageState extends ConsumerState<RecordPage> {
     super.initState();
     // 输入代际与 controller 同步推进，旧异步收尾不得清空更新的搜索。
     _searchFocusNode.addListener(() {
-      if (mounted) setState(() {});
+      if (mounted) {
+        setState(() {
+          if (!_searchFocusNode.hasFocus) _expiredConfirmation = null;
+        });
+      }
     });
     _searchController.addListener(() {
       _searchRevision++;
@@ -361,9 +367,18 @@ class _RecordPageState extends ConsumerState<RecordPage> {
     }
   }
 
-  void _dismissUndo(_Recent item) {
+  void _dismissUndo(_Recent item, {bool expired = false}) {
     item.timer.cancel();
-    if (mounted) setState(() => _recent.remove(item));
+    if (mounted) {
+      setState(() {
+        if (_recent.remove(item) &&
+            expired &&
+            _recent.isEmpty &&
+            _searchFocusNode.hasFocus) {
+          _expiredConfirmation = item;
+        }
+      });
+    }
   }
 
   int? _failedDraftRevision;
@@ -504,9 +519,12 @@ class _RecordPageState extends ConsumerState<RecordPage> {
       amount: amountText,
       id: entry.localId,
       savedAt: DateTime.now().millisecondsSinceEpoch,
-      timer: Timer(repo.undoWindow, () => _dismissUndo(item)),
+      timer: Timer(repo.undoWindow, () => _dismissUndo(item, expired: true)),
     );
-    setState(() => _recent.add(item));
+    setState(() {
+      _expiredConfirmation = null;
+      _recent.add(item);
+    });
   }
 
   String _label(_Recent item) {
@@ -629,6 +647,7 @@ class _RecordPageState extends ConsumerState<RecordPage> {
         item.timer.cancel();
       }
       _recent.clear();
+      _expiredConfirmation = null;
       _drafts.clear();
       _continueMeal = null;
       _draftRevision++;
@@ -710,7 +729,7 @@ class _RecordPageState extends ConsumerState<RecordPage> {
                 selected != null &&
                 constraints.maxHeight < 260 &&
                 constraints.maxWidth >= 480;
-            final latest = _recent.lastOrNull;
+            final latest = _recent.lastOrNull ?? _expiredConfirmation;
             final undoVisible =
                 latest != null &&
                 (!keyboardVisible ||
@@ -872,17 +891,23 @@ class _RecordPageState extends ConsumerState<RecordPage> {
                                 ),
                               ),
                             ),
-                            if (_recent.length > 1)
-                              IconButton(
-                                tooltip: t.record.page.recent,
-                                onPressed: _pickUndo,
-                                icon: const Icon(Icons.history),
+                            if (_recent.isEmpty)
+                              const SizedBox(height: 48)
+                            else ...[
+                              if (_recent.length > 1)
+                                IconButton(
+                                  tooltip: t.record.page.recent,
+                                  onPressed: _pickUndo,
+                                  icon: const Icon(Icons.history),
+                                ),
+                              TextButton(
+                                onPressed: () => _undo(latest),
+                                child: Text(s.toastUndo),
                               ),
-                            TextButton(
-                              onPressed: () => _undo(latest),
-                              child: Text(s.toastUndo),
-                            ),
-                            CloseButton(onPressed: () => _dismissUndo(latest)),
+                              CloseButton(
+                                onPressed: () => _dismissUndo(latest),
+                              ),
+                            ],
                           ],
                         ),
                       ),
@@ -1652,7 +1677,8 @@ class _SelectedFoodCard extends ConsumerWidget {
                       children: <Widget>[
                         _NutritionChip(
                           label: s.nutritionKcal,
-                          value: '${nutrition.kcal.round()} ${s.kcalUnit}',
+                          value:
+                              '${formatEntryKcal(nutrition.kcal)} ${s.kcalUnit}',
                         ),
                         _NutritionChip(
                           label: s.nutritionProtein,

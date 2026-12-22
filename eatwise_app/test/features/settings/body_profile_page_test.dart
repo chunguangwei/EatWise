@@ -71,6 +71,7 @@ void main() {
   }) async {
     await SharedPreferencesPrivacyConsentStore(
       prefs,
+      userId: loggedIn ? 'u1' : 'anonymous',
     ).agree(healthDataGranted: allowed);
     tester.view.physicalSize = const Size(1170, 2532);
     tester.view.devicePixelRatio = 3;

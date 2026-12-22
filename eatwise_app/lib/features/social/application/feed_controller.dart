@@ -100,7 +100,8 @@ final class PublishRejected extends PublishResult {
 }
 
 final class PublishFailed extends PublishResult {
-  const PublishFailed();
+  const PublishFailed({this.unconfirmed = false});
+  final bool unconfirmed;
 }
 
 /// 社区接口 Provider（测试 override 为桩实现）。
@@ -176,7 +177,7 @@ final class FeedController extends Notifier<FeedState> {
       );
     } on ApiException catch (e) {
       if (!_isCurrent(context) || request != _refreshId) return;
-      state = state.status == FeedStatus.ready
+      state = state.status == FeedStatus.ready && state.items.isNotEmpty
           ? state.copyWith(error: e)
           : FeedState(status: FeedStatus.error, error: e);
     }
@@ -343,19 +344,22 @@ final class FeedController extends Notifier<FeedState> {
       );
       return PublishOk(created);
     } on BusinessApiException catch (e) {
-      if (!_isCurrent(context)) return const PublishFailed();
+      if (!_isCurrent(context)) return const PublishFailed(unconfirmed: true);
       rollback();
       if (e.code == 'POST_CONTENT_REJECTED') {
         return PublishRejected(e.message);
       }
-      return const PublishFailed();
-    } on ApiException {
-      if (!_isCurrent(context)) return const PublishFailed();
-      rollback();
-      return const PublishFailed();
+      return PublishFailed(
+        unconfirmed: e.httpStatus >= 500 || e.httpStatus == 408,
+      );
+    } on ApiException catch (e) {
+      if (_isCurrent(context)) rollback();
+      return PublishFailed(
+        unconfirmed: e is NetworkApiException || e is TimeoutApiException,
+      );
     } on Object {
       if (_isCurrent(context)) rollback();
-      return const PublishFailed();
+      return const PublishFailed(unconfirmed: true);
     }
   }
 

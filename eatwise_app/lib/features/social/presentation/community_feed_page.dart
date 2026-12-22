@@ -21,6 +21,12 @@ class CommunityFeedPage extends ConsumerStatefulWidget {
 }
 
 class _CommunityFeedPageState extends ConsumerState<CommunityFeedPage> {
+  Future<void>? _refreshing;
+  Future<void> _refresh() => _refreshing ??= ref
+      .read(feedControllerProvider.notifier)
+      .refresh()
+      .whenComplete(() => _refreshing = null);
+
   String? _selectedId;
   bool _wasSplit = false;
   String? _anchor;
@@ -92,10 +98,10 @@ class _CommunityFeedPageState extends ConsumerState<CommunityFeedPage> {
         backgroundColor: colors.bgPrimary,
         title: Text(t.social.feed.title, style: textStyles.textXl),
         actions: [
-          if (feed.status == FeedStatus.ready && feed.items.isEmpty)
+          if (feed.status == FeedStatus.ready)
             IconButton(
               tooltip: t.common.action.retry,
-              onPressed: ref.read(feedControllerProvider.notifier).refresh,
+              onPressed: _refresh,
               icon: const Icon(Icons.refresh),
             ),
           Padding(
@@ -198,7 +204,7 @@ class _CommunityFeedPageState extends ConsumerState<CommunityFeedPage> {
               ? null
               : apiErrorDisplayMessage(t, feed.error!),
           ctaLabel: t.common.action.retry,
-          onCta: () => ref.read(feedControllerProvider.notifier).refresh(),
+          onCta: _refresh,
         );
       case FeedStatus.ready:
         if (feed.items.isEmpty) {
@@ -214,15 +220,14 @@ class _CommunityFeedPageState extends ConsumerState<CommunityFeedPage> {
           children: [
             if (feed.error != null)
               TextButton.icon(
-                onPressed: ref.read(feedControllerProvider.notifier).refresh,
+                onPressed: _refresh,
                 icon: const Icon(Icons.refresh),
                 label: Text(t.social.feed.refreshFailed),
               ),
             Expanded(
               child: RefreshIndicator(
                 color: colors.brandPrimary,
-                onRefresh: () =>
-                    ref.read(feedControllerProvider.notifier).refresh(),
+                onRefresh: _refresh,
                 child: ListView.builder(
                   controller: _scroll,
                   physics: const AlwaysScrollableScrollPhysics(),

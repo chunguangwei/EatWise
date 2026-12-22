@@ -215,14 +215,17 @@ void main() {
     await unmount(tester);
   });
 
-  testWidgets('发布网络失败：通用失败提示，不返回', (tester) async {
+  testWidgets('回执未知时保留草稿，继续编辑清除旧提示', (tester) async {
     api.createError = networkException;
     await pumpCompose(tester);
     await tester.enterText(find.byType(TextField), '正常打卡');
     await tester.tap(find.text('发布'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
-    expect(find.text('发布失败，请稍后重试'), findsOneWidget);
+    expect(find.text('发布结果待确认，请联网后用原稿重试，避免重复发布。'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), '新内容');
+    await tester.pump();
+    expect(find.textContaining('发布结果待确认'), findsNothing);
     await unmount(tester);
   });
 
@@ -337,7 +340,7 @@ void main() {
           .onPressed,
       isNotNull,
     );
-    expect(find.text('发布失败，请稍后重试'), findsOneWidget);
+    expect(find.text('发布结果待确认，请联网后用原稿重试，避免重复发布。'), findsOneWidget);
     await unmount(tester);
   });
 
@@ -394,7 +397,7 @@ void main() {
       tester.widget<TextField>(find.byType(TextField)).controller!.text,
       '保留图文稿',
     );
-    expect(find.text('发布失败，请稍后重试'), findsOneWidget);
+    expect(find.text('发布结果待确认，请联网后用原稿重试，避免重复发布。'), findsOneWidget);
     await unmount(tester);
   });
 
@@ -406,7 +409,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
     expect(tester.takeException(), isNull);
-    expect(find.text('发布失败，请稍后重试'), findsOneWidget);
+    expect(find.text('发布结果待确认，请联网后用原稿重试，避免重复发布。'), findsOneWidget);
     expect(
       tester.widget<TextField>(find.byType(TextField)).controller!.text,
       '异常后保留稿件',

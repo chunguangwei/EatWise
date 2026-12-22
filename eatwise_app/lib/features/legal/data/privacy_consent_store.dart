@@ -29,10 +29,15 @@ abstract interface class PrivacyConsentStore {
 /// SharedPreferences 实现（生产）。
 final class SharedPreferencesPrivacyConsentStore
     implements PrivacyConsentStore {
-  SharedPreferencesPrivacyConsentStore(this._prefs);
+  SharedPreferencesPrivacyConsentStore(
+    this._prefs, {
+    String userId = 'anonymous',
+  }) : _keyHealthData =
+           'privacy.healthDataGranted.${PrivacyConsentStore.currentPolicyVersion}.$userId';
 
   static const String _keyVersion = 'privacy.agreedVersion';
-  static const String _keyHealthData = 'privacy.healthDataGranted';
+  // Legacy device-wide consent has no provable owner. Never inherit it.
+  final String _keyHealthData;
   static const String _keyAgreedAt = 'privacy.agreedAtEpochSec';
 
   final SharedPreferences _prefs;

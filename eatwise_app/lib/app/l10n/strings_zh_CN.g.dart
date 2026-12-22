@@ -2590,11 +2590,11 @@ class Translations$settings$privacy$zh_CN {
 	/// zh-CN: '健康数据授权'
 	String get healthData => '健康数据授权';
 
-	/// zh-CN: '身高体重、饮食/断食记录等敏感个人信息处理'
-	String get healthDataSubtitle => '身高体重、饮食/断食记录等敏感个人信息处理';
+	/// zh-CN: '开启后会同步当前账号的身体档案及待上传的饮食、断食等历史记录。关闭后停止同步，保留本机记录。'
+	String get healthDataSubtitle => '开启后会同步当前账号的身体档案及待上传的饮食、断食等历史记录。关闭后停止同步，保留本机记录。';
 
-	/// zh-CN: '已撤回健康数据授权，营养目标将使用默认值'
-	String get healthDataRevoked => '已撤回健康数据授权，营养目标将使用默认值';
+	/// zh-CN: '已撤回健康数据授权，停止同步并保留本机记录'
+	String get healthDataRevoked => '已撤回健康数据授权，停止同步并保留本机记录';
 
 	/// zh-CN: '数据分析授权'
 	String get analytics => '数据分析授权';
@@ -3080,8 +3080,8 @@ class Translations$legal$consent$zh_CN {
 	/// zh-CN: '健康数据单独同意（可选）'
 	String get healthTitle => '健康数据单独同意（可选）';
 
-	/// zh-CN: '你的身高、体重、年龄、性别及饮食、断食记录属于敏感个人信息。单独同意后，我们将其用于计算个性化营养目标与反馈，存储于美国。你可以拒绝（营养目标将使用默认值），拒绝不影响基础记录功能。'
-	String get healthBody => '你的身高、体重、年龄、性别及饮食、断食记录属于敏感个人信息。单独同意后，我们将其用于计算个性化营养目标与反馈，存储于美国。你可以拒绝（营养目标将使用默认值），拒绝不影响基础记录功能。';
+	/// zh-CN: '你的身高、体重、年龄、性别及饮食、断食记录属于敏感个人信息。单独同意后，我们将其用于计算个性化营养目标与反馈，存储于美国。你可以拒绝（营养目标将使用默认值），拒绝不影响基础记录功能。 授权仅限当前账号，访客授权不延续到登录后。开启后会同步该账号待上传的历史记录。'
+	String get healthBody => '你的身高、体重、年龄、性别及饮食、断食记录属于敏感个人信息。单独同意后，我们将其用于计算个性化营养目标与反馈，存储于美国。你可以拒绝（营养目标将使用默认值），拒绝不影响基础记录功能。 授权仅限当前账号，访客授权不延续到登录后。开启后会同步该账号待上传的历史记录。';
 
 	/// zh-CN: '免责提示：本应用内容仅为健康生活方式的一般性参考，不构成医疗建议、诊断或治疗。'
 	String get disclaimerSummary => '免责提示：本应用内容仅为健康生活方式的一般性参考，不构成医疗建议、诊断或治疗。';
@@ -3343,6 +3343,9 @@ class Translations$social$compose$zh_CN {
 
 	/// zh-CN: '发布'
 	String get publish => '发布';
+
+	/// zh-CN: '发布结果待确认，请联网后用原稿重试，避免重复发布。'
+	String get publishUnconfirmed => '发布结果待确认，请联网后用原稿重试，避免重复发布。';
 
 	/// zh-CN: '发布失败，请稍后重试'
 	String get publishFailed => '发布失败，请稍后重试';
@@ -5662,8 +5665,8 @@ extension on Translations {
 			'settings.privacy.allowHealth' => '同意使用健康数据',
 			'settings.privacy.localOnly' => '已保存在本机，点此授权同步健康数据',
 			'settings.privacy.healthData' => '健康数据授权',
-			'settings.privacy.healthDataSubtitle' => '身高体重、饮食/断食记录等敏感个人信息处理',
-			'settings.privacy.healthDataRevoked' => '已撤回健康数据授权，营养目标将使用默认值',
+			'settings.privacy.healthDataSubtitle' => '开启后会同步当前账号的身体档案及待上传的饮食、断食等历史记录。关闭后停止同步，保留本机记录。',
+			'settings.privacy.healthDataRevoked' => '已撤回健康数据授权，停止同步并保留本机记录',
 			'settings.privacy.analytics' => '数据分析授权',
 			'settings.privacy.analyticsSubtitle' => '匿名行为统计，帮助我们改进产品，不含健康数据',
 			'settings.privacy.blockedUsers' => '已屏蔽用户',
@@ -5806,7 +5809,7 @@ extension on Translations {
 			'legal.consent.summary' => '我们会按照《隐私政策》收集和使用你的信息，用于提供断食计时、饮食记录与营养反馈等核心功能；数据存储于美国并加密传输。请阅读并确认以下授权：',
 			'legal.consent.agreeMain' => '我已阅读并同意《用户协议》与《隐私政策》',
 			'legal.consent.healthTitle' => '健康数据单独同意（可选）',
-			'legal.consent.healthBody' => '你的身高、体重、年龄、性别及饮食、断食记录属于敏感个人信息。单独同意后，我们将其用于计算个性化营养目标与反馈，存储于美国。你可以拒绝（营养目标将使用默认值），拒绝不影响基础记录功能。',
+			'legal.consent.healthBody' => '你的身高、体重、年龄、性别及饮食、断食记录属于敏感个人信息。单独同意后，我们将其用于计算个性化营养目标与反馈，存储于美国。你可以拒绝（营养目标将使用默认值），拒绝不影响基础记录功能。 授权仅限当前账号，访客授权不延续到登录后。开启后会同步该账号待上传的历史记录。',
 			'legal.consent.disclaimerSummary' => '免责提示：本应用内容仅为健康生活方式的一般性参考，不构成医疗建议、诊断或治疗。',
 			'legal.consent.specialGroupsEntry' => '查看不适宜断食人群提示',
 			'legal.consent.viewPrivacyPolicy' => '查看《隐私政策》全文',
@@ -5876,6 +5879,7 @@ extension on Translations {
 			'social.compose.streakBadge' => ({required Object days}) => '当前连续 ${days} 天 🔥',
 			'social.compose.noStreak' => '完成今天的断食，打卡就会带上连胜徽章哦',
 			'social.compose.publish' => '发布',
+			'social.compose.publishUnconfirmed' => '发布结果待确认，请联网后用原稿重试，避免重复发布。',
 			'social.compose.publishFailed' => '发布失败，请稍后重试',
 			'social.compose.emptyText' => '先写点什么吧',
 			'social.compose.polish' => 'AI 润色',
@@ -5900,9 +5904,9 @@ extension on Translations {
 			'auth.login.login' => '登录',
 			'auth.login.loggingIn' => '登录中…',
 			'auth.login.codeSent' => '验证码已发送，请查收',
-			'auth.login.invalidPhone' => '请输入正确的手机号',
 			_ => null,
 		} ?? switch (path) {
+			'auth.login.invalidPhone' => '请输入正确的手机号',
 			'auth.login.invalidCode' => '请输入 6 位数字验证码',
 			'auth.login.mockHint' => '本地联调环境验证码固定为 123456',
 			'auth.login.usernameLabel' => '用户名',

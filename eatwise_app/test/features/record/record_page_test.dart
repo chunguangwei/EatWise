@@ -352,6 +352,15 @@ void main() {
     await settleUi(tester);
   });
 
+  test('128 克米饭与服务端同步前后均为 148.5 千卡', () async {
+    final food = (await db.select(db.foods).get()).firstWhere(
+      (f) => f.nameZh == '白米饭',
+    );
+    final shot = NutritionSnapshot.forAmount(food, 128);
+    expect(shot.kcal, 148.5);
+    expect(formatEntryKcal(shot.kcal), '148.5');
+    expect(formatEntryKcal(shot.kcal * 2), '297');
+  });
   testWidgets('主流程：搜索 → 份量重算 → 确认入账 → 撤销撤回', (tester) async {
     await pumpPage(tester);
 
@@ -993,7 +1002,24 @@ void main() {
           .hasFocus,
       isTrue,
     );
+    tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+    await tester.pumpAndSettle();
     tester.testTextInput.enterText('鸡蛋');
+    await tester.pumpAndSettle();
+    final egg = find.widgetWithText(ListTile, '鸡蛋');
+    final before = tester.getTopLeft(egg);
+    final editor = tester.state<EditableTextState>(
+      find.byType(EditableText).first,
+    );
+    await tester.pump(const Duration(seconds: 11));
+    await tester.pumpAndSettle();
+    expect(tester.getTopLeft(egg), before);
+    expect(editor.widget.focusNode.hasFocus, isTrue);
+    expect(
+      tester.state<EditableTextState>(find.byType(EditableText).first),
+      same(editor),
+    );
+    tester.view.viewInsets = FakeViewPadding.zero;
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(ListTile, '鸡蛋'));
     await tester.pumpAndSettle();

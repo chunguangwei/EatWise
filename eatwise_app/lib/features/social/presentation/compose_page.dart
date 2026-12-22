@@ -14,6 +14,7 @@ import 'package:eatwise/features/record/recognition/data/photo_picker_gateway.da
 import 'package:eatwise/features/social/application/feed_controller.dart';
 import 'package:eatwise/features/social/application/post_polish_providers.dart';
 import 'package:eatwise/features/social/application/post_polish_service.dart';
+import 'package:eatwise/features/social/data/post_retry_store.dart';
 import 'package:eatwise/features/social/domain/social_avatars.dart';
 import 'package:eatwise/features/streak/application/streak_controller.dart';
 import 'package:flutter/material.dart';
@@ -38,8 +39,6 @@ class ComposePage extends ConsumerStatefulWidget {
 }
 
 class _ComposePageState extends ConsumerState<ComposePage> {
-  // One key per submitted payload for the lifetime of this draft.
-  final _requests = <(String, String, String?, bool, int?), String>{};
   String? _failure;
   static const int maxChars = 500;
 
@@ -81,6 +80,7 @@ class _ComposePageState extends ConsumerState<ComposePage> {
           .pick(PhotoSource.gallery);
       if (bytes == null || !mounted || _submitting) return;
       setState(() {
+        _failure = null;
         _photo = bytes;
         _photoUrl = null;
       });
@@ -95,6 +95,7 @@ class _ComposePageState extends ConsumerState<ComposePage> {
     if (_submitting) return;
     final seq = ++_uploadSeq;
     setState(() {
+      _failure = null;
       _uploading = true;
       _uploadError = null;
     });
@@ -153,6 +154,7 @@ class _ComposePageState extends ConsumerState<ComposePage> {
       case PostPolishOk(:final text):
         setState(() {
           _prePolishText = _controller.text;
+          _failure = null;
           _controller.value = TextEditingValue(
             text: text,
             selection: TextSelection.collapsed(offset: text.length),
@@ -185,6 +187,7 @@ class _ComposePageState extends ConsumerState<ComposePage> {
     if (original == null) return;
     setState(() {
       _prePolishText = null;
+      _failure = null;
       _controller.value = TextEditingValue(
         text: original,
         selection: TextSelection.collapsed(offset: original.length),
@@ -245,24 +248,49 @@ class _ComposePageState extends ConsumerState<ComposePage> {
         // preserve the original photo and upload retry controls in the draft.
       }
       if (ref.read(authUserIdProvider) != uid) return;
-      final key = _requests.putIfAbsent((
-        uid,
-        text,
-        imageUrl,
-        anonymous,
-        avatarId,
-      ), newClientRequestId);
+      final retries = ref.read(postRetryStoreProvider);
+      final PostAttempt attempt;
+      try {
+        attempt = await retries.prepare(
+          uid: uid,
+          text: text,
+          anonymous: anonymous,
+          avatarId: avatarId,
+          imageUrl: imageUrl,
+          photo: _photo,
+        );
+      } on Object {
+        _failure = t.social.compose.publishFailed;
+        return;
+      }
+      if (!mounted ||
+          route?.isCurrent == false ||
+          ref.read(authUserIdProvider) != uid) {
+        return;
+      }
+      final url = attempt.imageUrl;
       final result = await ref
           .read(feedControllerProvider.notifier)
           .publish(
-            clientRequestId: key,
+            clientRequestId: attempt.id,
             text: text,
-            imageUrls: imageUrl == null ? const <String>[] : <String>[imageUrl],
+            imageUrls: url == null ? const <String>[] : <String>[url],
             streakDays: streakDays > 0 ? streakDays : null,
             anonymous: anonymous,
             avatarId: avatarId,
           );
-      if (!mounted || route?.isCurrent == false) return;
+      if (result is! PublishFailed || !result.unconfirmed) {
+        try {
+          await retries.resolve(attempt);
+        } on Object {
+          // A confirmed response remains authoritative if cleanup fails.
+        }
+      }
+      if (!mounted ||
+          route?.isCurrent == false ||
+          ref.read(authUserIdProvider) != uid) {
+        return;
+      }
       switch (result) {
         case PublishOk(:final post):
           navigator.pop();
@@ -273,8 +301,10 @@ class _ComposePageState extends ConsumerState<ComposePage> {
           }
         case PublishRejected(:final message):
           _failure = message;
-        case PublishFailed():
-          _failure = t.social.compose.publishFailed;
+        case PublishFailed(:final unconfirmed):
+          _failure = unconfirmed
+              ? t.social.compose.publishUnconfirmed
+              : t.social.compose.publishFailed;
       }
     } finally {
       if (mounted) setState(() => _submitting = false);
@@ -342,6 +372,7 @@ class _ComposePageState extends ConsumerState<ComposePage> {
                     : () => setState(() {
                         // 递增代际作废在途上传，已上传的图不回收（帖子里可复用）。
                         _uploadSeq++;
+                        _failure = null;
                         _photo = null;
                         _photoUrl = null;
                         _uploading = false;
@@ -386,7 +417,12 @@ class _ComposePageState extends ConsumerState<ComposePage> {
       children: <Widget>[
         SwitchListTile.adaptive(
           value: _anonymous,
-          onChanged: _submitting ? null : (v) => setState(() => _anonymous = v),
+          onChanged: _submitting
+              ? null
+              : (v) => setState(() {
+                  _failure = null;
+                  _anonymous = v;
+                }),
           title: Text(t.social.compose.anonymous, style: textStyles.textBase),
           subtitle: Text(
             t.social.feed.anonymousPoster,
@@ -417,7 +453,10 @@ class _ComposePageState extends ConsumerState<ComposePage> {
                       child: InkWell(
                         onTap: _submitting
                             ? null
-                            : () => setState(() => _avatarId = i),
+                            : () => setState(() {
+                                _failure = null;
+                                _avatarId = i;
+                              }),
                         customBorder: const CircleBorder(),
                         child: CircleAvatar(
                           radius: 22,
@@ -538,6 +577,7 @@ class _ComposePageState extends ConsumerState<ComposePage> {
                             FocusManager.instance.primaryFocus?.unfocus(),
                         // 任何编辑作废润色前快照（撤销入口随之消失，不会覆盖新文字）。
                         onChanged: (_) {
+                          _failure = null;
                           _textRevision++;
                           if (_prePolishText != null) _prePolishText = null;
                           setState(() {});

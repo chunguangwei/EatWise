@@ -75,6 +75,10 @@ class _PostCardState extends ConsumerState<PostCard> {
     // 匿名帖对他人显示「匿名伙伴」（服务端已抹除昵称，这里再兜一层）；
     // 作者本人保留真实昵称，便于在流里认出自己的匿名帖。
     final nickname = postName(t, post);
+    final showTag =
+        !post.anonymous &&
+        (post.authorNickname?.trim().isEmpty ?? true) &&
+        (post.authorId?.isNotEmpty ?? false);
     final ownAvatar =
         post.isAuthor &&
             !post.anonymous &&
@@ -147,11 +151,16 @@ class _PostCardState extends ConsumerState<PostCard> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: <Widget>[
                       Text(
-                        nickname,
+                        showTag ? t.social.feed.anonymous : nickname,
                         style: textStyles.textBase,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
+                      if (showTag)
+                        Text(
+                          nickname.split(' · ').last,
+                          style: textStyles.textSm,
+                        ),
                       Text(
                         post.isAuthor &&
                                 post.anonymous &&

@@ -3,6 +3,8 @@ import 'package:eatwise/core/network/api_exception.dart';
 import 'package:eatwise/core/network/session_lease.dart';
 import 'package:eatwise/core/network/token_store.dart';
 
+const requestUserIdKey = 'eatwise.authenticatedUserId';
+
 /// 认证拦截器（契约 §1.2 / 规格 §7.1）：
 ///
 /// - onRequest：仅对当前 API 同源请求注入 `Authorization: Bearer <accessToken>`；
@@ -98,6 +100,7 @@ final class AuthInterceptor extends Interceptor {
         handler.reject(_sessionChanged(options));
         return;
       }
+      options.extra[requestUserIdKey] = snapshot.userId;
       final token = snapshot.accessToken;
       options.headers.remove('Authorization');
       if (token != null && token.isNotEmpty) {

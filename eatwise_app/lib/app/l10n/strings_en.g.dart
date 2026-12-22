@@ -1421,8 +1421,8 @@ class _Translations$settings$privacy$en extends Translations$settings$privacy$zh
 	@override String get allowHealth => 'Allow health data use';
 	@override String get localOnly => 'Saved on device · Allow health data sync';
 	@override String get healthData => 'Health data consent';
-	@override String get healthDataSubtitle => 'Processing of sensitive personal info such as height/weight and meal/fasting records';
-	@override String get healthDataRevoked => 'Health data consent withdrawn — nutrition targets will use defaults';
+	@override String get healthDataSubtitle => 'Turning this on syncs this account’s profile and pending meal and fasting history. Turning it off stops sync and keeps local records.';
+	@override String get healthDataRevoked => 'Health consent withdrawn. Sync stopped, local records kept.';
 	@override String get analytics => 'Analytics consent';
 	@override String get analyticsSubtitle => 'Anonymous usage stats that help us improve — no health data included';
 	@override String get blockedUsers => 'Blocked users';
@@ -1645,7 +1645,7 @@ class _Translations$legal$consent$en extends Translations$legal$consent$zh_CN {
 	@override String get summary => 'We collect and use your information per the Privacy Policy to provide fasting timers, diet logging and nutrition feedback. Data is stored in the United States with encrypted transmission. Please review and confirm the following consents:';
 	@override String get agreeMain => 'I have read and agree to the Terms of Service and Privacy Policy';
 	@override String get healthTitle => 'Separate consent for health data (optional)';
-	@override String get healthBody => 'Your height, weight, age, gender, diet and fasting records are sensitive personal information. With your separate consent we use them to compute personalized nutrition goals and feedback, stored in the United States. You may decline (default goals will be used) without affecting basic logging.';
+	@override String get healthBody => 'Your height, weight, age, gender, diet and fasting records are sensitive personal information. With your separate consent we use them to compute personalized nutrition goals and feedback, stored in the United States. You may decline (default goals will be used) without affecting basic logging. Consent applies only to this account. Guest consent does not carry over after sign-in. Enabling sync includes pending records.';
 	@override String get disclaimerSummary => 'Note: EatWise content is general healthy-lifestyle reference only — not medical advice, diagnosis, or treatment.';
 	@override String get specialGroupsEntry => 'See who should not fast';
 	@override String get viewPrivacyPolicy => 'Read the full Privacy Policy';
@@ -1769,6 +1769,7 @@ class _Translations$social$compose$en extends Translations$social$compose$zh_CN 
 	@override String streakBadge({required Object days}) => 'Current streak: ${days} days 🔥';
 	@override String get noStreak => 'Finish today\'s fast and your check-in will carry the streak badge';
 	@override String get publish => 'Post';
+	@override String get publishUnconfirmed => 'Post status unknown. Reconnect and retry the unchanged draft to avoid duplicates.';
 	@override String get publishFailed => 'Couldn\'t post. Please try again.';
 	@override String get emptyText => 'Write something first';
 	@override String get polish => 'AI polish';
@@ -3414,8 +3415,8 @@ extension on TranslationsEn {
 			'settings.privacy.allowHealth' => 'Allow health data use',
 			'settings.privacy.localOnly' => 'Saved on device · Allow health data sync',
 			'settings.privacy.healthData' => 'Health data consent',
-			'settings.privacy.healthDataSubtitle' => 'Processing of sensitive personal info such as height/weight and meal/fasting records',
-			'settings.privacy.healthDataRevoked' => 'Health data consent withdrawn — nutrition targets will use defaults',
+			'settings.privacy.healthDataSubtitle' => 'Turning this on syncs this account’s profile and pending meal and fasting history. Turning it off stops sync and keeps local records.',
+			'settings.privacy.healthDataRevoked' => 'Health consent withdrawn. Sync stopped, local records kept.',
 			'settings.privacy.analytics' => 'Analytics consent',
 			'settings.privacy.analyticsSubtitle' => 'Anonymous usage stats that help us improve — no health data included',
 			'settings.privacy.blockedUsers' => 'Blocked users',
@@ -3558,7 +3559,7 @@ extension on TranslationsEn {
 			'legal.consent.summary' => 'We collect and use your information per the Privacy Policy to provide fasting timers, diet logging and nutrition feedback. Data is stored in the United States with encrypted transmission. Please review and confirm the following consents:',
 			'legal.consent.agreeMain' => 'I have read and agree to the Terms of Service and Privacy Policy',
 			'legal.consent.healthTitle' => 'Separate consent for health data (optional)',
-			'legal.consent.healthBody' => 'Your height, weight, age, gender, diet and fasting records are sensitive personal information. With your separate consent we use them to compute personalized nutrition goals and feedback, stored in the United States. You may decline (default goals will be used) without affecting basic logging.',
+			'legal.consent.healthBody' => 'Your height, weight, age, gender, diet and fasting records are sensitive personal information. With your separate consent we use them to compute personalized nutrition goals and feedback, stored in the United States. You may decline (default goals will be used) without affecting basic logging. Consent applies only to this account. Guest consent does not carry over after sign-in. Enabling sync includes pending records.',
 			'legal.consent.disclaimerSummary' => 'Note: EatWise content is general healthy-lifestyle reference only — not medical advice, diagnosis, or treatment.',
 			'legal.consent.specialGroupsEntry' => 'See who should not fast',
 			'legal.consent.viewPrivacyPolicy' => 'Read the full Privacy Policy',
@@ -3628,6 +3629,7 @@ extension on TranslationsEn {
 			'social.compose.streakBadge' => ({required Object days}) => 'Current streak: ${days} days 🔥',
 			'social.compose.noStreak' => 'Finish today\'s fast and your check-in will carry the streak badge',
 			'social.compose.publish' => 'Post',
+			'social.compose.publishUnconfirmed' => 'Post status unknown. Reconnect and retry the unchanged draft to avoid duplicates.',
 			'social.compose.publishFailed' => 'Couldn\'t post. Please try again.',
 			'social.compose.emptyText' => 'Write something first',
 			'social.compose.polish' => 'AI polish',
@@ -3652,9 +3654,9 @@ extension on TranslationsEn {
 			'auth.login.login' => 'Sign in',
 			'auth.login.loggingIn' => 'Signing in…',
 			'auth.login.codeSent' => 'Verification code sent',
-			'auth.login.invalidPhone' => 'Please enter a valid phone number',
 			_ => null,
 		} ?? switch (path) {
+			'auth.login.invalidPhone' => 'Please enter a valid phone number',
 			'auth.login.invalidCode' => 'Please enter the 6-digit code',
 			'auth.login.mockHint' => 'In local dev the code is always 123456',
 			'auth.login.usernameLabel' => 'Username',
