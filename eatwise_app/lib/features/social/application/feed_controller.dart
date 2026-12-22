@@ -355,7 +355,10 @@ final class FeedController extends Notifier<FeedState> {
     } on ApiException catch (e) {
       if (_isCurrent(context)) rollback();
       return PublishFailed(
-        unconfirmed: e is NetworkApiException || e is TimeoutApiException,
+        unconfirmed:
+            e is SessionChangedException ||
+            e is NetworkApiException ||
+            e is TimeoutApiException,
       );
     } on Object {
       if (_isCurrent(context)) rollback();

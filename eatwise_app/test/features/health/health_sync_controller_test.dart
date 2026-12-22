@@ -18,6 +18,7 @@ final class _FakeHealthGateway implements HealthGateway {
   double? activeEnergyKcal = 245;
   double? weightKg = 66.5;
   bool throwOnRead = false;
+  bool energyError = false;
   bool throwOnSupportCheck = false;
   bool throwOnAuthorizationCheck = false;
 
@@ -71,16 +72,19 @@ final class _FakeHealthGateway implements HealthGateway {
 
   @override
   Future<double?> getTodayActiveEnergyKcal(DateTime now) async {
+    if (energyError) throw StateError('energy');
     energyReads++;
     if (throwOnRead) throw StateError('read failed');
     return activeEnergyKcal;
   }
 
   @override
-  Future<double?> getLatestWeightKg(DateTime now) async {
+  Future<WeightSample?> getLatestWeight(DateTime now) async {
     weightReads++;
     if (throwOnRead) throw StateError('read failed');
-    return weightKg;
+    return weightKg == null
+        ? null
+        : (kg: weightKg!, measuredAt: now.subtract(const Duration(days: 2)));
   }
 }
 
@@ -226,8 +230,8 @@ void main() {
       expect(controller.state.status, HealthSyncStatus.error);
       expect(controller.state.today, isNull);
       expect(gateway.stepsReads, 1);
-      expect(gateway.energyReads, 0);
-      expect(gateway.weightReads, 0);
+      expect(gateway.energyReads, 1);
+      expect(gateway.weightReads, 1);
     });
 
     test('支持态/授权检查异常进入 error，恢复后可重试', () async {
@@ -302,6 +306,19 @@ void main() {
     expect(controller.state.today, isNull);
   });
 
+  test('活动能量失败仍可读步数及来源日期，重试清除警告', () async {
+    gateway.energyError = true;
+    final controller = build();
+    await controller.enable();
+    final today = controller.state.today!;
+    expect(today.steps, isNotNull);
+    expect(today.activeEnergyKcal, isNull);
+    expect(today.weightMeasuredAt, isNotNull);
+    expect(today.partialFailure, isTrue);
+    gateway.energyError = false;
+    await controller.refresh();
+    expect(controller.state.today!.partialFailure, isFalse);
+  });
   test('enable 读取异常 → error（可重试态）', () async {
     gateway.throwOnRead = true;
     final controller = build();

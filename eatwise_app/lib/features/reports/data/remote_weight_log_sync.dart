@@ -33,6 +33,8 @@ final class RemoteWeightLogSync {
       withApiSession(dio, () => _sync(store), userId: store.userId);
 
   Future<void> _sync(WeightLogStore store) async {
+    // An empty deletion queue cannot update a previous offline result.
+    _online = true;
     await pushDeletions(store);
     checkActiveSession();
     if (!_online) return; // 上行已判离线：后续跳过，下轮重试
@@ -55,14 +57,14 @@ final class RemoteWeightLogSync {
       final serverId = entry.value.serverId;
       if (serverId == null) {
         // 防御：tombstone 必带 serverId（remove 只给已上行条目置 tombstone）。
-        await store.purgeDeleted(date);
+        await store.purgeDeleted(date, entry.value.clientRequestId);
         continue;
       }
       try {
         await dio.delete<Map<String, dynamic>>('/weight-logs/$serverId');
         checkActiveSession();
         _online = true;
-        await store.purgeDeleted(date);
+        await store.purgeDeleted(date, entry.value.clientRequestId);
       } on DioException catch (e) {
         checkActiveSession();
         final error = toApiException(e);
@@ -73,7 +75,7 @@ final class RemoteWeightLogSync {
         }
         if (error is BusinessApiException && error.httpStatus == 404) {
           // 服务端本无此行（已被删/从未上行成功）：tombstone 无意义，本地清除。
-          await store.purgeDeleted(date);
+          await store.purgeDeleted(date, entry.value.clientRequestId);
         }
         // 其余 4xx/5xx：本条保持 tombstone 下轮重试，继续后续条目。
       }

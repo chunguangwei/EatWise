@@ -1,13 +1,16 @@
 import 'package:eatwise/app/l10n/strings.g.dart';
+import 'package:eatwise/core/network/network_providers.dart';
 import 'package:eatwise/core/theme/app_colors.dart';
 import 'package:eatwise/core/theme/app_shadows.dart';
 import 'package:eatwise/core/theme/app_spacing.dart';
 import 'package:eatwise/core/theme/app_text_styles.dart';
 import 'package:eatwise/core/widgets/glass.dart';
+import 'package:eatwise/features/auth/application/auth_providers.dart';
 import 'package:eatwise/features/health/application/exercise_goals_controller.dart';
 import 'package:eatwise/features/health/application/health_sync_controller.dart';
 import 'package:eatwise/features/health/domain/exercise_goals.dart';
 import 'package:eatwise/features/health/presentation/health_widgets.dart';
+import 'package:eatwise/features/legal/application/legal_providers.dart';
 import 'package:eatwise/features/record/presentation/record_providers.dart';
 import 'package:eatwise/features/reports/application/reports_controller.dart';
 import 'package:eatwise/features/reports/application/weight_log_store.dart';
@@ -22,7 +25,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 /// 薄荷走查 P2：同区块新增每日消耗目标（默认 200 kcal）与每日步数目标
 /// （默认 5000 步），本地持久化、变更即时生效（数据页今日消耗卡同读）。
 class HealthSyncSection extends ConsumerWidget {
-  const HealthSyncSection({super.key});
+  const HealthSyncSection({super.key, this.accountControl});
+  final Widget? accountControl;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -52,6 +56,10 @@ class HealthSyncSection extends ConsumerWidget {
             clipBehavior: Clip.antiAlias,
             child: Column(
               children: <Widget>[
+                if (accountControl != null) ...[
+                  accountControl!,
+                  Divider(height: 1, indent: 56, color: colors.divider),
+                ],
                 // 同步开关行对齐设置行 _SettingsTile 语言：32px 圆形浅底
                 //（fillSubtle）图标徽标 + 18px rounded 图标、行高 ≥56。
                 ConstrainedBox(
@@ -121,11 +129,21 @@ class HealthSyncSection extends ConsumerWidget {
                         _statusText(t, state.status),
                         style: textStyles.textXs.copyWith(
                           color: state.status == HealthSyncStatus.ready
-                              ? colors.signalGreen
+                              ? colors.actionPrimary
                               : colors.textSecondary,
                         ),
                       ),
                     ),
+                  ),
+                if (state.status == HealthSyncStatus.error ||
+                    state.today?.partialFailure == true ||
+                    state.today?.isEmpty == true)
+                  TextButton.icon(
+                    onPressed: ref
+                        .read(healthSyncControllerProvider.notifier)
+                        .refresh,
+                    icon: const Icon(Icons.refresh),
+                    label: Text(t.settings.health.retryRead),
                   ),
                 // 今日数据预览 + 一键填入体重记录（不自动入账）。
                 if (state.status == HealthSyncStatus.ready &&
@@ -165,11 +183,23 @@ class HealthSyncSection extends ConsumerWidget {
     if (value) {
       // GDPR Art.9：单独同意先于系统授权申请。
       final agreed = await showExerciseSyncConsentDialog(context);
-      if (!agreed) return;
+      if (!agreed ||
+          !context.mounted ||
+          !identical(
+            controller,
+            ref.read(healthSyncControllerProvider.notifier),
+          )) {
+        return;
+      }
       await controller.enable();
     } else {
       await controller.disable();
-      if (context.mounted) {
+      if (context.mounted &&
+          identical(
+            controller,
+            ref.read(healthSyncControllerProvider.notifier),
+          ) &&
+          !ref.read(healthSyncControllerProvider).enabled) {
         ScaffoldMessenger.of(
           context,
         ).showSnackBar(SnackBar(content: Text(t.settings.health.revoked)));
@@ -191,6 +221,7 @@ class _TodayPreview extends ConsumerWidget {
     final textStyles = Theme.of(context).extension<AppTextStyles>()!;
     final today = state.today!;
 
+    final measured = today.weightMeasuredAt;
     final lines = <String>[
       if (today.steps != null) t.settings.health.steps(steps: '${today.steps}'),
       if (today.displayBurnKcal != null)
@@ -200,6 +231,10 @@ class _TodayPreview extends ConsumerWidget {
       if (today.latestWeightKg != null)
         t.settings.health.latestWeight(
           kg: today.latestWeightKg!.toStringAsFixed(1),
+        ),
+      if (measured != null)
+        t.settings.health.measured(
+          date: MaterialLocalizations.of(context).formatMediumDate(measured),
         ),
     ];
 
@@ -213,17 +248,30 @@ class _TodayPreview extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          if (lines.isEmpty)
+          if (today.partialFailure)
+            Text(
+              t.settings.health.partial,
+              style: textStyles.textSm.copyWith(color: colors.textSecondary),
+            ),
+          if (lines.isEmpty && !today.partialFailure)
             Text(
               t.settings.health.noData,
               style: textStyles.textXs.copyWith(color: colors.textSecondary),
             )
           else
             Text(
-              lines.join(' · '),
+              lines.join('\n'),
               style: textStyles.textSm.copyWith(color: colors.textPrimary),
             ),
-          if (today.latestWeightKg != null) ...<Widget>[
+          if (today.latestWeightKg != null &&
+              (ref.watch(authUserIdProvider) == 'anonymous' ||
+                  !ref.watch(healthAllowedProvider)))
+            Text(
+              t.settings.health.weightDisabled,
+              style: textStyles.textSm.copyWith(color: colors.textSecondary),
+            )
+          else if (today.latestWeightKg != null &&
+              measured != null) ...<Widget>[
             const SizedBox(height: AppSpacing.s2),
             Align(
               alignment: Alignment.centerLeft,
@@ -238,15 +286,78 @@ class _TodayPreview extends ConsumerWidget {
     );
   }
 
-  /// 一键填入今日体重记录（覆写同日，走 WeightLogStore pending 同步链路）。
   Future<void> _fillWeight(BuildContext context, WidgetRef ref) async {
     final t = Translations.of(context);
-    final kg = state.today!.latestWeightKg!;
+    final health = t.settings.health;
+    final sample = state.today!;
+    final kg = sample.latestWeightKg!;
     final now = DateTime.now();
-    final date =
-        '${now.year}-${now.month.toString().padLeft(2, '0')}-'
-        '${now.day.toString().padLeft(2, '0')}';
-    await ref.read(weightLogStoreProvider).save(date, kg);
+    final date = now.toIso8601String().substring(0, 10);
+    final store = ref.read(weightLogStoreProvider);
+    final previous = store.loadEntries(date, date)[date];
+    final epoch = ref.read(tokenStoreProvider).sessionEpoch;
+    bool current() =>
+        context.mounted &&
+        store.userId != 'anonymous' &&
+        store.userId == ref.read(authUserIdProvider) &&
+        ref.read(tokenStoreProvider).sessionEpoch == epoch &&
+        identical(store, ref.read(weightLogStoreProvider)) &&
+        ref.read(healthAllowedProvider) &&
+        DateUtils.isSameDay(now, DateTime.now()) &&
+        ref.read(healthSyncControllerProvider).today?.weightMeasuredAt ==
+            sample.weightMeasuredAt &&
+        ref.read(healthSyncControllerProvider).today?.latestWeightKg == kg;
+    void failed() => ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(health.weightFailed)));
+    if (!current()) return;
+    if (!kg.isFinite || kg < 20 || kg > 300) {
+      failed();
+      return;
+    }
+    final label = health.measured(
+      date: MaterialLocalizations.of(
+        context,
+      ).formatMediumDate(sample.weightMeasuredAt!),
+    );
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        scrollable: true,
+        title: Text(health.fillWeight),
+        content: Text(
+          '$label\n${health.weightConfirm(kg: kg.toStringAsFixed(1))}',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(t.common.action.cancel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(t.common.action.confirm),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !context.mounted || !current()) return;
+    if (store.loadEntries(date, date)[date]?.clientRequestId !=
+        previous?.clientRequestId) {
+      failed();
+      return;
+    }
+    try {
+      await store.save(
+        date,
+        double.parse(kg.toStringAsFixed(1)),
+        bodyFatPct: previous?.bodyFatPct,
+      );
+    } on Object {
+      if (current()) failed();
+      return;
+    }
+    if (!context.mounted || !current()) return;
+    // weightPendingProvider activates foreground sync even without food entries.
     // 与记录页体重录入同口径：录入/趋势即刻反映。
     ref.invalidate(todayWeightProvider);
     ref.invalidate(todayWeightEntryProvider);

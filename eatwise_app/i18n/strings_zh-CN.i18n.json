@@ -1036,11 +1036,11 @@
       "exportShareFailed": "文件已生成，但无法打开系统分享。文件位置：${path}"
     },
     "health": {
-      "group": "运动数据",
+      "group": "健康数据与权限",
       "sync": "同步运动数据",
-      "syncSubtitle": "读取系统健康数据（Apple 健康 / Health Connect），展示今日活动消耗",
+      "syncSubtitle": "仅在本机预览步数、活动能量和体重。系统权限请在 Apple 健康或 Health Connect 中管理。",
       "consentTitle": "开启运动数据同步？",
-      "consentBody": "将读取本机系统健康数据中的步数、活动能量与体重，仅用于在 App 内展示今日热量消耗与结余。\n\n数据只在本机处理和展示，不会上传到服务器。你可以随时在这里关闭，关闭后将撤销系统授权并清除已读取的数据。",
+      "consentBody": "允许当前账号读取本机步数、活动能量和体重用于预览？预览数据不会上传到服务器。仅当你另行确认保存时，体重才会作为账号记录同步。关闭后停止读取并清除预览。",
       "consentAgree": "同意并开启",
       "consentDecline": "暂不同意",
       "statusConnecting": "读取中…",
@@ -1048,13 +1048,13 @@
       "statusDenied": "未授权，可在系统健康设置中开启后重试",
       "statusUnsupported": "当前设备不支持系统健康数据（未检测到 Health Connect / 健康服务）",
       "statusError": "读取失败，请稍后重试",
-      "revoked": "已关闭运动数据同步，系统授权已撤销",
+      "revoked": "已关闭运动数据同步，可在系统健康应用管理权限",
       "steps": "步数 ${steps}",
       "activeEnergy": "活动消耗 ${kcal} kcal",
       "latestWeight": "最新体重 ${kg} kg",
       "fillWeight": "填入今日体重记录",
       "weightFilled": "已填入今日体重记录 ${kg} kg",
-      "noData": "今日暂无运动数据",
+      "noData": "未读到数据，请检查系统权限或稍后刷新",
       "burnGoal": "每日消耗目标",
       "burnGoalValue": "${kcal} 千卡",
       "stepsGoal": "每日步数目标",
@@ -1063,7 +1063,13 @@
       "stepsGoalDialogTitle": "设置每日步数目标",
       "burnGoalInputLabel": "目标（千卡，50–5000）",
       "stepsGoalInputLabel": "目标（步，500–100000）",
-      "goalInvalid": "请输入范围内的有效数值"
+      "goalInvalid": "请输入范围内的有效数值",
+      "partial": "部分数据读取失败",
+      "retryRead": "重新读取",
+      "measured": "测量日期 ${date}",
+      "weightConfirm": "将 ${kg} kg 记为今日体重并同步到当前账号？如今天已有记录，将替换体重并保留体脂率。",
+      "weightDisabled": "登录并开启健康数据授权后可保存体重。",
+      "weightFailed": "未能保存，请检查体重和授权后重试。"
     },
     "theme": {
       "title": "主题",
@@ -1293,7 +1299,9 @@
       "pickAvatar": "选择头像",
       "submitForReview": "提交审核",
       "photoReviewHint": "图片帖需人工审核，通过后才会公开。",
-      "submittedForReview": "已提交审核，暂时仅自己可见"
+      "submittedForReview": "已提交审核，暂时仅自己可见",
+      "retryDraft": "重试原稿",
+      "leaveDraft": "退出后不会保留正文和图片，请在此页重试。"
     }
   },
   "auth": {

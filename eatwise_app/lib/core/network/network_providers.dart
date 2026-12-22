@@ -50,22 +50,31 @@ final Provider<Dio> apiDioProvider = Provider<Dio>((ref) {
   // AuthController depends on this Dio. Inspect the live container only at
   // dispatch, never make Dio depend on AuthController through its own Ref.
   final container = ref.container;
-  bool mayUpload(RequestOptions options) {
+  bool currentAccountRequest(RequestOptions options) {
     final uid = options.extra[requestUserIdKey];
     final lease = options.extra[requestSessionLeaseKey] as SessionLease?;
     return uid is String &&
         uid.isNotEmpty &&
         uid != 'anonymous' &&
         lease?.isCurrent == true &&
-        uid == container.read(authUserIdProvider) &&
-        container.read(healthAllowedProvider);
+        uid == container.read(authUserIdProvider);
   }
 
   // Recheck on every authenticated replay before the adapter sends bytes.
   dio.interceptors.add(
     InterceptorsWrapper(
       onRequest: (options, handler) {
-        if (requiresHealthConsent(options) && !mayUpload(options)) {
+        final upload = requiresHealthConsent(options);
+        final personal =
+            options.method == 'GET' &&
+            const {
+              '/users/me',
+              '/streak',
+              '/streak/milestones',
+              '/weight-logs',
+            }.contains(options.path);
+        if (((personal || upload) && !currentAccountRequest(options)) ||
+            (upload && !container.read(healthAllowedProvider))) {
           return handler.reject(
             DioException(
               requestOptions: options,

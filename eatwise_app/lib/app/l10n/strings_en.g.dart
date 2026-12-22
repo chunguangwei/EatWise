@@ -1438,11 +1438,11 @@ class _Translations$settings$health$en extends Translations$settings$health$zh_C
 	final TranslationsEn _root; // ignore: unused_field
 
 	// Translations
-	@override String get group => 'Activity data';
+	@override String get group => 'Health & permissions';
 	@override String get sync => 'Sync activity data';
-	@override String get syncSubtitle => 'Read system health data (Apple Health / Health Connect) to show today\'s activity burn';
+	@override String get syncSubtitle => 'Preview steps, active energy and weight on this device. Manage access in Apple Health or Health Connect.';
 	@override String get consentTitle => 'Turn on activity data sync?';
-	@override String get consentBody => 'EatWise will read steps, active energy and weight from your device\'s health app, only to show today\'s burn and energy balance in the app.\n\nData is processed and shown on this device only — it is never uploaded to our servers. You can turn this off anytime; doing so revokes the system permission and clears the data already read.';
+	@override String get consentBody => 'Allow this account to preview steps, active energy and weight on this device? Previews stay on device. Only a weight you confirm and save will sync as an account entry. Turning this off stops reading and clears the preview.';
 	@override String get consentAgree => 'Agree & turn on';
 	@override String get consentDecline => 'Not now';
 	@override String get statusConnecting => 'Reading…';
@@ -1450,13 +1450,13 @@ class _Translations$settings$health$en extends Translations$settings$health$zh_C
 	@override String get statusDenied => 'Not authorized — enable it in the system health settings and retry';
 	@override String get statusUnsupported => 'System health data unavailable on this device (Health Connect not found)';
 	@override String get statusError => 'Read failed — please try again later';
-	@override String get revoked => 'Activity data sync off — system permission revoked';
+	@override String get revoked => 'Activity sync off. Manage permissions in your health app.';
 	@override String steps({required Object steps}) => 'Steps ${steps}';
 	@override String activeEnergy({required Object kcal}) => 'Active burn ${kcal} kcal';
 	@override String latestWeight({required Object kg}) => 'Latest weight ${kg} kg';
 	@override String get fillWeight => 'Fill into today\'s weight log';
 	@override String weightFilled({required Object kg}) => 'Added to today\'s weight log: ${kg} kg';
-	@override String get noData => 'No activity data yet today';
+	@override String get noData => 'No data available. Check permissions or refresh later.';
 	@override String get burnGoal => 'Daily burn goal';
 	@override String burnGoalValue({required Object kcal}) => '${kcal} kcal';
 	@override String get stepsGoal => 'Daily steps goal';
@@ -1466,6 +1466,12 @@ class _Translations$settings$health$en extends Translations$settings$health$zh_C
 	@override String get burnGoalInputLabel => 'Goal (kcal, 50–5000)';
 	@override String get stepsGoalInputLabel => 'Goal (steps, 500–100000)';
 	@override String get goalInvalid => 'Enter a valid number within the range';
+	@override String get partial => 'Some data could not be read';
+	@override String get retryRead => 'Refresh data';
+	@override String measured({required Object date}) => 'Measured ${date}';
+	@override String weightConfirm({required Object kg}) => 'Save ${kg} kg for today and sync to this account? This replaces today’s weight and keeps any body fat entry.';
+	@override String get weightDisabled => 'Sign in and enable account health sync to save weight.';
+	@override String get weightFailed => 'Could not save. Check weight and permissions and retry.';
 }
 
 // Path: settings.theme
@@ -1783,6 +1789,8 @@ class _Translations$social$compose$en extends Translations$social$compose$zh_CN 
 	@override String get submitForReview => 'Submit for review';
 	@override String get photoReviewHint => 'Photo posts are reviewed before they become public.';
 	@override String get submittedForReview => 'Submitted for review. Only you can see it for now.';
+	@override String get retryDraft => 'Retry original post';
+	@override String get leaveDraft => 'Text and photos are discarded on exit. Retry here.';
 }
 
 // Path: auth.login
@@ -3423,11 +3431,11 @@ extension on TranslationsEn {
 			'settings.privacy.blockedUsersSubtitle' => 'You won\'t see posts from blocked users',
 			'settings.privacy.exportFailed' => 'Export failed. Check your connection and try again.',
 			'settings.privacy.exportShareFailed' => ({required Object path}) => 'File created, but system sharing could not be opened. File: ${path}',
-			'settings.health.group' => 'Activity data',
+			'settings.health.group' => 'Health & permissions',
 			'settings.health.sync' => 'Sync activity data',
-			'settings.health.syncSubtitle' => 'Read system health data (Apple Health / Health Connect) to show today\'s activity burn',
+			'settings.health.syncSubtitle' => 'Preview steps, active energy and weight on this device. Manage access in Apple Health or Health Connect.',
 			'settings.health.consentTitle' => 'Turn on activity data sync?',
-			'settings.health.consentBody' => 'EatWise will read steps, active energy and weight from your device\'s health app, only to show today\'s burn and energy balance in the app.\n\nData is processed and shown on this device only — it is never uploaded to our servers. You can turn this off anytime; doing so revokes the system permission and clears the data already read.',
+			'settings.health.consentBody' => 'Allow this account to preview steps, active energy and weight on this device? Previews stay on device. Only a weight you confirm and save will sync as an account entry. Turning this off stops reading and clears the preview.',
 			'settings.health.consentAgree' => 'Agree & turn on',
 			'settings.health.consentDecline' => 'Not now',
 			'settings.health.statusConnecting' => 'Reading…',
@@ -3435,13 +3443,13 @@ extension on TranslationsEn {
 			'settings.health.statusDenied' => 'Not authorized — enable it in the system health settings and retry',
 			'settings.health.statusUnsupported' => 'System health data unavailable on this device (Health Connect not found)',
 			'settings.health.statusError' => 'Read failed — please try again later',
-			'settings.health.revoked' => 'Activity data sync off — system permission revoked',
+			'settings.health.revoked' => 'Activity sync off. Manage permissions in your health app.',
 			'settings.health.steps' => ({required Object steps}) => 'Steps ${steps}',
 			'settings.health.activeEnergy' => ({required Object kcal}) => 'Active burn ${kcal} kcal',
 			'settings.health.latestWeight' => ({required Object kg}) => 'Latest weight ${kg} kg',
 			'settings.health.fillWeight' => 'Fill into today\'s weight log',
 			'settings.health.weightFilled' => ({required Object kg}) => 'Added to today\'s weight log: ${kg} kg',
-			'settings.health.noData' => 'No activity data yet today',
+			'settings.health.noData' => 'No data available. Check permissions or refresh later.',
 			'settings.health.burnGoal' => 'Daily burn goal',
 			'settings.health.burnGoalValue' => ({required Object kcal}) => '${kcal} kcal',
 			'settings.health.stepsGoal' => 'Daily steps goal',
@@ -3451,6 +3459,12 @@ extension on TranslationsEn {
 			'settings.health.burnGoalInputLabel' => 'Goal (kcal, 50–5000)',
 			'settings.health.stepsGoalInputLabel' => 'Goal (steps, 500–100000)',
 			'settings.health.goalInvalid' => 'Enter a valid number within the range',
+			'settings.health.partial' => 'Some data could not be read',
+			'settings.health.retryRead' => 'Refresh data',
+			'settings.health.measured' => ({required Object date}) => 'Measured ${date}',
+			'settings.health.weightConfirm' => ({required Object kg}) => 'Save ${kg} kg for today and sync to this account? This replaces today’s weight and keeps any body fat entry.',
+			'settings.health.weightDisabled' => 'Sign in and enable account health sync to save weight.',
+			'settings.health.weightFailed' => 'Could not save. Check weight and permissions and retry.',
 			'settings.theme.title' => 'Theme',
 			'settings.theme.system' => 'System',
 			'settings.theme.light' => 'Light',
@@ -3643,9 +3657,13 @@ extension on TranslationsEn {
 			'social.compose.submitForReview' => 'Submit for review',
 			'social.compose.photoReviewHint' => 'Photo posts are reviewed before they become public.',
 			'social.compose.submittedForReview' => 'Submitted for review. Only you can see it for now.',
+			'social.compose.retryDraft' => 'Retry original post',
+			'social.compose.leaveDraft' => 'Text and photos are discarded on exit. Retry here.',
 			'auth.login.title' => 'Sign in',
 			'auth.login.subtitle' => 'Sign in with your username and password',
 			'auth.login.phoneLabel' => 'Phone number',
+			_ => null,
+		} ?? switch (path) {
 			'auth.login.phoneHint' => 'Enter your 11-digit phone number',
 			'auth.login.codeLabel' => 'Verification code',
 			'auth.login.codeHint' => '6-digit code',
@@ -3654,8 +3672,6 @@ extension on TranslationsEn {
 			'auth.login.login' => 'Sign in',
 			'auth.login.loggingIn' => 'Signing in…',
 			'auth.login.codeSent' => 'Verification code sent',
-			_ => null,
-		} ?? switch (path) {
 			'auth.login.invalidPhone' => 'Please enter a valid phone number',
 			'auth.login.invalidCode' => 'Please enter the 6-digit code',
 			'auth.login.mockHint' => 'In local dev the code is always 123456',

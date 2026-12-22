@@ -1,11 +1,13 @@
 import 'package:eatwise/app/l10n/strings.g.dart';
 import 'package:eatwise/core/theme/app_theme.dart';
+import 'package:eatwise/features/auth/application/auth_providers.dart';
 import 'package:eatwise/features/fasting/presentation/today_budget_row.dart';
 import 'package:eatwise/features/health/application/exercise_log_providers.dart';
 import 'package:eatwise/features/health/application/health_sync_controller.dart';
 import 'package:eatwise/features/health/data/health_gateway.dart';
 import 'package:eatwise/features/health/presentation/health_sync_section.dart';
 import 'package:eatwise/features/health/presentation/health_widgets.dart';
+import 'package:eatwise/features/legal/application/legal_providers.dart';
 import 'package:eatwise/features/onboarding/application/onboarding_controller.dart';
 import 'package:eatwise/features/reports/application/weight_log_store.dart';
 import 'package:flutter/material.dart';
@@ -68,10 +70,12 @@ final class _FakeHealthGateway implements HealthGateway {
   }
 
   @override
-  Future<double?> getLatestWeightKg(DateTime now) async {
+  Future<WeightSample?> getLatestWeight(DateTime now) async {
     channelCalls++;
     weightReads++;
-    return weightKg;
+    return weightKg == null
+        ? null
+        : (kg: weightKg!, measuredAt: now.subtract(const Duration(days: 2)));
   }
 }
 
@@ -94,6 +98,8 @@ void main() {
     await LocaleSettings.setLocale(AppLocale.zhCn);
   });
 
+  final account = StateProvider((ref) => 'A');
+  final allowed = StateProvider((ref) => true);
   Future<void> pumpSection(WidgetTester tester) async {
     tester.view.physicalSize = const Size(1170, 2532);
     tester.view.devicePixelRatio = 3;
@@ -103,6 +109,9 @@ void main() {
         child: ProviderScope(
           overrides: <Override>[
             sharedPreferencesProvider.overrideWithValue(prefs),
+            authUserIdProvider.overrideWith((ref) => ref.watch(account)),
+            healthAllowedProvider.overrideWith((ref) => ref.watch(allowed)),
+
             exerciseSyncConsentStoreProvider.overrideWithValue(consentStore),
             healthGatewayProvider.overrideWithValue(gateway),
           ],
@@ -214,14 +223,11 @@ void main() {
     expect(find.textContaining('设备不支持'), findsOneWidget);
   });
 
-  testWidgets('一键填入体重记录：写 WeightLogStore 今日条目', (tester) async {
+  testWidgets('确认体重前可取消，覆盖保留体脂率并排队', (tester) async {
     await pumpSection(tester);
     await tester.tap(find.byType(Switch));
     await tester.pumpAndSettle();
     await tester.tap(find.text('同意并开启'));
-    await tester.pumpAndSettle();
-
-    await tester.tap(find.text('填入今日体重记录'));
     await tester.pumpAndSettle();
 
     final now = DateTime.now();
@@ -231,11 +237,52 @@ void main() {
     final container = ProviderScope.containerOf(
       tester.element(find.byType(HealthSyncSection)),
     );
-    final stored = container.read(weightLogStoreProvider).loadRange(date, date);
+    final store = container.read(weightLogStoreProvider);
+    await store.save(date, 70, bodyFatPct: 21);
+    for (final button in ['取消', '确定']) {
+      await tester.ensureVisible(find.text('填入今日体重记录'));
+      await tester.tap(find.text('填入今日体重记录'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('同步到当前账号'), findsOneWidget);
+      expect(store.loadRange(date, date)[date], 70);
+      await tester.tap(find.text(button));
+      await tester.pumpAndSettle();
+    }
+    final row = store.loadEntries(date, date)[date]!;
+    expect(row.bodyFatPct, 21);
+    expect(row.synced, isFalse);
+    final stored = store.loadRange(date, date);
     expect(stored[date], closeTo(66.5, 0.001));
     expect(find.textContaining('已填入今日体重记录'), findsOneWidget);
   });
 
+  for (final change in ['account', 'consent', 'edit']) {
+    testWidgets('体重确认期间变更 $change 不写入旧值', (tester) async {
+      await pumpSection(tester);
+      await tester.tap(find.byType(Switch));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('同意并开启'));
+      await tester.pumpAndSettle();
+      final c = ProviderScope.containerOf(
+        tester.element(find.byType(HealthSyncSection)),
+      );
+      final store = c.read(weightLogStoreProvider);
+      await tester.ensureVisible(find.text('填入今日体重记录'));
+      await tester.tap(find.text('填入今日体重记录'));
+      await tester.pumpAndSettle();
+      if (change == 'account') c.read(account.notifier).state = 'B';
+      if (change == 'consent') c.read(allowed.notifier).state = false;
+      if (change == 'edit') {
+        await store.save(DateTime.now().toIso8601String().substring(0, 10), 72);
+      }
+      await tester.tap(find.text('确定'));
+      await tester.pumpAndSettle();
+      expect(store.revision, change == 'edit' ? 1 : 0);
+      if (change == 'account') {
+        expect(c.read(weightLogStoreProvider).revision, 0);
+      }
+    });
+  }
   testWidgets('关闭同步：撤销授权 + 清同意 + 提示', (tester) async {
     await pumpSection(tester);
     await tester.tap(find.byType(Switch));

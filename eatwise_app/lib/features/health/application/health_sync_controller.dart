@@ -128,11 +128,10 @@ final class HealthSyncController extends StateNotifier<HealthSyncState> {
   /// 开启同步（调用方须先完成单独同意弹窗并得到用户同意）。
   Future<void> enable() async {
     final operation = ++_operation;
+    _refreshFuture = null;
+    state = const HealthSyncState(status: HealthSyncStatus.connecting);
     await _consentStore.setConsented(true);
-    _setState(
-      const HealthSyncState(status: HealthSyncStatus.connecting),
-      operation,
-    );
+
     if (!_isCurrent(operation)) return;
     try {
       if (!await _guardSupported(operation) || !_isCurrent(operation)) return;
@@ -157,14 +156,14 @@ final class HealthSyncController extends StateNotifier<HealthSyncState> {
   /// 关闭同步：撤销系统授权 + 清同意记录 + 丢弃内存数据。
   Future<void> disable() async {
     final operation = ++_operation;
+    _refreshFuture = null;
+    state = const HealthSyncState(status: HealthSyncStatus.off);
+    await _consentStore.setConsented(false);
+    if (!mounted || operation != _operation) return;
     try {
       await _gateway.revokeAuthorization();
     } on Object {
       // 撤销失败不阻断本地关闭（iOS 本就无撤销 API）。
-    }
-    await _consentStore.setConsented(false);
-    if (mounted && operation == _operation) {
-      state = const HealthSyncState(status: HealthSyncStatus.off);
     }
   }
 
@@ -224,11 +223,28 @@ final class HealthSyncController extends StateNotifier<HealthSyncState> {
   Future<void> _loadToday(int operation) async {
     if (!_isCurrent(operation)) return;
     final now = _now();
-    final steps = await _gateway.getTodaySteps(now);
+    var failures = 0;
+    Future<T?> read<T>(Future<T?> Function(DateTime) fetch) async {
+      try {
+        return await fetch(now);
+      } on Object {
+        failures++;
+        return null;
+      }
+    }
+
+    final steps = await read(_gateway.getTodaySteps);
     if (!_isCurrent(operation)) return;
-    final activeEnergyKcal = await _gateway.getTodayActiveEnergyKcal(now);
+    final activeEnergyKcal = await read(_gateway.getTodayActiveEnergyKcal);
     if (!_isCurrent(operation)) return;
-    final latestWeightKg = await _gateway.getLatestWeightKg(now);
+    final weight = await read(_gateway.getLatestWeight);
+    if (failures == 3) {
+      _setState(
+        const HealthSyncState(status: HealthSyncStatus.error),
+        operation,
+      );
+      return;
+    }
     if (!_isCurrent(operation)) return;
     _setState(
       HealthSyncState(
@@ -236,7 +252,9 @@ final class HealthSyncController extends StateNotifier<HealthSyncState> {
         today: HealthTodaySummary(
           steps: steps,
           activeEnergyKcal: activeEnergyKcal,
-          latestWeightKg: latestWeightKg,
+          latestWeightKg: weight?.kg,
+          weightMeasuredAt: weight?.measuredAt,
+          partialFailure: failures > 0,
         ),
       ),
       operation,

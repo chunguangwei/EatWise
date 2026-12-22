@@ -5,6 +5,7 @@ import 'package:eatwise/app/l10n/strings.g.dart';
 import 'package:eatwise/core/theme/app_colors.dart';
 import 'package:eatwise/core/theme/app_theme.dart';
 import 'package:eatwise/core/widgets/busy_filled_button.dart';
+import 'package:eatwise/features/auth/application/auth_providers.dart';
 import 'package:eatwise/features/social/application/feed_controller.dart';
 import 'package:eatwise/features/social/application/post_polish_providers.dart';
 import 'package:eatwise/features/social/application/post_polish_service.dart';
@@ -25,6 +26,7 @@ void main() {
   late FakeUploadApi upload;
   late Uint8List? pickedPhoto;
 
+  final account = StateProvider((ref) => 'A');
   setUp(() async {
     await LocaleSettings.setLocale(AppLocale.zhCn);
     api = FakeSocialApi();
@@ -61,6 +63,7 @@ void main() {
       TranslationProvider(
         child: ProviderScope(
           overrides: <Override>[
+            authUserIdProvider.overrideWith((ref) => ref.watch(account)),
             socialApiProvider.overrideWithValue(api),
             uploadApiProvider.overrideWithValue(upload),
             composePhotoPickerProvider.overrideWithValue(
@@ -200,13 +203,35 @@ void main() {
     await unmount(tester);
   });
 
+  testWidgets('账号变化清空上一个账号的发帖草稿和待确认状态', (tester) async {
+    api.createError = networkException;
+    await pumpCompose(tester);
+    await tester.enterText(find.byType(TextField), 'A 的原稿');
+    await tester.tap(find.byType(BusyFilledButton));
+    await tester.pumpAndSettle();
+    expect(find.text('重试原稿'), findsOneWidget);
+    ProviderScope.containerOf(
+      tester.element(find.byType(ComposePage)),
+    ).read(account.notifier).state = 'B';
+    await tester.pumpAndSettle();
+    expect(find.text('重试原稿'), findsNothing);
+    expect(
+      tester.widget<TextField>(find.byType(TextField)).controller!.text,
+      isEmpty,
+    );
+    await unmount(tester);
+  });
   testWidgets('回执未知时相同稿件复用请求键，修改正文后轮换', (tester) async {
     api.createError = networkException;
     await pumpCompose(tester);
     for (final text in ['午饭', '午饭', '晚饭']) {
       await tester.enterText(find.byType(TextField), text);
-      await tester.tap(find.text('发布'));
+      final action = find.byType(BusyFilledButton);
+      final y = tester.getTopLeft(action).dy;
+      await tester.tap(action);
       await tester.pumpAndSettle();
+      expect(find.text('重试原稿'), findsOneWidget);
+      expect(tester.getTopLeft(action).dy, y);
       await tester.pump(const Duration(seconds: 6));
     }
     expect(api.requestIds, hasLength(3));

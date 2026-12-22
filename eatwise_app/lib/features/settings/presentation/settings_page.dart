@@ -166,19 +166,20 @@ class SettingsPage extends ConsumerWidget {
                     }
                   },
                 ),
-                _SettingsTile(
-                  title: t.settings.privacy.healthData,
-                  subtitle: t.settings.privacy.healthDataSubtitle,
-                  icon: Icons.favorite_rounded,
-                  trailingWidget: Switch(
-                    value: healthGranted,
-                    onChanged: (value) => _setHealthData(context, ref, value),
-                  ),
-                ),
               ],
             ),
             // 阶段 D：运动数据（HealthKit / Health Connect，D-19 翻案）。
-            const HealthSyncSection(),
+            HealthSyncSection(
+              accountControl: _SettingsTile(
+                title: t.settings.privacy.healthData,
+                subtitle: t.settings.privacy.healthDataSubtitle,
+                icon: Icons.favorite_rounded,
+                trailingWidget: Switch(
+                  value: healthGranted,
+                  onChanged: (value) => _setHealthData(context, ref, value),
+                ),
+              ),
+            ),
           ],
           secondary: <Widget>[
             // ② 账号与安全。

@@ -28,7 +28,7 @@ void main() {
               home: const Scaffold(
                 body: SingleChildScrollView(
                   child: DailyEnergyCard(
-                    intakeKcal: 1500,
+                    intakeKcal: 257.5,
                     targetKcal: 2000,
                     historical: false,
                   ),
@@ -37,13 +37,13 @@ void main() {
             ),
           ),
         );
-        expect(find.text('1500 kcal'), findsOneWidget);
+        expect(find.text('258 kcal'), findsOneWidget);
         expect(find.text('2000 kcal'), findsOneWidget);
         expect(
           find.text(
             locale == AppLocale.zhCn
-                ? '距目标还差 500 kcal'
-                : '500 kcal below target',
+                ? '距目标还差 1742 kcal'
+                : '1742 kcal below target',
           ),
           findsOneWidget,
         );

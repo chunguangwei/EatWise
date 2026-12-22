@@ -2,6 +2,8 @@ import 'dart:io';
 
 import 'package:health/health.dart';
 
+typedef WeightSample = ({double kg, DateTime measuredAt});
+
 /// 阶段 D：系统健康数据网关（HealthKit / Health Connect 平台通道抽象）。
 ///
 /// 测试用内存 fake 注入，平台细节（health 包 MethodChannel）不外泄到
@@ -28,7 +30,7 @@ abstract interface class HealthGateway {
   Future<double?> getTodayActiveEnergyKcal(DateTime now);
 
   /// 最近一次体重（kg，近 30 天内最新一条）；无数据返回 null。
-  Future<double?> getLatestWeightKg(DateTime now);
+  Future<WeightSample?> getLatestWeight(DateTime now);
 }
 
 /// health 包实现（HealthKit iOS / Health Connect Android）。
@@ -85,7 +87,15 @@ final class HealthPackageGateway implements HealthGateway {
   @override
   Future<int?> getTodaySteps(DateTime now) async {
     final midnight = DateTime(now.year, now.month, now.day);
-    return _health.getTotalStepsInInterval(midnight, now);
+    final total = await _health.getTotalStepsInInterval(midnight, now);
+    if (!Platform.isIOS || total != 0) return total;
+    // HealthKit can report zero for an empty statistics collection.
+    final samples = await _health.getHealthDataFromTypes(
+      startTime: midnight,
+      endTime: now,
+      types: const [HealthDataType.STEPS],
+    );
+    return samples.isEmpty ? null : total;
   }
 
   @override
@@ -109,7 +119,7 @@ final class HealthPackageGateway implements HealthGateway {
   }
 
   @override
-  Future<double?> getLatestWeightKg(DateTime now) async {
+  Future<WeightSample?> getLatestWeight(DateTime now) async {
     final points = await _health.getHealthDataFromTypes(
       startTime: now.subtract(const Duration(days: 30)),
       endTime: now,
@@ -123,6 +133,10 @@ final class HealthPackageGateway implements HealthGateway {
       }
     }
     final value = latest?.value;
-    return value is NumericHealthValue ? value.numericValue.toDouble() : null;
+    if (value is! NumericHealthValue || latest == null) return null;
+    return (
+      kg: value.numericValue.toDouble(),
+      measuredAt: latest.dateTo.toLocal(),
+    );
   }
 }

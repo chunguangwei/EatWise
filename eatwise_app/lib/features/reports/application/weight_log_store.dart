@@ -151,7 +151,7 @@ class WeightLogStore {
 
   void _notifyChanged() {
     _revision += 1;
-    _revisionController.add(_revision);
+    if (!_revisionController.isClosed) _revisionController.add(_revision);
   }
 
   Future<void> close() => _revisionController.close();
@@ -299,7 +299,9 @@ class WeightLogStore {
       clientRequestId: newClientRequestId(),
       updatedAtUtc: DateTime.now().toUtc().toIso8601String(),
     );
-    await writeFn(_key, jsonEncode(all));
+    if (!await writeFn(_key, jsonEncode(all))) {
+      throw StateError('Weight log write failed');
+    }
     _notifyChanged();
   }
 
@@ -308,7 +310,7 @@ class WeightLogStore {
   Future<bool> remove(String localDate) async {
     final all = _loadAll();
     final entry = all[localDate];
-    if (entry == null) return false;
+    if (entry == null || entry.deleted) return false;
     if (entry.synced && entry.serverId != null) {
       // 保留 tombstone 待上行 DELETE；synced=false 兼作下行合并的
       // 「本地未同步优先」守卫（mergeRemote 不覆盖/不复活）。
@@ -320,6 +322,9 @@ class WeightLogStore {
     _notifyChanged();
     return true;
   }
+
+  bool get hasPending =>
+      _loadAll().values.any((entry) => !entry.synced || entry.deleted);
 
   /// 全部待上行条目（pending 新建/覆写，按日期升序；删除待上行走
   /// [pendingDeletions]，不在本队列）。
@@ -341,8 +346,14 @@ class WeightLogStore {
   }
 
   /// 上行 DELETE ack/404 后物理清除 tombstone。
-  Future<void> purgeDeleted(String localDate) async {
+  Future<void> purgeDeleted(String localDate, String clientRequestId) async {
     final all = _loadAll();
+    final entry = all[localDate];
+    if (entry == null ||
+        !entry.deleted ||
+        entry.clientRequestId != clientRequestId) {
+      return;
+    }
     if (all.remove(localDate) != null) {
       await writeFn(_key, jsonEncode(all));
       _notifyChanged();
@@ -442,6 +453,11 @@ weightLogRevisionProvider =
     StateNotifierProvider<WeightLogRevisionController, int>((ref) {
       return WeightLogRevisionController(ref.watch(weightLogStoreProvider));
     });
+
+final weightPendingProvider = Provider<bool>((ref) {
+  ref.watch(weightLogRevisionProvider);
+  return ref.watch(weightLogStoreProvider).hasPending;
+});
 
 final class WeightLogRevisionController extends StateNotifier<int> {
   WeightLogRevisionController(WeightLogStore store) : super(store.revision) {

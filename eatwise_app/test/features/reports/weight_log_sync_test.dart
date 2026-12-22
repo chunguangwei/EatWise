@@ -24,6 +24,46 @@ void main() {
   Map<String, dynamic> postBody(int index) =>
       (adapter.requestBodies[index] as Map<dynamic, dynamic>).cast();
 
+  test('断网后仅体重待传，原同步器下一轮重试并保留原键', () async {
+    await store.save('2026-09-17', 65.5);
+    adapter.stub('/weight-logs', StubResponse.networkError('offline'));
+    await sync.sync(store);
+    expect(store.hasPending, isTrue);
+    expect(sync.isOnline, isFalse);
+    adapter.stub(
+      '/weight-logs',
+      StubResponse.json(200, StubResponse.envelope({'id': 'w'})),
+    );
+    adapter.stub(
+      '/weight-logs',
+      StubResponse.json(
+        200,
+        StubResponse.envelope({'logs': <dynamic>[], 'tombstones': <dynamic>[]}),
+      ),
+    );
+    await sync.sync(store);
+    expect(postBody(0)['clientRequestId'], postBody(1)['clientRequestId']);
+    expect(store.hasPending, isFalse);
+    expect(sync.isOnline, isTrue);
+  });
+
+  test('旧删除回执不能删除同日新写入或新删除操作', () async {
+    const day = '2026-09-17';
+    await store.save(day, 70);
+    final first = store.pendingEntries().single.value.clientRequestId;
+    await store.markSynced(day, first, serverId: 'w');
+    await store.remove(day);
+    expect(store.hasPending, isTrue);
+    await store.save(day, 68);
+    await store.purgeDeleted(day, first);
+    expect(store.pendingEntries().single.value.kg, 68);
+    final second = store.pendingEntries().single.value.clientRequestId;
+    await store.markSynced(day, second, serverId: 'w');
+    await store.remove(day);
+    await store.purgeDeleted(day, first);
+    expect(store.pendingDeletions().single.value.clientRequestId, second);
+  });
+
   test('上行：pending 逐条 POST（含体脂率与幂等键），成功转 synced', () async {
     await store.save('2026-09-16', 66.0, bodyFatPct: 18.5);
     await store.save('2026-09-17', 65.5);

@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:eatwise/app/l10n/strings.g.dart';
 import 'package:eatwise/core/network/api_exception.dart';
+import 'package:eatwise/core/network/network_providers.dart';
 import 'package:eatwise/core/theme/app_colors.dart';
 import 'package:eatwise/core/theme/app_radii.dart';
 import 'package:eatwise/core/theme/app_shadows.dart';
@@ -31,15 +32,29 @@ final composePhotoPickerProvider = Provider<PhotoPickerGateway>((ref) {
 /// 发布时作为 imageUrls 上行。上传中禁用发布（避免发出缺图帖），失败提供
 /// 就地重试，且发布时可选「不带图发布」（失败不阻断文字发布）；预览恒用
 /// 本地字节。AI 润色（端侧视觉模型，结合配图）回填输入框，可一键撤销。
-class ComposePage extends ConsumerStatefulWidget {
+class ComposePage extends ConsumerWidget {
   const ComposePage({super.key});
 
   @override
-  ConsumerState<ComposePage> createState() => _ComposePageState();
+  Widget build(BuildContext context, WidgetRef ref) =>
+      _AccountDraft(key: ValueKey(ref.watch(authUserIdProvider)));
 }
 
-class _ComposePageState extends ConsumerState<ComposePage> {
-  String? _failure;
+class _AccountDraft extends ConsumerStatefulWidget {
+  const _AccountDraft({required super.key});
+  @override
+  ConsumerState<_AccountDraft> createState() => _ComposePageState();
+}
+
+class _ComposePageState extends ConsumerState<_AccountDraft> {
+  String? _message;
+  bool _unconfirmed = false;
+  String? get _failure => _message;
+  set _failure(String? value) {
+    _message = value;
+    _unconfirmed = false;
+  }
+
   static const int maxChars = 500;
 
   final TextEditingController _controller = TextEditingController();
@@ -221,6 +236,10 @@ class _ComposePageState extends ConsumerState<ComposePage> {
     final avatarId = anonymous ? _avatarId : null;
     _failure = null;
     final uid = ref.read(authUserIdProvider);
+    final epoch = ref.read(tokenStoreProvider).sessionEpoch;
+    bool sessionChanged() =>
+        epoch != ref.read(tokenStoreProvider).sessionEpoch ||
+        uid != ref.read(authUserIdProvider);
     final navigator = Navigator.of(context);
     final route = ModalRoute.of(context);
     final streakDays = ref.read(streakControllerProvider).currentStreak;
@@ -247,7 +266,7 @@ class _ComposePageState extends ConsumerState<ComposePage> {
         // Omit the image only from this request; a failed publication must
         // preserve the original photo and upload retry controls in the draft.
       }
-      if (ref.read(authUserIdProvider) != uid) return;
+      if (sessionChanged()) return;
       final retries = ref.read(postRetryStoreProvider);
       final PostAttempt attempt;
       try {
@@ -263,9 +282,7 @@ class _ComposePageState extends ConsumerState<ComposePage> {
         _failure = t.social.compose.publishFailed;
         return;
       }
-      if (!mounted ||
-          route?.isCurrent == false ||
-          ref.read(authUserIdProvider) != uid) {
+      if (!mounted || route?.isCurrent == false || sessionChanged()) {
         return;
       }
       final url = attempt.imageUrl;
@@ -286,9 +303,7 @@ class _ComposePageState extends ConsumerState<ComposePage> {
           // A confirmed response remains authoritative if cleanup fails.
         }
       }
-      if (!mounted ||
-          route?.isCurrent == false ||
-          ref.read(authUserIdProvider) != uid) {
+      if (!mounted || route?.isCurrent == false || sessionChanged()) {
         return;
       }
       switch (result) {
@@ -305,6 +320,7 @@ class _ComposePageState extends ConsumerState<ComposePage> {
           _failure = unconfirmed
               ? t.social.compose.publishUnconfirmed
               : t.social.compose.publishFailed;
+          _unconfirmed = unconfirmed;
       }
     } finally {
       if (mounted) setState(() => _submitting = false);
@@ -650,21 +666,10 @@ class _ComposePageState extends ConsumerState<ComposePage> {
                 ),
               ),
               const SizedBox(height: AppSpacing.s6),
-              if (_failure != null)
-                Semantics(
-                  liveRegion: true,
-                  child: Padding(
-                    padding: const EdgeInsets.only(bottom: AppSpacing.s3),
-                    child: Text(
-                      _failure!,
-                      style: textStyles.textSm.copyWith(
-                        color: Theme.of(context).colorScheme.error,
-                      ),
-                    ),
-                  ),
-                ),
               BusyFilledButton(
-                label: _photo != null
+                label: _unconfirmed
+                    ? t.social.compose.retryDraft
+                    : _photo != null
                     ? t.social.compose.submitForReview
                     : t.social.compose.publish,
                 busyLabel: _photo != null
@@ -673,6 +678,26 @@ class _ComposePageState extends ConsumerState<ComposePage> {
                 busy: _submitting || _uploading || _polishing,
                 onPressed: _publish,
               ),
+              if (_failure != null)
+                Semantics(
+                  liveRegion: true,
+                  child: Padding(
+                    padding: const EdgeInsets.only(top: AppSpacing.s3),
+                    child: Text(
+                      _failure!,
+                      style: textStyles.textSm.copyWith(
+                        color: Theme.of(context).colorScheme.error,
+                      ),
+                    ),
+                  ),
+                ),
+              if (_unconfirmed)
+                Text(
+                  t.social.compose.leaveDraft,
+                  style: textStyles.textSm.copyWith(
+                    color: colors.textSecondary,
+                  ),
+                ),
             ],
           ),
         ),
