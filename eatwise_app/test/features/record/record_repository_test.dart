@@ -87,6 +87,32 @@ void main() {
     },
   );
 
+  test('撤回授权后保留本机记录，不冻结未发送的请求，恢复后只传一次', () async {
+    var allowed = true;
+    final repository = RecordRepository(
+      db: db,
+      remote: remote,
+      location: location,
+      canUpload: () => allowed,
+    );
+    addTearDown(repository.dispose);
+    final entry = await repository.addEntry(draft());
+    allowed = false;
+    await repository.flushEntry(entry.localId);
+    await repository.retryPending();
+    expect(remote.pushCount, 0);
+    expect(
+      (await db.foodEntryDao.getByLocalId(
+        entry.localId,
+      ))!.createRequestSnapshot,
+      isNull,
+    );
+    allowed = true;
+    await repository.retryPending();
+    await repository.retryPending();
+    expect(remote.pushCount, 1);
+  });
+
   group('四态迁移', () {
     test('T1+T4 在线确认 → submitting，撤销窗结束自动上行 → synced 回填', () async {
       final repository = repo(undoWindow: const Duration(milliseconds: 30));

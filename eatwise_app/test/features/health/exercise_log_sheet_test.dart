@@ -5,6 +5,7 @@ import 'package:eatwise/features/health/application/exercise_log_providers.dart'
 import 'package:eatwise/features/health/data/exercise_log_repository.dart';
 import 'package:eatwise/features/health/presentation/exercise_log_sheet.dart';
 import 'package:eatwise/features/health/presentation/health_widgets.dart';
+import 'package:eatwise/features/legal/application/legal_providers.dart';
 import 'package:eatwise/features/onboarding/application/onboarding_controller.dart';
 import 'package:eatwise/features/onboarding/data/onboarding_store.dart';
 import 'package:eatwise/features/onboarding/domain/onboarding_profile.dart';
@@ -62,6 +63,7 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: <Override>[
+          healthAllowedProvider.overrideWithValue(true),
           exerciseLogRepositoryProvider.overrideWithValue(repo),
           sharedPreferencesProvider.overrideWithValue(prefs),
         ],

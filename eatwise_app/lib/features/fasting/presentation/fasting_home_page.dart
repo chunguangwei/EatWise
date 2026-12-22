@@ -860,9 +860,9 @@ class _TimerBody extends ConsumerWidget {
 
   static String _stateText(Translations t, FastingState state) {
     return switch (state) {
-      FastingState.eating => t.fasting.home.stateEating,
-      FastingState.fasting => t.fasting.home.stateFasting,
-      FastingState.fastingExtended => t.fasting.home.stateFastingExtended,
+      FastingState.eating => t.fasting.home.remainingEat,
+      FastingState.fasting => t.fasting.home.remainingFast,
+      FastingState.fastingExtended => t.fasting.home.extendedLeft,
       FastingState.noPlan => t.fasting.home.stateNoPlan,
     };
   }
@@ -1001,7 +1001,9 @@ class _HomeGaugeSection extends ConsumerWidget {
           items: <GaugeLegendItem>[
             GaugeLegendItem(
               color: fastArcColor,
-              label: isFasting ? gauge.fasting : gauge.eating,
+              label: isFasting
+                  ? t.fasting.home.elapsedFast
+                  : t.fasting.home.elapsedEat,
               value: primaryHours > 0 ? primaryHours.toStringAsFixed(1) : '0',
               goal: gauge.fastingGoal(hours: formatHours(primaryGoalHours)),
             ),

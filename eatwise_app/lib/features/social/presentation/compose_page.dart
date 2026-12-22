@@ -9,6 +9,7 @@ import 'package:eatwise/core/theme/app_spacing.dart';
 import 'package:eatwise/core/theme/app_text_styles.dart';
 import 'package:eatwise/core/widgets/busy_filled_button.dart';
 import 'package:eatwise/core/widgets/glass.dart';
+import 'package:eatwise/features/auth/application/auth_providers.dart';
 import 'package:eatwise/features/record/recognition/data/photo_picker_gateway.dart';
 import 'package:eatwise/features/social/application/feed_controller.dart';
 import 'package:eatwise/features/social/application/post_polish_providers.dart';
@@ -37,6 +38,9 @@ class ComposePage extends ConsumerStatefulWidget {
 }
 
 class _ComposePageState extends ConsumerState<ComposePage> {
+  // One key per submitted payload for the lifetime of this draft.
+  final _requests = <(String, String, String?, bool, int?), String>{};
+  String? _failure;
   static const int maxChars = 500;
 
   final TextEditingController _controller = TextEditingController();
@@ -212,6 +216,8 @@ class _ComposePageState extends ConsumerState<ComposePage> {
     final imageUrl = _photoUrl;
     final anonymous = _anonymous;
     final avatarId = anonymous ? _avatarId : null;
+    _failure = null;
+    final uid = ref.read(authUserIdProvider);
     final navigator = Navigator.of(context);
     final route = ModalRoute.of(context);
     final streakDays = ref.read(streakControllerProvider).currentStreak;
@@ -238,9 +244,18 @@ class _ComposePageState extends ConsumerState<ComposePage> {
         // Omit the image only from this request; a failed publication must
         // preserve the original photo and upload retry controls in the draft.
       }
+      if (ref.read(authUserIdProvider) != uid) return;
+      final key = _requests.putIfAbsent((
+        uid,
+        text,
+        imageUrl,
+        anonymous,
+        avatarId,
+      ), newClientRequestId);
       final result = await ref
           .read(feedControllerProvider.notifier)
           .publish(
+            clientRequestId: key,
             text: text,
             imageUrls: imageUrl == null ? const <String>[] : <String>[imageUrl],
             streakDays: streakDays > 0 ? streakDays : null,
@@ -257,11 +272,9 @@ class _ComposePageState extends ConsumerState<ComposePage> {
             );
           }
         case PublishRejected(:final message):
-          messenger.showSnackBar(SnackBar(content: Text(message)));
+          _failure = message;
         case PublishFailed():
-          messenger.showSnackBar(
-            SnackBar(content: Text(t.social.compose.publishFailed)),
-          );
+          _failure = t.social.compose.publishFailed;
       }
     } finally {
       if (mounted) setState(() => _submitting = false);
@@ -436,51 +449,60 @@ class _ComposePageState extends ConsumerState<ComposePage> {
     final shadows = Theme.of(context).extension<AppShadows>()!;
     final streak = ref.watch(streakControllerProvider);
 
+    final compact =
+        MediaQuery.viewInsetsOf(context).bottom > 0 &&
+        MediaQuery.sizeOf(context).height -
+                MediaQuery.viewInsetsOf(context).bottom <
+            320;
     return PopScope(
       canPop: !_submitting,
       child: Scaffold(
         backgroundColor: colors.bgPrimary,
-        appBar: AppBar(
-          backgroundColor: colors.bgPrimary,
-          title: Text(t.social.compose.title, style: textStyles.textXl),
-        ),
+        appBar: compact
+            ? null
+            : AppBar(
+                backgroundColor: colors.bgPrimary,
+                title: Text(t.social.compose.title, style: textStyles.textXl),
+              ),
         body: SafeArea(
           child: ListView(
-            padding: const EdgeInsets.all(AppSpacing.s4),
+            padding: EdgeInsets.all(compact ? 4 : AppSpacing.s4),
             children: <Widget>[
-              // streak 徽章（D-12：打卡带连续天数；0 不显示数字徽章，改引导文案 4.2）。
-              Container(
-                padding: const EdgeInsets.all(AppSpacing.s3),
-                decoration: BoxDecoration(
-                  color: colors.brandAccent.withValues(alpha: 0.12),
-                  borderRadius: radii.rMd,
-                ),
-                child: Row(
-                  children: <Widget>[
-                    Icon(
-                      Icons.local_fire_department,
-                      color: colors.brandAccent,
-                    ),
-                    const SizedBox(width: AppSpacing.s2),
-                    Expanded(
-                      child: Text(
-                        streak.currentStreak > 0
-                            ? t.social.compose.streakBadge(
-                                days: streak.currentStreak,
-                              )
-                            : t.social.compose.noStreak,
-                        style: textStyles.textSm,
+              if (!compact)
+                // streak 徽章（D-12：打卡带连续天数；0 不显示数字徽章，改引导文案 4.2）。
+                Container(
+                  padding: const EdgeInsets.all(AppSpacing.s3),
+                  decoration: BoxDecoration(
+                    color: colors.brandAccent.withValues(alpha: 0.12),
+                    borderRadius: radii.rMd,
+                  ),
+                  child: Row(
+                    children: <Widget>[
+                      Icon(
+                        Icons.local_fire_department,
+                        color: colors.brandAccent,
                       ),
-                    ),
-                  ],
+                      const SizedBox(width: AppSpacing.s2),
+                      Expanded(
+                        child: Text(
+                          streak.currentStreak > 0
+                              ? t.social.compose.streakBadge(
+                                  days: streak.currentStreak,
+                                )
+                              : t.social.compose.noStreak,
+                          style: textStyles.textSm,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-              const SizedBox(height: AppSpacing.s4),
+              if (!compact) const SizedBox(height: AppSpacing.s4),
               // 输入卡（白卡承载：正文输入 + AI 润色 + 配图 + 匿名开关；
               // 输入框装饰由主题 inputDecorationTheme 统一 rMd 填充描边）。
               // Material 在外（ListTile 水波纹/背景需要 Material 祖先，与
               // _ProfileHeaderCard 同构），阴影走内层 Container 装饰。
               Material(
+                key: const ValueKey('compose-editor'),
                 color: colors.bgSecondary,
                 borderRadius: radii.rLg,
                 child: Container(
@@ -588,6 +610,19 @@ class _ComposePageState extends ConsumerState<ComposePage> {
                 ),
               ),
               const SizedBox(height: AppSpacing.s6),
+              if (_failure != null)
+                Semantics(
+                  liveRegion: true,
+                  child: Padding(
+                    padding: const EdgeInsets.only(bottom: AppSpacing.s3),
+                    child: Text(
+                      _failure!,
+                      style: textStyles.textSm.copyWith(
+                        color: Theme.of(context).colorScheme.error,
+                      ),
+                    ),
+                  ),
+                ),
               BusyFilledButton(
                 label: _photo != null
                     ? t.social.compose.submitForReview

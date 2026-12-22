@@ -40,6 +40,7 @@ final class RecordRepository {
     required this.remote,
     required this._location,
     this._locationResolver,
+    this.canUpload,
     this.undoWindow = const Duration(seconds: 10),
     DateTime Function()? clock,
     this.userId = 'anonymous',
@@ -53,6 +54,8 @@ final class RecordRepository {
 
   /// 同步远程端。
   final RecordRemote remote;
+  final bool Function()? canUpload;
+  bool get uploadAllowed => !_disposed && (canUpload?.call() ?? true);
 
   /// 设备时区（归属日换算，D-07）。
   final tz.Location _location;
@@ -295,7 +298,7 @@ final class RecordRepository {
   ///   服务端 LWW 收敛（走查 L3：旧逻辑 conflicted 无任何出口）。
   /// 返回尝试条数。
   Future<int> retryPending() async {
-    if (_disposed) return 0;
+    if (!uploadAllowed) return 0;
     checkActiveSession();
     final deletePendings = await db.foodEntryDao.deletePendingEntries(userId);
     checkActiveSession();
@@ -400,7 +403,7 @@ final class RecordRepository {
 
   /// 同一进程合并重复触发；可靠性由数据库快照承担，重启不依赖此锁。
   Future<void> _push(String localId) async {
-    if (_disposed) return;
+    if (!uploadAllowed) return;
     final active = _activePushes[localId];
     if (active != null) return active;
     final session = _session;
@@ -420,7 +423,7 @@ final class RecordRepository {
 
   Future<void> _pushUntilSettled(String localId) async {
     var followUp = true;
-    while (followUp && !_disposed) {
+    while (followUp && uploadAllowed) {
       final sent = await _transaction(() async {
         if (_disposed) return null;
         final entry = await db.foodEntryDao.getByLocalId(localId);
@@ -466,6 +469,7 @@ final class RecordRepository {
       });
       if (_disposed || sent == null) return;
       checkActiveSession();
+      if (!uploadAllowed) return;
       final outcome = await remote.push(sent);
       if (_disposed) return;
       checkActiveSession();

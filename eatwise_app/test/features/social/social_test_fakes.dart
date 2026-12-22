@@ -60,6 +60,7 @@ final class FakeSocialApi extends SocialApi {
   int fetchFeedCalls = 0;
   bool deferFeed = false;
   final List<Completer<FeedPage>> feedRequests = <Completer<FeedPage>>[];
+  final requestIds = <String>[];
   int createCalls = 0;
   final List<String> liked = <String>[];
   final List<String> unliked = <String>[];
@@ -101,6 +102,7 @@ final class FakeSocialApi extends SocialApi {
     bool anonymous = false,
     int? avatarId,
   }) async {
+    requestIds.add(clientRequestId);
     createCalls += 1;
     lastImageUrls = imageUrls;
     lastAnonymous = anonymous;

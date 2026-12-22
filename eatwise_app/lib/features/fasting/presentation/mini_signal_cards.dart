@@ -13,6 +13,7 @@ import 'package:eatwise/features/fasting/domain/fasting_clock.dart'
 import 'package:eatwise/features/fasting/domain/nutrition_goal.dart';
 import 'package:eatwise/features/fasting/domain/nutrition_rule_config.dart';
 import 'package:eatwise/features/fasting/domain/nutrition_types.dart';
+import 'package:eatwise/features/legal/application/legal_providers.dart';
 import 'package:eatwise/features/onboarding/application/onboarding_controller.dart';
 import 'package:eatwise/features/onboarding/application/profile_sync.dart'
     show mergeProfileWithServer, serverProfileOf;
@@ -38,6 +39,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 /// （isComplete=false）才保留 usedFallback=true 并展示补全提示。
 /// 纯读侧重算，不落盘（保存档案仍由 BodyProfileService 写权威快照）。
 final nutritionGoalProvider = Provider<NutritionGoal>((ref) {
+  if (!ref.watch(healthAllowedProvider)) {
+    return computeNutritionGoal(
+      const UserProfileInput(),
+      NutritionRuleConfig.defaults,
+    );
+  }
   final store = ref.watch(onboardingStoreProvider);
   NutritionGoal? snapshotGoal;
   final snapshot = store.loadNutritionGoal();

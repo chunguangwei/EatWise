@@ -18,6 +18,8 @@ import 'package:eatwise/core/widgets/glass.dart';
 import 'package:eatwise/core/widgets/state_views.dart';
 import 'package:eatwise/features/fasting/presentation/fasting_timer_controller.dart';
 import 'package:eatwise/features/health/presentation/exercise_log_sheet.dart';
+import 'package:eatwise/features/legal/application/legal_providers.dart';
+import 'package:eatwise/features/legal/presentation/health_permission.dart';
 import 'package:eatwise/features/record/application/pending_sync.dart';
 import 'package:eatwise/features/record/barcode/presentation/barcode_flow.dart';
 import 'package:eatwise/features/record/barcode/presentation/barcode_strings.dart';
@@ -667,6 +669,7 @@ class _RecordPageState extends ConsumerState<RecordPage> {
     final textStyles = Theme.of(context).extension<AppTextStyles>()!;
     final radii = Theme.of(context).extension<AppRadii>()!;
     final shadows = Theme.of(context).extension<AppShadows>()!;
+    final allowed = ref.watch(healthAllowedProvider);
     final pendingCount = ref.watch(recordPendingCountProvider).value ?? 0;
     final today = ref.watch(recordTodayNutritionProvider).value;
     final selected = ref.watch(recordSelectedFoodProvider);
@@ -894,13 +897,42 @@ class _RecordPageState extends ConsumerState<RecordPage> {
                         ),
                         child: Semantics(
                           button: true,
-                          label: s.pendingBanner(pendingCount),
+                          label: allowed
+                              ? s.pendingBanner(pendingCount)
+                              : t.settings.privacy.localOnly,
                           child: Material(
                             color: colors.bgSecondary,
                             borderRadius: radii.rMd,
                             child: InkWell(
                               borderRadius: radii.rMd,
-                              onTap: _manualSyncBusy ? null : _retryPending,
+                              onTap: !allowed
+                                  ? () => showModalBottomSheet<void>(
+                                      useRootNavigator: true,
+                                      useSafeArea: true,
+                                      context: context,
+                                      builder: (context) => Consumer(
+                                        builder: (context, ref, _) {
+                                          ref.listen(healthAllowedProvider, (
+                                            _,
+                                            ok,
+                                          ) {
+                                            if (ok &&
+                                                ModalRoute.of(
+                                                      context,
+                                                    )?.isCurrent ==
+                                                    true) {
+                                              Navigator.pop(context);
+                                            }
+                                          });
+                                          return const SafeArea(
+                                            child: HealthPermission(),
+                                          );
+                                        },
+                                      ),
+                                    )
+                                  : _manualSyncBusy
+                                  ? null
+                                  : _retryPending,
                               child: Container(
                                 constraints: const BoxConstraints(
                                   minHeight: 48,
@@ -922,13 +954,17 @@ class _RecordPageState extends ConsumerState<RecordPage> {
                                       )
                                     else
                                       Icon(
-                                        Icons.cloud_upload_rounded,
+                                        allowed
+                                            ? Icons.cloud_upload_rounded
+                                            : Icons.lock_outline,
                                         color: colors.brandAccent,
                                       ),
                                     const SizedBox(width: AppSpacing.s2),
                                     Expanded(
                                       child: Text(
-                                        s.pendingBanner(pendingCount),
+                                        allowed
+                                            ? s.pendingBanner(pendingCount)
+                                            : t.settings.privacy.localOnly,
                                         style: textStyles.textSm.copyWith(
                                           color: colors.textPrimary,
                                         ),
@@ -1094,6 +1130,13 @@ class _RecordPageState extends ConsumerState<RecordPage> {
                                         }
                                         final food = foods[index];
                                         return ListTile(
+                                          shape: Border(
+                                            bottom: BorderSide(
+                                              width: 0.5,
+                                              color: colors.textSecondary
+                                                  .withValues(alpha: .16),
+                                            ),
+                                          ),
                                           selected: selected?.id == food.id,
                                           selectedTileColor: colors
                                               .actionPrimary

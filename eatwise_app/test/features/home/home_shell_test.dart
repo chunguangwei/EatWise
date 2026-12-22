@@ -150,7 +150,7 @@ void main() {
     for (final label in <String>['首页', '记录', '数据', '社区', '我的']) {
       expect(find.text(label), findsOneWidget);
     }
-    expect(find.text('断食中'), findsOneWidget);
+    expect(find.text('断食剩余'), findsOneWidget);
 
     // 数据 Tab：空态（插画位 + 主/副文案 + CTA）
     await tester.tap(find.text('数据'));
@@ -211,7 +211,7 @@ void main() {
     await tester.tap(find.text('首页'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
-    expect(find.text('断食中'), findsOneWidget);
+    expect(find.text('断食剩余'), findsOneWidget);
 
     await unmount(tester);
   });
@@ -238,7 +238,7 @@ void main() {
     for (final label in <String>['Home', 'Log', 'Stats', 'Community', 'Me']) {
       expect(find.text(label), findsOneWidget);
     }
-    expect(find.text('Fasting'), findsOneWidget);
+    expect(find.text('Fasted'), findsOneWidget);
 
     await unmount(tester);
     await LocaleSettings.setLocale(AppLocale.zhCn);

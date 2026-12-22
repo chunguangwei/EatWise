@@ -108,6 +108,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('b')), findsOneWidget);
     expect(find.byKey(const ValueKey('a')), findsNothing);
+    tester.view.physicalSize = const Size(390, 460);
+    await tester.pumpAndSettle();
+    expect(find.text('第二篇').hitTestable(), findsOneWidget);
     await unmount(tester);
   });
 

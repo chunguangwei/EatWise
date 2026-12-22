@@ -200,6 +200,21 @@ void main() {
     await unmount(tester);
   });
 
+  testWidgets('回执未知时相同稿件复用请求键，修改正文后轮换', (tester) async {
+    api.createError = networkException;
+    await pumpCompose(tester);
+    for (final text in ['午饭', '午饭', '晚饭']) {
+      await tester.enterText(find.byType(TextField), text);
+      await tester.tap(find.text('发布'));
+      await tester.pumpAndSettle();
+      await tester.pump(const Duration(seconds: 6));
+    }
+    expect(api.requestIds, hasLength(3));
+    expect(api.requestIds[1], api.requestIds.first);
+    expect(api.requestIds.last, isNot(api.requestIds.first));
+    await unmount(tester);
+  });
+
   testWidgets('发布网络失败：通用失败提示，不返回', (tester) async {
     api.createError = networkException;
     await pumpCompose(tester);

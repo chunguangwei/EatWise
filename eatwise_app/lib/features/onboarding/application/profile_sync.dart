@@ -8,6 +8,7 @@ import 'package:eatwise/features/auth/application/auth_controller.dart';
 import 'package:eatwise/features/auth/application/auth_providers.dart';
 import 'package:eatwise/features/fasting/domain/fasting_types.dart';
 import 'package:eatwise/features/fasting/domain/nutrition_types.dart';
+import 'package:eatwise/features/legal/application/legal_providers.dart';
 import 'package:eatwise/features/onboarding/application/onboarding_controller.dart';
 import 'package:eatwise/features/onboarding/domain/onboarding_profile.dart';
 import 'package:eatwise/features/onboarding/domain/onboarding_types.dart';
@@ -149,7 +150,15 @@ final class RemoteProfileSyncService implements ProfileSyncService {
     this._prefs,
     this._userId, {
     this.captureSession,
+    this.canUploadProfile,
   });
+
+  final bool Function()? canUploadProfile;
+  void _filter(Map<String, Object?> patch) {
+    if (canUploadProfile?.call() == false) {
+      patch.removeWhere((key, _) => key != 'onboardingStatus');
+    }
+  }
 
   final SessionLease? Function()? captureSession;
 
@@ -199,6 +208,7 @@ final class RemoteProfileSyncService implements ProfileSyncService {
       }
     }
     final merged = <String, Object?>{...existing, ...patch};
+    _filter(merged);
     unawaited(_prefs.setString(key, jsonEncode(merged)));
     unawaited(_prefs.remove(_failedKey(uid)));
   }
@@ -287,6 +297,7 @@ final class RemoteProfileSyncService implements ProfileSyncService {
         await _prefs.remove(failedKey);
         continue;
       }
+      _filter(patch);
       if (patch.isEmpty) {
         await _prefs.remove(key);
         checkActiveSession();
@@ -354,6 +365,7 @@ final profileSyncServiceProvider = Provider<ProfileSyncService>((ref) {
         return 'anonymous';
       }
     },
+    canUploadProfile: () => ref.read(healthAllowedProvider),
     captureSession: () => SessionLease.capture(ref.read(apiDioProvider)),
   );
 });

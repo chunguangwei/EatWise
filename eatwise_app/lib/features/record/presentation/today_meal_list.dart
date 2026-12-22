@@ -145,12 +145,14 @@ class _EntryRow extends ConsumerWidget {
     final textStyles = Theme.of(context).extension<AppTextStyles>()!;
     final radii = Theme.of(context).extension<AppRadii>()!;
     final isEn = LocaleSettings.currentLocale == AppLocale.en;
-    final food = ref.watch(entryFoodProvider(entry.foodId)).value;
-    // 食物行缺失（库下行未覆盖等异常）回退 foodId；占位行（名称==id，
-    // 下行合成）回退「未知食物」（id 仍可在详情页查，回查补名后自动恢复）。
-    final name = food == null
-        ? entry.foodId
-        : displayFoodName(t, food, isEn: isEn);
+    final result = ref.watch(entryFoodProvider(entry.foodId));
+    final food = result.valueOrNull;
+    // Never flash internal IDs while resolving a new entry.
+    final name = food != null
+        ? displayFoodName(t, food, isEn: isEn)
+        : result.isLoading
+        ? '…'
+        : t.record.unknownFood;
     // 乐观入账（未入库食品先记）：该食物贡献审核中 → 条目带「审核中」标记。
     final underReview =
         food?.isCustom == true && food?.contributionStatus == 'pending';

@@ -94,7 +94,7 @@ void main() {
 
     // 门禁拦截：弹窗页渲染，首页计时页不出现。
     expect(find.text('欢迎使用 EatWise'), findsOneWidget);
-    expect(find.text('断食中'), findsNothing);
+    expect(find.text('断食剩余'), findsNothing);
     expect(find.text('同意并继续'), findsOneWidget);
 
     // 同意前协议正文可读（/legal/* 前缀放行）。
@@ -118,7 +118,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
 
     // 门禁翻转 → redirect 重算 → 首页。
-    expect(find.text('断食中'), findsOneWidget);
+    expect(find.text('断食剩余'), findsOneWidget);
     expect(privacyGate.agreed, isTrue);
 
     await unmount(tester);

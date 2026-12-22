@@ -5,6 +5,8 @@ import 'package:eatwise/core/theme/app_text_styles.dart';
 import 'package:eatwise/features/account/presentation/weight_goal_fields.dart';
 import 'package:eatwise/features/fasting/domain/fasting_clock.dart';
 import 'package:eatwise/features/fasting/domain/fasting_types.dart';
+import 'package:eatwise/features/legal/application/legal_providers.dart';
+import 'package:eatwise/features/legal/presentation/health_permission.dart';
 import 'package:eatwise/features/onboarding/application/onboarding_controller.dart';
 import 'package:eatwise/features/onboarding/domain/onboarding_profile.dart';
 import 'package:flutter/material.dart';
@@ -55,48 +57,52 @@ class _OnboardingGoalScreenState extends ConsumerState<OnboardingGoalScreen> {
           ),
         ],
       ),
-      body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.all(AppSpacing.s4),
-          children: <Widget>[
-            Text(
-              t.onboarding.goal.subtitle,
-              style: textStyles.textSm.copyWith(color: colors.textSecondary),
-            ),
-            const SizedBox(height: AppSpacing.s4),
-            WeightGoalFields(
-              today: today,
-              initialWeightKg: stored?.targetWeightKg,
-              initialDate: stored?.targetDate,
-              onChanged: (weightKg, date, valid) {
-                _targetWeightKg = weightKg;
-                _targetDate = date;
-                if (valid != _valid) setState(() => _valid = valid);
-              },
-            ),
-            const SizedBox(height: AppSpacing.s6),
-            FilledButton(
-              key: const ValueKey<String>('onboarding.goal.save'),
-              onPressed: !_valid
-                  ? null
-                  : () {
-                      controller.saveProfile(
-                        (stored ?? OnboardingProfile.empty).copyWith(
-                          targetWeightKg: () => _targetWeightKg,
-                          targetDate: () => _targetDate,
-                        ),
-                      );
-                      context.go('/onboarding/recommendation');
+      body: !ref.watch(healthAllowedProvider)
+          ? const SafeArea(child: HealthPermission())
+          : SafeArea(
+              child: ListView(
+                padding: const EdgeInsets.all(AppSpacing.s4),
+                children: <Widget>[
+                  Text(
+                    t.onboarding.goal.subtitle,
+                    style: textStyles.textSm.copyWith(
+                      color: colors.textSecondary,
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.s4),
+                  WeightGoalFields(
+                    today: today,
+                    initialWeightKg: stored?.targetWeightKg,
+                    initialDate: stored?.targetDate,
+                    onChanged: (weightKg, date, valid) {
+                      _targetWeightKg = weightKg;
+                      _targetDate = date;
+                      if (valid != _valid) setState(() => _valid = valid);
                     },
-              style: FilledButton.styleFrom(
-                backgroundColor: colors.actionPrimary,
-                minimumSize: const Size.fromHeight(AppSpacing.s12),
+                  ),
+                  const SizedBox(height: AppSpacing.s6),
+                  FilledButton(
+                    key: const ValueKey<String>('onboarding.goal.save'),
+                    onPressed: !_valid
+                        ? null
+                        : () {
+                            controller.saveProfile(
+                              (stored ?? OnboardingProfile.empty).copyWith(
+                                targetWeightKg: () => _targetWeightKg,
+                                targetDate: () => _targetDate,
+                              ),
+                            );
+                            context.go('/onboarding/recommendation');
+                          },
+                    style: FilledButton.styleFrom(
+                      backgroundColor: colors.actionPrimary,
+                      minimumSize: const Size.fromHeight(AppSpacing.s12),
+                    ),
+                    child: Text(t.onboarding.goal.save),
+                  ),
+                ],
               ),
-              child: Text(t.onboarding.goal.save),
             ),
-          ],
-        ),
-      ),
     );
   }
 }

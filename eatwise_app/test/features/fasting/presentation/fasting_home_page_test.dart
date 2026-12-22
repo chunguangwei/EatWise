@@ -13,6 +13,7 @@ import 'package:eatwise/features/fasting/presentation/fasting_cycle_store.dart';
 import 'package:eatwise/features/fasting/presentation/fasting_home_page.dart';
 import 'package:eatwise/features/fasting/presentation/fasting_timer_controller.dart';
 import 'package:eatwise/features/fasting/presentation/mini_signal_cards.dart';
+import 'package:eatwise/features/legal/application/legal_providers.dart';
 import 'package:eatwise/features/nutrition/application/nutrition_data_controller.dart'
     show nutritionNowProvider, selectedDateProvider;
 import 'package:eatwise/features/onboarding/application/onboarding_controller.dart';
@@ -110,6 +111,7 @@ void main() {
     Widget app = TranslationProvider(
       child: ProviderScope(
         overrides: <Override>[
+          healthAllowedProvider.overrideWithValue(true),
           sharedPreferencesProvider.overrideWithValue(prefs),
           fastingCycleStoreProvider.overrideWithValue(cycleStore),
           fastingNotificationSchedulerProvider.overrideWithValue(scheduler),
@@ -148,7 +150,7 @@ void main() {
 
     expect(find.text('04:00'), findsOneWidget); // 断食态 HH:MM 大字
     expect(find.text(':00'), findsOneWidget); // :SS 小字后缀
-    expect(find.text('断食中'), findsOneWidget);
+    expect(find.text('断食剩余'), findsOneWidget);
     expect(find.text('本次断食计入 7月28日'), findsOneWidget);
     expect(find.text('断食 16 小时 · 进食窗口 12:00–20:00'), findsOneWidget);
     expect(
@@ -281,8 +283,8 @@ void main() {
 
     expect(find.text('06:00'), findsOneWidget); // 进食态无秒倒计时（HH:MM）
     expect(find.text('06:00:00'), findsNothing);
-    expect(find.text('进食窗口中'), findsOneWidget);
-    expect(find.text('进食'), findsOneWidget);
+    expect(find.text('进食窗剩余'), findsOneWidget);
+    expect(find.text('已用时'), findsOneWidget);
     expect(find.text('2.0'), findsOneWidget);
     expect(find.text('/8 小时'), findsOneWidget);
     expect(find.text('4.0'), findsNothing);
@@ -342,7 +344,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 1300));
     await tester.pump();
     expect(find.text('断食完成！身体悄悄做了次大扫除 ✨'), findsNothing);
-    expect(find.text('进食窗口中'), findsOneWidget);
+    expect(find.text('进食窗剩余'), findsOneWidget);
 
     await unmount(tester);
   });
@@ -355,7 +357,7 @@ void main() {
     await tester.tap(find.text('延长'));
     await tester.pump();
     expect(find.text('已延长 +30 分钟'), findsOneWidget);
-    expect(find.text('断食中 · 已延长'), findsOneWidget);
+    expect(find.text('延长剩余'), findsOneWidget);
     expect(find.text('12.0'), findsOneWidget);
     expect(find.text('/16.5 小时'), findsOneWidget);
     expect(
@@ -480,7 +482,7 @@ void main() {
     await tester.tap(find.text('断食完成 ✨'));
     await tester.pump();
     expect(find.text('断食完成 ✨'), findsNothing);
-    expect(find.text('进食窗口中'), findsOneWidget);
+    expect(find.text('进食窗剩余'), findsOneWidget);
 
     await unmount(tester);
   });
@@ -489,7 +491,7 @@ void main() {
     await LocaleSettings.setLocale(AppLocale.en);
     await pumpHome(tester);
 
-    expect(find.text('Fasting'), findsOneWidget);
+    expect(find.text('Fasted'), findsOneWidget);
     expect(find.text('End fast'), findsOneWidget);
     expect(find.text('Extend'), findsOneWidget);
     expect(find.text('This fast counts toward Jul 28'), findsOneWidget);

@@ -123,6 +123,10 @@ final class FeedController extends Notifier<FeedState> {
   AnalyticsService get _analytics => ref.read(analyticsServiceProvider);
 
   int _generation = 0;
+  int _refreshId = 0;
+  int _mutation = 0;
+  int _pageVersion = 0;
+  final _liking = <String>{};
 
   ({int generation, String userId}) _sessionContext() {
     return (generation: _generation, userId: ref.read(authUserIdProvider));
@@ -141,25 +145,40 @@ final class FeedController extends Notifier<FeedState> {
   FeedState build() {
     ref.watch(authUserIdProvider);
     _generation++;
+    _liking.clear();
     unawaited(refresh());
     return const FeedState(status: FeedStatus.loading);
   }
 
   /// 首屏加载 / 下拉刷新（重置游标）。
   Future<void> refresh() async {
+    final request = ++_refreshId;
+    final revision = _mutation;
     final context = _sessionContext();
     try {
       final page = await _api.fetchFeed(limit: pageSize);
-      if (!_isCurrent(context)) return;
+      if (!_isCurrent(context) || request != _refreshId) return;
+      if (_mutation != revision) {
+        if (state.status != FeedStatus.ready || state.error != null) {
+          await refresh();
+        }
+        return;
+      }
+      _pageVersion++;
       state = FeedState(
         status: FeedStatus.ready,
-        items: page.items.map((p) => FeedItem(post: p)).toList(),
+        items: [
+          ...state.items.where((i) => i.pendingSync),
+          ...page.items.map((p) => FeedItem(post: p)),
+        ],
         hasMore: page.hasMore,
         nextCursor: page.nextCursor,
       );
     } on ApiException catch (e) {
-      if (!_isCurrent(context)) return;
-      state = FeedState(status: FeedStatus.error, error: e);
+      if (!_isCurrent(context) || request != _refreshId) return;
+      state = state.status == FeedStatus.ready
+          ? state.copyWith(error: e)
+          : FeedState(status: FeedStatus.error, error: e);
     }
   }
 
@@ -172,11 +191,12 @@ final class FeedController extends Notifier<FeedState> {
       return;
     }
     final context = _sessionContext();
+    final version = _pageVersion;
     final cursor = state.nextCursor;
     state = state.copyWith(loadingMore: true);
     try {
       final page = await _api.fetchFeed(limit: pageSize, cursor: cursor);
-      if (!_isCurrent(context)) return;
+      if (!_isCurrent(context) || version != _pageVersion) return;
       final known = state.items.map((i) => i.post.id).toSet();
       state = state.copyWith(
         items: <FeedItem>[
@@ -191,7 +211,7 @@ final class FeedController extends Notifier<FeedState> {
         loadingMore: false,
       );
     } on ApiException {
-      if (!_isCurrent(context)) return;
+      if (!_isCurrent(context) || version != _pageVersion) return;
       // 翻页失败保留已有内容，下次滚动到底可重试。
       state = state.copyWith(loadingMore: false);
     }
@@ -205,7 +225,7 @@ final class FeedController extends Notifier<FeedState> {
     final index = state.items.indexWhere((i) => i.post.id == postId);
     if (index < 0) return;
     final item = state.items[index];
-    if (item.pendingSync) return; // 待确认卡不可互动
+    if (item.pendingSync || !_liking.add(postId)) return; // 待确认卡不可互动
     final context = _sessionContext();
     final liked = item.post.likedByMe;
     // 轻互动埋点（§3.5 community_interaction；post_id 哈希不含内容 §1.6-4）。
@@ -238,7 +258,9 @@ final class FeedController extends Notifier<FeedState> {
       );
     } on ApiException {
       if (!_isCurrent(context)) return;
-      _replaceById(postId, item); // 回滚（帖子已不在流中则丢弃）
+      _replaceById(postId, item);
+    } finally {
+      if (_isCurrent(context)) _liking.remove(postId);
     }
   }
 
@@ -246,6 +268,7 @@ final class FeedController extends Notifier<FeedState> {
   /// 失败回滚移除）。streak 天数由服务端权威写入（D-12），此处仅展示入参。
   Future<PublishResult> publish({
     required String text,
+    String? clientRequestId,
     List<String> imageUrls = const <String>[],
     int? streakDays,
     bool anonymous = false,
@@ -271,20 +294,39 @@ final class FeedController extends Notifier<FeedState> {
         createdAtUtc: DateTime.now().toUtc(),
       ),
     );
+    final previous = state;
     state = state.copyWith(
       status: FeedStatus.ready,
       items: <FeedItem>[optimistic, ...state.items],
     );
+    void rollback() {
+      _removeById(localId);
+      if (state.items.isEmpty &&
+          state.error != null &&
+          previous.status == FeedStatus.error) {
+        state = previous;
+      }
+    }
+
     try {
       final created = await _api.createPost(
-        clientRequestId: newClientRequestId(),
+        clientRequestId: clientRequestId ?? newClientRequestId(),
         text: trimmed,
         imageUrls: imageUrls,
         anonymous: anonymous,
         avatarId: avatarId,
       );
       if (!_isCurrent(context)) return PublishOk(created);
-      _replaceById(localId, FeedItem(post: created));
+      _mutation++;
+      state = state.copyWith(
+        items: [
+          FeedItem(post: created),
+          ...state.items.where(
+            (i) => i.post.id != localId && i.post.id != created.id,
+          ),
+        ],
+      );
+      if (state.error != null) unawaited(refresh());
       // 打卡发布埋点（§3.5 community_post_publish；2.6 活跃判定）。
       _analytics.track(
         'community_post_publish',
@@ -302,17 +344,17 @@ final class FeedController extends Notifier<FeedState> {
       return PublishOk(created);
     } on BusinessApiException catch (e) {
       if (!_isCurrent(context)) return const PublishFailed();
-      _removeById(localId);
+      rollback();
       if (e.code == 'POST_CONTENT_REJECTED') {
         return PublishRejected(e.message);
       }
       return const PublishFailed();
     } on ApiException {
       if (!_isCurrent(context)) return const PublishFailed();
-      _removeById(localId);
+      rollback();
       return const PublishFailed();
     } on Object {
-      if (_isCurrent(context)) _removeById(localId);
+      if (_isCurrent(context)) rollback();
       return const PublishFailed();
     }
   }
@@ -333,6 +375,8 @@ final class FeedController extends Notifier<FeedState> {
     _removeById(postId);
     try {
       await _api.report(postId);
+      if (!_isCurrent(context)) return false;
+      _removeById(postId);
       return true;
     } on ApiException {
       if (!_isCurrent(context)) return false;
@@ -368,6 +412,8 @@ final class FeedController extends Notifier<FeedState> {
     _removeById(postId);
     try {
       await _api.deletePost(postId);
+      if (!_isCurrent(context)) return false;
+      _removeById(postId);
       return true;
     } on ApiException {
       if (!_isCurrent(context)) return false;
@@ -391,16 +437,34 @@ final class FeedController extends Notifier<FeedState> {
   /// 全部帖（不等整流刷新）；失败回滚 = 整流 refresh 拉回权威口径。
   Future<bool> blockAuthor(String authorId) async {
     final context = _sessionContext();
-    state = state.copyWith(
-      items: state.items
-          .where((i) => i.post.isAuthor || i.post.authorId != authorId)
-          .toList(),
-    );
+    final before = state.items;
+    void hide() {
+      _mutation++;
+      _pageVersion++;
+      state = state.copyWith(
+        loadingMore: false,
+        items: state.items
+            .where((i) => i.post.isAuthor || i.post.authorId != authorId)
+            .toList(),
+      );
+    }
+
+    hide();
     try {
       await _api.blockUser(authorId);
+      if (!_isCurrent(context)) return false;
+      hide();
       return true;
     } on ApiException {
       if (!_isCurrent(context)) return false;
+      final items = state.items.toList();
+      for (final (index, item) in before.indexed) {
+        if (item.post.authorId == authorId &&
+            !items.any((i) => i.post.id == item.post.id)) {
+          items.insert(index.clamp(0, items.length), item);
+        }
+      }
+      state = state.copyWith(items: items);
       await refresh();
       return false;
     }
@@ -411,12 +475,16 @@ final class FeedController extends Notifier<FeedState> {
     final index = state.items.indexWhere((i) => i.post.id == postId);
     if (index < 0) return;
     final items = List<FeedItem>.of(state.items);
+    _mutation++;
     items[index] = item;
     state = state.copyWith(items: items);
   }
 
   void _removeById(String postId) {
+    _mutation++;
+    _pageVersion++;
     state = state.copyWith(
+      loadingMore: false,
       items: state.items.where((i) => i.post.id != postId).toList(),
     );
   }

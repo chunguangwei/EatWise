@@ -10,6 +10,7 @@ import 'package:eatwise/features/fasting/domain/nutrition_goal.dart';
 import 'package:eatwise/features/fasting/domain/nutrition_rule_config.dart';
 import 'package:eatwise/features/fasting/domain/nutrition_types.dart';
 import 'package:eatwise/features/fasting/domain/window_rules.dart';
+import 'package:eatwise/features/legal/application/legal_providers.dart';
 import 'package:eatwise/features/onboarding/application/onboarding_gate.dart';
 import 'package:eatwise/features/onboarding/application/profile_sync.dart';
 import 'package:eatwise/features/onboarding/data/onboarding_store.dart';
@@ -213,11 +214,12 @@ final class OnboardingController extends Notifier<OnboardingState> {
 
   /// 档案页保存（阶段 A，D-18：单项可留空；空档案按未采集走兜底）。
   void saveProfile(OnboardingProfile profile) {
-    _store.saveProfile(profile);
+    if (ref.read(healthAllowedProvider)) _store.saveProfile(profile);
   }
 
   /// 已采集档案（档案页/设置页表单初值；未采集为 null）。
-  OnboardingProfile? loadProfile() => _store.loadProfile();
+  OnboardingProfile? loadProfile() =>
+      ref.read(healthAllowedProvider) ? _store.loadProfile() : null;
 
   /// 把备选方案升为主推荐。
   void promoteAlternative(PlanOption option) {
@@ -305,7 +307,7 @@ final class OnboardingController extends Notifier<OnboardingState> {
     ref
         .read(profileSyncServiceProvider)
         .syncOnboardingCompleted(
-          profile: _store.loadProfile(),
+          profile: loadProfile(),
           goal: state.answers.goal,
         );
     // 通知计时主控重建（信号量语义见 planVersionProvider 注释）。
@@ -341,7 +343,7 @@ final class OnboardingController extends Notifier<OnboardingState> {
     final goalType = state.answers.goal == GoalAnswer.loseWeight
         ? NutritionGoalType.lose
         : NutritionGoalType.maintain;
-    final profile = _store.loadProfile();
+    final profile = loadProfile();
     final nowUtc = ref.read(nowUtcProvider);
     final currentYear = DateTime.fromMillisecondsSinceEpoch(
       nowUtc * 1000,

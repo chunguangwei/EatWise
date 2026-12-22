@@ -172,7 +172,7 @@ final class RecordSyncEngine {
       // 断食方案上行（进食窗口自选）：脏标记存在时 PUT（仅登录态——
       // 匿名必 401，脏标记保留待登录后同步轮迁移上行）。失败保留重试。
       try {
-        await planSync?.flush();
+        if (repository.uploadAllowed) await planSync?.flush();
       } on Object catch (e) {
         // 失败保留脏标记，下次同步轮重试。捕获放宽到 Object：曾只 catch
         // ApiException，插件/序列化等杂异常直接中断整轮，后面的贡献审核/
@@ -233,6 +233,7 @@ final class RecordSyncEngine {
         }
       }
       _checkActive();
+      if (!repository.uploadAllowed) return;
       await repository.retryPending();
       _checkActive();
       await waterSync?.pushPending(repository.db, repository.userId);

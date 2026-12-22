@@ -31,6 +31,24 @@ void main() {
     addTearDown(container.dispose);
   });
 
+  test('断网刷新保留帖子、分页游标和可重试状态', () async {
+    api.posts = List.generate(22, (i) => stubPost(id: 'p$i'));
+    controller();
+    await settle();
+    final before = state();
+    api.feedError = networkException;
+    await controller().refresh();
+    expect(state().status, FeedStatus.ready);
+    expect(state().items, same(before.items));
+    expect(state().nextCursor, before.nextCursor);
+    expect(state().error, isNotNull);
+    api.feedError = null;
+    await controller().refresh();
+    expect(state().error, isNull);
+    await controller().loadMore();
+    expect(state().items, hasLength(22));
+  });
+
   test('首屏加载成功：ready + 顺序保持 + 游标', () async {
     api.posts = <ServerPost>[stubPost(id: 'p1'), stubPost(id: 'p2')];
     controller(); // 触发 build
