@@ -67,11 +67,29 @@ class PortionActions extends StatelessWidget {
             !compact &&
             bounds.maxWidth >= 332 * scale.clamp(1.0, 2.0) &&
             scale <= 1.4;
+        final shortLabel =
+            compact && bounds.maxWidth >= 480 * scale.clamp(1.0, 2.0);
         return Row(
           children: [
             Expanded(child: confirm),
             const SizedBox(width: AppSpacing.s2),
-            if (showLabel)
+            if (shortLabel)
+              Tooltip(
+                message: label,
+                child: OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: colors.actionPrimary,
+                    minimumSize: const Size(0, AppSpacing.s12),
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                  ),
+                  onPressed: onAnother,
+                  icon: const Icon(Icons.playlist_add),
+                  label: Text(
+                    Translations.of(context).record.page.addAnotherShort,
+                  ),
+                ),
+              )
+            else if (showLabel)
               Expanded(
                 child: Tooltip(
                   message: label,

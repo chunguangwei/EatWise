@@ -661,8 +661,14 @@ class _RecordPageState extends ConsumerState<RecordPage> {
   String? _feedback;
 
   bool _uploadSuccess = false;
+  PendingSyncResult? _retryFeedback;
 
-  void _showFeedback(String message, {bool uploaded = false}) {
+  void _showFeedback(
+    String message, {
+    bool uploaded = false,
+    PendingSyncResult? retry,
+  }) {
+    _retryFeedback = retry;
     _uploadSuccess = uploaded;
     _feedbackTimer?.cancel();
     _feedbackTimer = null;
@@ -729,7 +735,15 @@ class _RecordPageState extends ConsumerState<RecordPage> {
       PendingSyncResult.rejected => s.rejected,
       PendingSyncResult.failed || PendingSyncResult.cancelled => s.failed,
     };
-    _showFeedback(message, uploaded: result == PendingSyncResult.success);
+    _showFeedback(
+      message,
+      uploaded: result == PendingSyncResult.success,
+      retry:
+          result != PendingSyncResult.success &&
+              result != PendingSyncResult.rejected
+          ? result
+          : null,
+    );
   }
 
   @override
@@ -791,10 +805,14 @@ class _RecordPageState extends ConsumerState<RecordPage> {
         ? (uploads?.retry ?? 0) + (uploads?.sending ?? 0)
         : ref.watch(recordPendingCountProvider).valueOrNull ?? 0;
     // A deferred success belongs to the queue that just cleared.
-    if (_uploadSuccess && (!allowed || pendingCount > 0)) {
+    if ((_uploadSuccess && (!allowed || pendingCount > 0)) ||
+        (_retryFeedback != null &&
+            _feedback != null &&
+            (!allowed || (uploads != null && pendingCount == 0)))) {
       _feedbackTimer?.cancel();
       _feedback = null;
       _uploadSuccess = false;
+      _retryFeedback = null;
     }
     final syncing =
         _manualSyncBusy || (allowed && pendingCount > 0 && uploads?.retry == 0);
@@ -814,13 +832,16 @@ class _RecordPageState extends ConsumerState<RecordPage> {
     // bottom inset 从 body 的 MediaQuery 里消化掉）。
     final keyboardVisible = MediaQuery.viewInsetsOf(context).bottom > 0;
 
+    final size = MediaQuery.sizeOf(context);
+    final shortLandscape = size.width > size.height && size.height < 380;
     return Scaffold(
       backgroundColor: colors.bgPrimary,
       appBar:
-          keyboardVisible &&
-              MediaQuery.sizeOf(context).height -
-                      MediaQuery.viewInsetsOf(context).bottom <
-                  320
+          shortLandscape ||
+              keyboardVisible &&
+                  MediaQuery.sizeOf(context).height -
+                          MediaQuery.viewInsetsOf(context).bottom <
+                      320
           ? null
           : AppBar(
               backgroundColor: colors.bgPrimary,
@@ -845,8 +866,24 @@ class _RecordPageState extends ConsumerState<RecordPage> {
             final splitLog =
                 !keyboardVisible &&
                 selected == null &&
-                constraints.maxWidth >= 480 &&
+                constraints.maxWidth >= 440 &&
                 constraints.maxHeight < 450;
+            final narrowPane = splitLog && constraints.maxWidth < 600;
+            final narrowStatus = narrowPane && allowed && !syncing;
+            final errorText =
+                narrowStatus && _retryFeedback == PendingSyncResult.network
+                ? t.record.pending.networkError
+                : _feedback;
+            final gutter = narrowPane ? 6.0 : AppSpacing.s4;
+            final statusText = narrowStatus
+                ? t.record.pending.shortRetry(count: uploads?.retry ?? 0)
+                : bannerText;
+            final compactActions = splitLog || constraints.maxHeight < 410;
+            final mergeRetry =
+                _retryFeedback != null &&
+                allowed &&
+                pendingCount > 0 &&
+                _feedback != null;
             final latest = _recent.lastOrNull;
             final undoVisible =
                 !splitLog &&
@@ -911,7 +948,13 @@ class _RecordPageState extends ConsumerState<RecordPage> {
                     // Keep the input mounted while only the axis and pane width
                     // change. Editing a meal must never scroll the status pane.
                     SizedBox(
-                      width: splitLog || compactInput
+                      width: splitLog
+                          ? (constraints.maxWidth *
+                                    (pendingCount > 0 || showFeedback
+                                        ? .45
+                                        : .39))
+                                .clamp(208.0, 360.0)
+                          : compactInput
                           ? constraints.maxWidth * .45
                           : null,
                       child: SingleChildScrollView(
@@ -934,8 +977,8 @@ class _RecordPageState extends ConsumerState<RecordPage> {
                                   heightFactor: 1,
                                   child: Padding(
                                     key: const ValueKey('record-search'),
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: AppSpacing.s4,
+                                    padding: EdgeInsets.symmetric(
+                                      horizontal: gutter,
                                     ),
                                     child: TextField(
                                       controller: _searchController,
@@ -943,13 +986,19 @@ class _RecordPageState extends ConsumerState<RecordPage> {
                                       style: textStyles.textBase,
                                       decoration: InputDecoration(
                                         hintText:
-                                            compactInput ||
-                                                splitLog ||
-                                                constraints.maxWidth < 420 ||
+                                            narrowPane &&
                                                 MediaQuery.textScalerOf(
                                                       context,
                                                     ).scale(16) >
                                                     20
+                                            ? t.record.search.compactHint
+                                            : compactInput ||
+                                                  splitLog ||
+                                                  constraints.maxWidth < 420 ||
+                                                  MediaQuery.textScalerOf(
+                                                        context,
+                                                      ).scale(16) >
+                                                      20
                                             ? t.record.search.shortHint
                                             : s.searchHint,
                                         prefixIcon: keyboardVisible
@@ -1028,7 +1077,7 @@ class _RecordPageState extends ConsumerState<RecordPage> {
                               ),
                             ),
                             SizedBox(height: tight ? 0 : AppSpacing.s2),
-                            if (showFeedback)
+                            if (showFeedback && !mergeRetry)
                               Padding(
                                 padding: const EdgeInsets.symmetric(
                                   horizontal: 16,
@@ -1097,15 +1146,22 @@ class _RecordPageState extends ConsumerState<RecordPage> {
                             // 「待同步 N 条」可见入口：点击等待真实同步结果。
                             if (pendingCount > 0 && !keyboardVisible)
                               Padding(
-                                padding: const EdgeInsets.fromLTRB(
-                                  AppSpacing.s4,
+                                padding: EdgeInsets.fromLTRB(
+                                  gutter,
                                   AppSpacing.s2,
-                                  AppSpacing.s4,
+                                  gutter,
                                   0,
                                 ),
                                 child: Semantics(
                                   button: !syncing,
-                                  label: bannerText,
+                                  liveRegion: mergeRetry,
+                                  excludeSemantics: allowed,
+                                  onTap: allowed && !syncing
+                                      ? _retryPending
+                                      : null,
+                                  label: mergeRetry && !syncing
+                                      ? '$_feedback, $bannerText'
+                                      : bannerText,
                                   child: Material(
                                     color: colors.bgSecondary,
                                     borderRadius: radii.rMd,
@@ -1147,11 +1203,18 @@ class _RecordPageState extends ConsumerState<RecordPage> {
                                         constraints: const BoxConstraints(
                                           minHeight: 48,
                                         ),
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: AppSpacing.s4,
-                                          vertical: AppSpacing.s3,
+                                        padding: EdgeInsets.symmetric(
+                                          horizontal: narrowStatus
+                                              ? 6
+                                              : AppSpacing.s4,
+                                          vertical: narrowStatus
+                                              ? 6
+                                              : AppSpacing.s3,
                                         ),
                                         child: Row(
+                                          crossAxisAlignment: mergeRetry
+                                              ? CrossAxisAlignment.start
+                                              : CrossAxisAlignment.center,
                                           children: <Widget>[
                                             if (syncing)
                                               SizedBox(
@@ -1174,12 +1237,33 @@ class _RecordPageState extends ConsumerState<RecordPage> {
                                               width: AppSpacing.s2,
                                             ),
                                             Expanded(
-                                              child: Text(
-                                                bannerText,
-                                                style: textStyles.textSm
-                                                    .copyWith(
-                                                      color: colors.textPrimary,
+                                              child: Column(
+                                                crossAxisAlignment:
+                                                    CrossAxisAlignment.start,
+                                                children: [
+                                                  if (mergeRetry && !syncing)
+                                                    Text(
+                                                      errorText!,
+                                                      style: textStyles.textSm
+                                                          .copyWith(
+                                                            color: colors
+                                                                .textPrimary,
+                                                          ),
                                                     ),
+                                                  Text(
+                                                    statusText,
+                                                    style: textStyles.textSm
+                                                        .copyWith(
+                                                          fontWeight:
+                                                              FontWeight.w600,
+                                                          color: syncing
+                                                              ? colors
+                                                                    .textPrimary
+                                                              : colors
+                                                                    .actionPrimary,
+                                                        ),
+                                                  ),
+                                                ],
                                               ),
                                             ),
                                           ],
@@ -1199,11 +1283,11 @@ class _RecordPageState extends ConsumerState<RecordPage> {
                             // 会挤压结果卡把确认按钮顶出屏，真机走查）。
                             if (!keyboardVisible && !shortLog && !narrowEditor)
                               Padding(
-                                padding: splitLog
+                                padding: compactActions
                                     ? const EdgeInsets.fromLTRB(8, 4, 8, 4)
                                     : const EdgeInsets.fromLTRB(16, 8, 16, 12),
                                 child: _EntryActions(
-                                  compact: splitLog,
+                                  compact: compactActions,
                                   children: <_EntryCard>[
                                     _EntryCard(
                                       icon: Icons.photo_camera_rounded,

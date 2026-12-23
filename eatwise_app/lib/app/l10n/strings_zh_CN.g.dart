@@ -733,6 +733,9 @@ class Translations$record$page$zh_CN {
 
 	// Translations
 
+	/// zh-CN: '再记'
+	String get addAnotherShort => '再记';
+
 	/// zh-CN: '记录并继续添加'
 	String get addAnother => '记录并继续添加';
 
@@ -889,6 +892,12 @@ class Translations$record$pending$zh_CN {
 
 	// Translations
 
+	/// zh-CN: '${count} 条 · 重试'
+	String shortRetry({required Object count}) => '${count} 条 · 重试';
+
+	/// zh-CN: '网络异常'
+	String get networkError => '网络异常';
+
 	/// zh-CN: '正在同步记录…'
 	String get uploading => '正在同步记录…';
 
@@ -903,6 +912,9 @@ class Translations$record$search$zh_CN {
 	final Translations _root; // ignore: unused_field
 
 	// Translations
+
+	/// zh-CN: '搜索'
+	String get compactHint => '搜索';
 
 	/// zh-CN: '搜索食物'
 	String get shortHint => '搜索食物';
@@ -5162,6 +5174,7 @@ extension on Translations {
 			'onboarding.ageConfirm.body' => '本应用不面向 13 岁以下儿童，断食功能不建议未成年人使用。',
 			'onboarding.ageConfirm.checkbox' => '我确认已年满 13 岁',
 			'onboarding.ageConfirm.confirm' => '继续',
+			'record.page.addAnotherShort' => '再记',
 			'record.page.addAnother' => '记录并继续添加',
 			'record.page.recent' => '最近记录',
 			'record.page.undoFailed' => '撤销失败，请检查今日记录',
@@ -5201,8 +5214,11 @@ extension on Translations {
 			'record.entries.frequent' => '常吃',
 			'record.entries.exercise' => '记运动',
 			'record.entries.comingSoon' => '即将上线，先用手动搜索记一笔吧',
+			'record.pending.shortRetry' => ({required Object count}) => '${count} 条 · 重试',
+			'record.pending.networkError' => '网络异常',
 			'record.pending.uploading' => '正在同步记录…',
 			'record.pending.banner' => ({required Object count}) => '有 ${count} 条待同步，点此重试',
+			'record.search.compactHint' => '搜索',
 			'record.search.shortHint' => '搜索食物',
 			'record.search.hint' => '搜索食物（中文或英文）',
 			'record.search.empty' => '没找到？换个关键词试试',
@@ -5554,12 +5570,12 @@ extension on Translations {
 			'fasting.home.budgetNormal' => ({required Object eaten, required Object left}) => '已吃 ${eaten} 千卡 · 还可吃 ${left} 千卡',
 			'fasting.home.budgetOver' => ({required Object eaten, required Object over}) => '已吃 ${eaten} 千卡 · 已超 ${over} 千卡',
 			'fasting.home.budgetExercise' => ({required Object kcal}) => ' · 运动 +${kcal}',
+			_ => null,
+		} ?? switch (path) {
 			'fasting.home.metricIntake' => '今日热量',
 			'fasting.home.metricExercise' => '运动消耗',
 			'fasting.home.metricWater' => '今日饮水',
 			'fasting.home.metricSteps' => '今日步数',
-			_ => null,
-		} ?? switch (path) {
 			'fasting.home.metricLeft' => ({required Object kcal}) => '还可吃 ${kcal} 千卡',
 			'fasting.home.metricOver' => ({required Object kcal}) => '已超 ${kcal} 千卡',
 			'fasting.home.metricBurnHint' => '系统活动 + 手动运动合计',
@@ -6068,12 +6084,12 @@ extension on Translations {
 			'social.feed.anonymous' => 'EatWise 伙伴',
 			'social.feed.delete' => '删除',
 			'social.feed.deleteConfirm' => '确定删除这条打卡吗？删除后无法恢复。',
+			_ => null,
+		} ?? switch (path) {
 			'social.feed.deleted' => '已删除',
 			'social.feed.deleteFailed' => '删除失败，请稍后重试',
 			'social.feed.myAnonymous' => '我 · 匿名发布',
 			'social.feed.refreshFailed' => '刷新失败，仍显示上次加载的内容',
-			_ => null,
-		} ?? switch (path) {
 			'social.feed.anonymousPoster' => '匿名伙伴',
 			'social.feed.block' => '屏蔽该用户',
 			'social.feed.blockConfirm' => '屏蔽后将不再看到 TA 发布的内容。可随时在「设置 - 已屏蔽用户」中解除。',

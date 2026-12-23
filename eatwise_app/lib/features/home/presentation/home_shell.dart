@@ -44,7 +44,15 @@ class HomeShell extends ConsumerWidget {
         (!keyboardVisible || usable >= 292) &&
         (size.width >= 680 || (size.width >= 480 && size.height < 500));
     final english = Localizations.localeOf(context).languageCode == 'en';
-    final compactWidth = english ? 116.0 : 88.0;
+    // Icon-only rails need no extra space for English labels.
+    final iconsOnly =
+        size.height - inset < 440 ||
+        MediaQuery.textScalerOf(context).scale(12) > 14;
+    final compactWidth = iconsOnly
+        ? 80.0
+        : english
+        ? 116.0
+        : 88.0;
     // Grow the rail out of surplus space without taking width back from the page.
     final railWidth = (size.width - 940).clamp(compactWidth, 216.0);
     final expanded =
@@ -137,7 +145,12 @@ class HomeShell extends ConsumerWidget {
             child: Center(
               child: ConstrainedBox(
                 constraints: BoxConstraints(maxWidth: maxWidth),
-                child: ScaffoldMessenger(child: navigationShell),
+                // The rail already consumes the leading system inset.
+                child: MediaQuery.removePadding(
+                  context: context,
+                  removeLeft: side,
+                  child: ScaffoldMessenger(child: navigationShell),
+                ),
               ),
             ),
           ),

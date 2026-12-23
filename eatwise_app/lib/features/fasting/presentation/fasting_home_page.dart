@@ -79,27 +79,39 @@ class _FastingHomePageState extends ConsumerState<FastingHomePage> {
     return Scaffold(
       backgroundColor: colors.bgPrimary,
       body: SafeArea(
-        child: Column(
-          children: <Widget>[
-            // 通知权限降级横幅（v1.13.28）：重装/权限被回收后提醒全停且
-            // 此前完全静默——探测到未授权即给可见引导，动作走
-            // 申请权限→补排／系统设置（controller 单入口）。
-            if (permissionStatus != null &&
-                permissionStatus != NotificationPermissionStatus.granted)
-              _NotificationPermissionBanner(status: permissionStatus),
-            Expanded(
-              child: timer.plan == null
-                  ? const _NoPlanBody()
-                  : _TimerBody(timer: timer),
-            ),
-          ],
+        child: LayoutBuilder(
+          builder: (context, bounds) {
+            final banner =
+                permissionStatus != null &&
+                    permissionStatus != NotificationPermissionStatus.granted
+                ? _NotificationPermissionBanner(status: permissionStatus)
+                : null;
+            final short =
+                bounds.maxHeight < 460 &&
+                bounds.maxWidth >= 440 &&
+                timer.plan != null;
+            return Column(
+              children: [
+                if (!short && banner != null) banner,
+                Expanded(
+                  child: timer.plan == null
+                      ? const _NoPlanBody()
+                      : _TimerBody(
+                          timer: timer,
+                          landscape: short,
+                          inlineNotice: short ? banner : null,
+                        ),
+                ),
+              ],
+            );
+          },
         ),
       ),
     );
   }
 }
 
-/// 通知权限降级横幅：未授权时固定在首页顶部，点「去开启」申请/跳设置。
+/// 通知权限降级横幅：短横屏随内容滚动，其他布局固定在首页顶部，点「去开启」申请/跳设置。
 class _NotificationPermissionBanner extends ConsumerWidget {
   const _NotificationPermissionBanner({required this.status});
 
@@ -220,7 +232,13 @@ class _NoPlanBody extends StatelessWidget {
 
 /// 计时主区（有方案：问候语 + 计时环 + 归属文案 + 双按钮 + 信号卡）。
 class _TimerBody extends ConsumerWidget {
-  const _TimerBody({required this.timer});
+  const _TimerBody({
+    required this.timer,
+    required this.landscape,
+    this.inlineNotice,
+  });
+  final bool landscape;
+  final Widget? inlineNotice;
 
   final FastingTimerState timer;
 
@@ -301,6 +319,88 @@ class _TimerBody extends ConsumerWidget {
     final extendedMinutes = timer.cycle?.extendedMinutes ?? 0;
     final extendLimitReached = extendedMinutes >= kExtendMaxMinutes;
 
+    // 双主按钮（设计稿 §4.2-① 环下横排；进食态点击给出提示）。
+    // 2026-10-01 真机走查五轮：进食态「置灰=死按钮」被当成坏按钮——
+    // 改「可点 + 明确反馈」：进食态点击弹 SnackBar 告知断食自动开始
+    // 时刻（视觉仍用 fillSubtle 浅底 + textSecondary 区分非行动态，
+    // 但文字/边框保持清晰可读，不再灰成一团）；断食态不变（绿实心
+    // 主行动 + 白底绿描边次级，对齐连胜卡「去补签」胶囊语言）。
+    final actions = <Widget>[
+      // 液态玻璃光泽（v1.17.0）：断食态主行动叠受光渐变；
+      // 进食态浅底非行动按钮不叠（光泽=可行动暗示）。
+      ButtonGloss(
+        enabled: isFasting,
+        child: FilledButton.icon(
+          onPressed: () {
+            if (isFasting) {
+              _showEndFastDialog(context, ref);
+            } else {
+              _showEatingHint(context, plan);
+            }
+          },
+          style: FilledButton.styleFrom(
+            backgroundColor: isFasting
+                ? colors.actionPrimary
+                : colors.fillSubtle,
+            foregroundColor: isFasting
+                ? colors.onActionPrimary
+                : colors.textSecondary,
+            // 进食态补描边（2026-10-01 安卓走查）：fillSubtle 浅底
+            // 与页面灰底近乎同色，无描边时按钮整体隐形。
+            side: isFasting
+                ? BorderSide.none
+                : BorderSide(
+                    color: colors.textSecondary.withValues(alpha: 0.4),
+                  ),
+            minimumSize: const Size.fromHeight(AppSpacing.s14),
+            shape: const StadiumBorder(),
+            elevation: isFasting ? 3 : 0,
+            shadowColor: colors.brandPrimary.withValues(alpha: 0.45),
+          ),
+          icon: const Icon(Icons.flag_rounded, size: 20),
+          label: Text(
+            t.fasting.home.endFast,
+            style: textStyles.textBase.copyWith(
+              color: isFasting ? colors.onActionPrimary : colors.textSecondary,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
+      ),
+
+      OutlinedButton.icon(
+        onPressed: isFasting && extendLimitReached
+            ? null // 达上限：下方 extendLimit 文案解释（T7，D-10）
+            : () {
+                if (isFasting) {
+                  controller.extend();
+                } else {
+                  _showEatingHint(context, plan);
+                }
+              },
+        style: OutlinedButton.styleFrom(
+          backgroundColor: isFasting ? colors.bgSecondary : colors.fillSubtle,
+          foregroundColor: isFasting
+              ? colors.brandPrimary
+              : colors.textSecondary,
+          disabledForegroundColor: colors.textSecondary,
+          side: BorderSide(
+            color: isFasting && !extendLimitReached
+                ? colors.brandPrimary
+                : colors.textSecondary.withValues(alpha: 0.4),
+            width: isFasting && !extendLimitReached ? 1.5 : 1,
+          ),
+          minimumSize: const Size.fromHeight(AppSpacing.s14),
+          shape: const StadiumBorder(),
+        ),
+        icon: const Icon(Icons.more_time_rounded, size: 20),
+        label: Text(
+          t.fasting.home.extend,
+          style: textStyles.textBase.copyWith(fontWeight: FontWeight.w600),
+        ),
+      ),
+    ];
+
     // 首页主体滚动区（包进 ScrollDepthTracker 前先成型，避免整棵子树
     // 只因包裹而重缩进）。
     final body = AdaptiveSections(
@@ -310,6 +410,10 @@ class _TimerBody extends ConsumerWidget {
         AppSpacing.s4,
         0,
       ),
+      header: [
+        if (landscape) _HomeGaugeSection(timer: timer, actions: actions),
+        ?inlineNotice,
+      ],
       primary: <Widget>[
         // 顶部：问候语（按时段，设计稿 §5.3）+ 方案标签。
         Text(
@@ -463,7 +567,7 @@ class _TimerBody extends ConsumerWidget {
         // 三环仪表 + 三列图例（2026-09-30 UI 换代 v2：开口式多环仪表 +
         // 三列图例，华为运动健康「今日」页语言——断食/热量/饮水三指标并置
         // 同一盘面，图例即三指标读数，不再重复渲染指标卡）。
-        _HomeGaugeSection(timer: timer),
+        if (!landscape) _HomeGaugeSection(timer: timer),
         const SizedBox(height: AppSpacing.s3),
         // 归属日文案（D-07 / 评审项 1：环下常驻，双语日期格式）。
         // 进食态无进行中断食，文案改用将来时「下一段断食将计入 X」
@@ -497,99 +601,14 @@ class _TimerBody extends ConsumerWidget {
           ),
         ],
         const SizedBox(height: AppSpacing.s6),
-        // 双主按钮（设计稿 §4.2-① 环下横排；进食态点击给出提示）。
-        // 2026-10-01 真机走查五轮：进食态「置灰=死按钮」被当成坏按钮——
-        // 改「可点 + 明确反馈」：进食态点击弹 SnackBar 告知断食自动开始
-        // 时刻（视觉仍用 fillSubtle 浅底 + textSecondary 区分非行动态，
-        // 但文字/边框保持清晰可读，不再灰成一团）；断食态不变（绿实心
-        // 主行动 + 白底绿描边次级，对齐连胜卡「去补签」胶囊语言）。
-        Row(
-          children: <Widget>[
-            Expanded(
-              // 液态玻璃光泽（v1.17.0）：断食态主行动叠受光渐变；
-              // 进食态浅底非行动按钮不叠（光泽=可行动暗示）。
-              child: ButtonGloss(
-                enabled: isFasting,
-                child: FilledButton.icon(
-                  onPressed: () {
-                    if (isFasting) {
-                      _showEndFastDialog(context, ref);
-                    } else {
-                      _showEatingHint(context, plan);
-                    }
-                  },
-                  style: FilledButton.styleFrom(
-                    backgroundColor: isFasting
-                        ? colors.actionPrimary
-                        : colors.fillSubtle,
-                    foregroundColor: isFasting
-                        ? colors.onActionPrimary
-                        : colors.textSecondary,
-                    // 进食态补描边（2026-10-01 安卓走查）：fillSubtle 浅底
-                    // 与页面灰底近乎同色，无描边时按钮整体隐形。
-                    side: isFasting
-                        ? BorderSide.none
-                        : BorderSide(
-                            color: colors.textSecondary.withValues(alpha: 0.4),
-                          ),
-                    minimumSize: const Size.fromHeight(AppSpacing.s14),
-                    shape: const StadiumBorder(),
-                    elevation: isFasting ? 3 : 0,
-                    shadowColor: colors.brandPrimary.withValues(alpha: 0.45),
-                  ),
-                  icon: const Icon(Icons.flag_rounded, size: 20),
-                  label: Text(
-                    t.fasting.home.endFast,
-                    style: textStyles.textBase.copyWith(
-                      color: isFasting
-                          ? colors.onActionPrimary
-                          : colors.textSecondary,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(width: AppSpacing.s3),
-            Expanded(
-              child: OutlinedButton.icon(
-                onPressed: isFasting && extendLimitReached
-                    ? null // 达上限：下方 extendLimit 文案解释（T7，D-10）
-                    : () {
-                        if (isFasting) {
-                          controller.extend();
-                        } else {
-                          _showEatingHint(context, plan);
-                        }
-                      },
-                style: OutlinedButton.styleFrom(
-                  backgroundColor: isFasting
-                      ? colors.bgSecondary
-                      : colors.fillSubtle,
-                  foregroundColor: isFasting
-                      ? colors.brandPrimary
-                      : colors.textSecondary,
-                  disabledForegroundColor: colors.textSecondary,
-                  side: BorderSide(
-                    color: isFasting && !extendLimitReached
-                        ? colors.brandPrimary
-                        : colors.textSecondary.withValues(alpha: 0.4),
-                    width: isFasting && !extendLimitReached ? 1.5 : 1,
-                  ),
-                  minimumSize: const Size.fromHeight(AppSpacing.s14),
-                  shape: const StadiumBorder(),
-                ),
-                icon: const Icon(Icons.more_time_rounded, size: 20),
-                label: Text(
-                  t.fasting.home.extend,
-                  style: textStyles.textBase.copyWith(
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
+        if (!landscape)
+          Row(
+            children: [
+              Expanded(child: actions.first),
+              const SizedBox(width: AppSpacing.s3),
+              Expanded(child: actions.last),
+            ],
+          ),
         // 延长上限提示（T7，D-10）。
         if (extendLimitReached && isFasting)
           Padding(
@@ -888,7 +907,8 @@ class _TimerBody extends ConsumerWidget {
 /// 首页三环仪表区（2026-09-30 UI 换代 v2）：开口式多环仪表 + 中心倒计时 +
 /// 三列图例行。整合断食/热量/饮水三指标到同一盘面（华为运动健康今日页语言）。
 class _HomeGaugeSection extends ConsumerWidget {
-  const _HomeGaugeSection({required this.timer});
+  const _HomeGaugeSection({required this.timer, this.actions});
+  final List<Widget>? actions;
 
   final FastingTimerState timer;
 
@@ -938,74 +958,97 @@ class _HomeGaugeSection extends ConsumerWidget {
         ? hours.toStringAsFixed(0)
         : hours.toStringAsFixed(1);
 
-    return Column(
-      children: <Widget>[
-        // 三环仪表 + 中心倒计时槽（庆祝动画覆盖整个区域）。
-        Center(
-          child: Stack(
-            alignment: Alignment.center,
-            children: <Widget>[
-              FastingRing(
-                progress: fastProgress,
-                arcColor: fastArcColor,
-                secondary: ArcSpec(
-                  progress: kcalProgress,
-                  color: colors.gaugeRed,
-                  icon: Icons.local_fire_department_rounded,
-                  label: gauge.kcal,
+    // 三环仪表 + 中心倒计时槽（庆祝动画覆盖整个区域）。
+    final ring = Center(
+      child: Stack(
+        alignment: Alignment.center,
+        children: <Widget>[
+          FastingRing(
+            progress: fastProgress,
+            arcColor: fastArcColor,
+            secondary: ArcSpec(
+              progress: kcalProgress,
+              color: colors.gaugeRed,
+              icon: Icons.local_fire_department_rounded,
+              label: gauge.kcal,
+            ),
+            tertiary: ArcSpec(
+              progress: waterProgress,
+              color: colors.gaugeBlue,
+              icon: Icons.water_drop_rounded,
+              label: gauge.water,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                // 进食态：大时钟让位给状态图标（真机走查 2026-09-30：
+                // 进食窗下秒级倒计时占了图标位且非核心信息——图标 +
+                // 无秒倒计时（HH:MM）更适配；断食态保留秒位营造逼近感）。
+                if (!isFasting) ...<Widget>[
+                  Icon(Icons.restaurant_rounded, size: 26, color: fastArcColor),
+                  const SizedBox(height: AppSpacing.s1),
+                ],
+                CountdownText(
+                  seconds: snapshot.countdownSec,
+                  showSeconds: isFasting,
                 ),
-                tertiary: ArcSpec(
-                  progress: waterProgress,
-                  color: colors.gaugeBlue,
-                  icon: Icons.water_drop_rounded,
-                  label: gauge.water,
-                ),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: <Widget>[
-                    // 进食态：大时钟让位给状态图标（真机走查 2026-09-30：
-                    // 进食窗下秒级倒计时占了图标位且非核心信息——图标 +
-                    // 无秒倒计时（HH:MM）更适配；断食态保留秒位营造逼近感）。
-                    if (!isFasting) ...<Widget>[
-                      Icon(
-                        Icons.restaurant_rounded,
-                        size: 26,
-                        color: fastArcColor,
-                      ),
-                      const SizedBox(height: AppSpacing.s1),
-                    ],
-                    CountdownText(
-                      seconds: snapshot.countdownSec,
-                      showSeconds: isFasting,
-                    ),
-                    const SizedBox(height: AppSpacing.s1),
-                    SizedBox(
-                      width: CountdownText.maxWidth,
-                      child: Text(
-                        _TimerBody._stateText(t, timer.state),
-                        style: textStyles.textSm.copyWith(
-                          color: colors.textSecondary,
-                        ),
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        textAlign: TextAlign.center,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              // 破壳庆祝（归零/结束断食且达标，覆盖整个区域）。
-              if (timer.celebrating)
+                const SizedBox(height: AppSpacing.s1),
                 SizedBox(
-                  width: 240,
-                  height: 240,
-                  child: FastingCelebration(
-                    onDismiss: controller.dismissCelebration,
+                  width: CountdownText.maxWidth,
+                  child: Text(
+                    _TimerBody._stateText(t, timer.state),
+                    style: textStyles.textSm.copyWith(
+                      color: colors.textSecondary,
+                    ),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.center,
                   ),
                 ),
-            ],
+              ],
+            ),
           ),
-        ),
+          // 破壳庆祝（归零/结束断食且达标，覆盖整个区域）。
+          if (timer.celebrating)
+            SizedBox(
+              width: 240,
+              height: 240,
+              child: FastingCelebration(
+                onDismiss: controller.dismissCelebration,
+              ),
+            ),
+        ],
+      ),
+    );
+    return Column(
+      children: <Widget>[
+        if (actions case final buttons?)
+          LayoutBuilder(
+            builder: (context, bounds) {
+              final diameter = (bounds.maxWidth * .44).clamp(176.0, 240.0);
+              return Row(
+                children: [
+                  SizedBox.square(
+                    dimension: diameter,
+                    child: FittedBox(child: ring),
+                  ),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        buttons.first,
+                        const SizedBox(height: 12),
+                        buttons.last,
+                      ],
+                    ),
+                  ),
+                ],
+              );
+            },
+          )
+        else
+          ring,
         const SizedBox(height: AppSpacing.s4),
         // 三列图例（断食/热量/饮水；短标签 + 大数字 + 目标行）。
         GaugeLegendRow(
