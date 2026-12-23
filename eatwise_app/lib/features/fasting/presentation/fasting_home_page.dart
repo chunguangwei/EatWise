@@ -143,7 +143,17 @@ class _NotificationPermissionBanner extends ConsumerWidget {
                     .requestNotificationPermissionAndReschedule(),
               );
             },
-            child: Text(t.notify.permissionBannerAction),
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                maxWidth: MediaQuery.sizeOf(context).width * .32,
+              ),
+              child: Text(
+                ref.watch(notificationDeclinedProvider)
+                    ? t.settings.reminders.notifications
+                    : t.notify.permissionBannerAction,
+                textAlign: TextAlign.center,
+              ),
+            ),
           ),
         ],
       ),

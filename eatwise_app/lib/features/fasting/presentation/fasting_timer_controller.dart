@@ -46,6 +46,14 @@ final localNotificationServiceProvider = Provider<NotificationService>((ref) {
 final notificationPermissionStatusProvider =
     StateProvider<NotificationPermissionStatus?>((ref) => null);
 
+// Notification authorization belongs to the installation, not an account.
+const _notificationDeclinedKey = 'notification_prompt_declined_v1';
+final notificationDeclinedProvider = StateProvider<bool>(
+  (ref) =>
+      ref.watch(sharedPreferencesProvider).getBool(_notificationDeclinedKey) ??
+      false,
+);
+
 /// 已登记待生效的换方案（T12，D-06）；无 pending 时为 null。
 ///
 /// watch [planVersionProvider]：一键启动/换方案登记/取消都会 +1，横幅
@@ -649,10 +657,16 @@ final class FastingTimerController extends Notifier<FastingTimerState> {
     }());
   }
 
-  /// 首页权限横幅动作：申请通知权限；授予则立即补排（断食+喝水），仍拒绝
-  /// （系统不再弹窗）则引导去系统通知设置页。状态回写
-  /// [notificationPermissionStatusProvider] 驱动横幅显隐。
+  /// Only a separate, explicitly labelled settings action opens the OS page.
   Future<void> requestNotificationPermissionAndReschedule() async {
+    if (ref.read(notificationDeclinedProvider)) {
+      try {
+        await AppSettings.openAppSettings(type: AppSettingsType.notification);
+      } on Object {
+        // No system settings handler on this platform.
+      }
+      return;
+    }
     NotificationPermissionStatus status;
     try {
       status = await ref
@@ -679,12 +693,10 @@ final class FastingTimerController extends Notifier<FastingTimerState> {
         // 未装配：下一轮重排自然补齐。
       }
     } else if (status == NotificationPermissionStatus.denied) {
-      // 系统不再弹权限窗（此前已拒绝）：跳转系统通知设置页引导手动开启。
-      try {
-        await AppSettings.openAppSettings(type: AppSettingsType.notification);
-      } on Object {
-        // 防御：插件不可用。
-      }
+      ref.read(notificationDeclinedProvider.notifier).state = true;
+      await ref
+          .read(sharedPreferencesProvider)
+          .setBool(_notificationDeclinedKey, true);
     }
   }
 }

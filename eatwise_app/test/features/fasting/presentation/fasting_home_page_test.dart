@@ -210,6 +210,26 @@ void main() {
     await unmount(tester);
   });
 
+  testWidgets('拒绝通知后留在首页，重新创建应用只显示通知设置入口', (tester) async {
+    scheduler.service.permission = NotificationPermissionStatus.denied;
+    final overrides = [
+      localNotificationServiceProvider.overrideWithValue(scheduler.service),
+    ];
+    await pumpHome(tester, extraOverrides: overrides);
+    await tester.tap(find.text('去开启'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.text('通知设置'), findsOneWidget);
+    await unmount(tester);
+    await pumpHome(tester, extraOverrides: overrides);
+    expect(find.text('通知设置'), findsOneWidget);
+    expect(
+      scheduler.service.calls.where((c) => c == 'requestPermission'),
+      hasLength(1),
+    );
+    await unmount(tester);
+  });
+
   testWidgets('无方案用户：启动同样对账重排（喝水提醒兜底链不断）', (tester) async {
     // 清掉活动方案 → NO_PLAN 分支也要触发 appForeground 重排（断食侧
     // 清空、喝水侧按 16:8 兜底窗口照排——此前该分支不重排，无方案用户

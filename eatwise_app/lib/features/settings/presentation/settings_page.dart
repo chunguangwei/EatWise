@@ -19,7 +19,7 @@ import 'package:eatwise/core/widgets/adaptive_layout.dart';
 import 'package:eatwise/core/widgets/glass.dart';
 import 'package:eatwise/features/auth/application/auth_providers.dart';
 import 'package:eatwise/features/fasting/presentation/fasting_timer_controller.dart'
-    show localNotificationServiceProvider;
+    show fastingTimerControllerProvider, notificationDeclinedProvider;
 import 'package:eatwise/features/health/presentation/health_sync_section.dart';
 import 'package:eatwise/features/legal/application/legal_providers.dart';
 import 'package:eatwise/features/moderation/application/moderation_controller.dart'
@@ -154,18 +154,19 @@ class SettingsPage extends ConsumerWidget {
                       ref
                           .read(waterReminderEnabledProvider.notifier)
                           .setEnabled(value);
-                      if (value) {
+                      if (value && !ref.read(notificationDeclinedProvider)) {
                         // 「用时申请」时机 = 用户主动开启提醒（合规 §3）；
                         // 拒绝不阻断开关状态，重排会走降级路径。
                         try {
                           await ref
-                              .read(localNotificationServiceProvider)
-                              .requestPermission();
+                              .read(fastingTimerControllerProvider.notifier)
+                              .requestNotificationPermissionAndReschedule();
+                          return; // The permission flow already reschedules on grant.
                         } on Object {
                           // 防御：插件不可用（测试/桌面端）。
                         }
                       }
-                      rescheduleWaterReminders(ref);
+                      if (context.mounted) rescheduleWaterReminders(ref);
                     },
                   ),
                 ),
