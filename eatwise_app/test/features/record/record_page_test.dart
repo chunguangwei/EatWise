@@ -307,6 +307,7 @@ void main() {
           RecordDraft(
             foodId: 'f-rice',
             amountG: 100,
+            mealType: MealType.breakfast,
             mealUtc: DateTime.now().toUtc(),
             source: EntrySource.manual,
           ),
@@ -325,6 +326,11 @@ void main() {
       await tester.tap(find.byType(TextField).last);
       await tester.pump();
       tester.testTextInput.enterText('12.5');
+      await tester.pumpAndSettle();
+      // Keep seed and new row in one meal across UTC CI and the Shanghai fixture.
+      await tester.ensureVisible(find.text('早餐'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('早餐'));
       await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('记录并继续添加'));
       await tester.pumpAndSettle();
