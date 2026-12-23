@@ -85,8 +85,7 @@ class _RecordPageState extends ConsumerState<RecordPage> {
   int _stepCount = 0;
 
   final _recent = <_Recent>[];
-  // Keep the confirmation slot while typing, but never extend undo.
-  _Recent? _expiredConfirmation;
+  String? _editedEntry;
   final _drafts = <String, _Portion>{};
   MealType? _continueMeal;
   String? _revealEntry;
@@ -117,6 +116,7 @@ class _RecordPageState extends ConsumerState<RecordPage> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    _updateFeedbackTimer();
     _scheduleSearchPrefill();
   }
 
@@ -162,7 +162,6 @@ class _RecordPageState extends ConsumerState<RecordPage> {
       if (mounted) {
         setState(() {
           if (!_searchFocusNode.hasFocus) {
-            _expiredConfirmation = null;
             _revealEntry = null;
           }
         });
@@ -175,7 +174,10 @@ class _RecordPageState extends ConsumerState<RecordPage> {
       if (ref.read(recordComposingProvider) != composing) {
         ref.read(recordComposingProvider.notifier).state = composing;
       }
-      if (value.text.isNotEmpty) _revealEntry = null;
+      if (value.text.isNotEmpty) {
+        _revealEntry = null;
+        _editedEntry = null;
+      }
       _searchRevision++;
       setState(() {});
     });
@@ -220,7 +222,10 @@ class _RecordPageState extends ConsumerState<RecordPage> {
           !TickerMode.valuesOf(context).enabled) {
         return;
       }
-      _showFeedback(Translations.of(context).record.manualSync.success);
+      _showFeedback(
+        Translations.of(context).record.manualSync.success,
+        uploaded: true,
+      );
     });
     _syncFailureSub = repo.failures.listen((_) {
       _syncFailureCount++;
@@ -397,20 +402,10 @@ class _RecordPageState extends ConsumerState<RecordPage> {
     }
   }
 
-  void _dismissUndo(_Recent item, {bool expired = false}) {
+  void _dismissUndo(_Recent item) {
     item.timer.cancel();
-    if (mounted) {
-      setState(() {
-        final before = _recent.length;
-        _recent.removeWhere((row) => row.id == item.id);
-        if (before != _recent.length &&
-            expired &&
-            _recent.isEmpty &&
-            _searchFocusNode.hasFocus) {
-          _expiredConfirmation = item;
-        }
-      });
-    }
+    if (!mounted) return;
+    setState(() => _recent.removeWhere((row) => row.id == item.id));
   }
 
   int? _failedDraftRevision;
@@ -553,11 +548,11 @@ class _RecordPageState extends ConsumerState<RecordPage> {
       savedAt: DateTime.now().millisecondsSinceEpoch,
       timer: Timer(repo.undoWindow, () {
         final i = _recent.indexWhere((row) => row.id == entry.localId);
-        if (i >= 0) _dismissUndo(_recent[i], expired: true);
+        if (i >= 0) _dismissUndo(_recent[i]);
       }),
     );
     setState(() {
-      _expiredConfirmation = null;
+      _editedEntry = null;
       _recent.add(item);
     });
   }
@@ -581,7 +576,7 @@ class _RecordPageState extends ConsumerState<RecordPage> {
         );
       }
     }
-    if (_expiredConfirmation?.id == id) _expiredConfirmation = null;
+    _editedEntry = grams == null ? null : id;
     final labels = Translations.of(context).record.today;
     _showFeedback(grams == null ? labels.deleted : labels.edited);
   }
@@ -663,9 +658,25 @@ class _RecordPageState extends ConsumerState<RecordPage> {
   Timer? _feedbackTimer;
   String? _feedback;
 
-  void _showFeedback(String message) {
+  bool _uploadSuccess = false;
+
+  void _showFeedback(String message, {bool uploaded = false}) {
+    _uploadSuccess = uploaded;
     _feedbackTimer?.cancel();
+    _feedbackTimer = null;
     setState(() => _feedback = message);
+    _updateFeedbackTimer();
+  }
+
+  void _updateFeedbackTimer() {
+    if (_feedback == null) return;
+    if (!TickerMode.valuesOf(context).enabled) _feedback = null;
+    if (_feedback == null || MediaQuery.viewInsetsOf(context).bottom > 0) {
+      _feedbackTimer?.cancel();
+      _feedbackTimer = null;
+      return;
+    }
+    if (_feedbackTimer != null) return;
     _feedbackTimer = Timer(const Duration(seconds: 5), () {
       if (mounted) setState(() => _feedback = null);
     });
@@ -707,7 +718,7 @@ class _RecordPageState extends ConsumerState<RecordPage> {
       PendingSyncResult.rejected => s.rejected,
       PendingSyncResult.failed || PendingSyncResult.cancelled => s.failed,
     };
-    _showFeedback(message);
+    _showFeedback(message, uploaded: result == PendingSyncResult.success);
   }
 
   @override
@@ -722,7 +733,7 @@ class _RecordPageState extends ConsumerState<RecordPage> {
       }
       _recent.clear();
       _revealEntry = null;
-      _expiredConfirmation = null;
+      _editedEntry = null;
       _drafts.clear();
       _continueMeal = null;
       _draftRevision++;
@@ -768,6 +779,12 @@ class _RecordPageState extends ConsumerState<RecordPage> {
     final pendingCount = allowed
         ? (uploads?.retry ?? 0) + (uploads?.sending ?? 0)
         : ref.watch(recordPendingCountProvider).valueOrNull ?? 0;
+    // A deferred success belongs to the queue that just cleared.
+    if (_uploadSuccess && (!allowed || pendingCount > 0)) {
+      _feedbackTimer?.cancel();
+      _feedback = null;
+      _uploadSuccess = false;
+    }
     final syncing =
         _manualSyncBusy || (allowed && pendingCount > 0 && uploads?.retry == 0);
     final bannerText = !allowed
@@ -814,11 +831,13 @@ class _RecordPageState extends ConsumerState<RecordPage> {
                 selected != null &&
                 constraints.maxHeight < 260 &&
                 constraints.maxWidth >= 480;
-            final latest = _recent.lastOrNull ?? _expiredConfirmation;
+            final latest = _recent.lastOrNull;
             final undoVisible =
                 latest != null &&
                 (!keyboardVisible ||
-                    constraints.maxHeight >= 250 && selected == null);
+                    constraints.maxHeight >= 250 &&
+                        selected == null &&
+                        _searchController.text.isEmpty);
             final compactUndo = !undoVisible && _recent.isNotEmpty && !tight;
             final showFeedback = !keyboardVisible && _feedback != null;
             final shortLog = undoVisible && constraints.maxHeight < 530;
@@ -1015,23 +1034,17 @@ class _RecordPageState extends ConsumerState<RecordPage> {
                                 ),
                               ),
                             ),
-                            if (_recent.isEmpty)
-                              const SizedBox(height: 48)
-                            else ...[
-                              if (_recent.length > 1)
-                                IconButton(
-                                  tooltip: t.record.page.recent,
-                                  onPressed: _pickUndo,
-                                  icon: const Icon(Icons.history),
-                                ),
-                              TextButton(
-                                onPressed: () => _undo(latest),
-                                child: Text(s.toastUndo),
+                            if (_recent.length > 1)
+                              IconButton(
+                                tooltip: t.record.page.recent,
+                                onPressed: _pickUndo,
+                                icon: const Icon(Icons.history),
                               ),
-                              CloseButton(
-                                onPressed: () => _dismissUndo(latest),
-                              ),
-                            ],
+                            TextButton(
+                              onPressed: () => _undo(latest),
+                              child: Text(s.toastUndo),
+                            ),
+                            CloseButton(onPressed: () => _dismissUndo(latest)),
                           ],
                         ),
                       ),
@@ -1223,15 +1236,27 @@ class _RecordPageState extends ConsumerState<RecordPage> {
                                       final owner = ref.read(
                                         recordRepositoryProvider,
                                       );
-                                      return TodayMealList(
-                                        onChanged: (id, grams) =>
-                                            _entryChanged(owner, id, grams),
-                                        entries: todayEntries,
-                                        revealId:
-                                            keyboardVisible &&
-                                                _searchFocusNode.hasFocus
-                                            ? _revealEntry
-                                            : null,
+                                      return NotificationListener<
+                                        ScrollUpdateNotification
+                                      >(
+                                        onNotification: (event) {
+                                          if (event.dragDetails != null &&
+                                              _editedEntry != null) {
+                                            setState(() => _editedEntry = null);
+                                          }
+                                          return false;
+                                        },
+                                        child: TodayMealList(
+                                          onChanged: (id, grams) =>
+                                              _entryChanged(owner, id, grams),
+                                          entries: todayEntries,
+                                          revealId:
+                                              _editedEntry ??
+                                              (keyboardVisible &&
+                                                      _searchFocusNode.hasFocus
+                                                  ? _revealEntry
+                                                  : null),
+                                        ),
                                       );
                                     }
                                     if (foods.isEmpty) {

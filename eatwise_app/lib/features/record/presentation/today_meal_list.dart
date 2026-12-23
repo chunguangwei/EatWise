@@ -16,6 +16,7 @@ import 'package:eatwise/features/record/presentation/meal_type_chips.dart';
 import 'package:eatwise/features/record/presentation/record_providers.dart';
 import 'package:eatwise/features/record/presentation/record_strings.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderAbstractViewport;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// 「今日记录」餐次分组列表（薄荷走查优化点 2）：
@@ -42,28 +43,41 @@ class TodayMealList extends StatefulWidget {
 
 class _TodayMealListState extends State<TodayMealList> {
   final _target = GlobalKey();
-  String? _lastId;
+  (String, String?)? _lastTarget;
   Size? _viewport;
 
   // A meal can be in the middle of the day. Scroll only the meal viewport
   // and never request focus or move the surrounding page.
   void _reveal(Size size) {
     final id = widget.revealId;
-    if (id == null || !widget.entries.any((e) => e.localId == id)) {
-      _lastId = null;
+    final entry = id == null
+        ? null
+        : widget.entries.where((e) => e.localId == id).firstOrNull;
+    if (entry == null) {
+      _lastTarget = null;
       return;
     }
-    if (_lastId == id && _viewport == size) return;
-    _lastId = id;
+    final targetKey = (entry.localId, entry.mealType?.name);
+    if (_lastTarget == targetKey && _viewport == size) return;
+    _lastTarget = targetKey;
     _viewport = size;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final target = _target.currentContext;
       if (!mounted || widget.revealId != id || target == null) return;
       final row = target.findRenderObject();
       if (row == null || !row.attached) return;
-      unawaited(
-        Scrollable.of(target).position.ensureVisible(row, alignment: 1),
-      );
+      final position = Scrollable.of(target).position;
+      final viewport = RenderAbstractViewport.of(row);
+      final start = viewport.getOffsetToReveal(row, 0).offset;
+      final end = viewport.getOffsetToReveal(row, 1).offset;
+      if (position.pixels > start || position.pixels < end) {
+        unawaited(
+          position.ensureVisible(
+            row,
+            alignment: position.pixels > start ? 0 : 1,
+          ),
+        );
+      }
     });
   }
 

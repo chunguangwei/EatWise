@@ -129,6 +129,10 @@ void main() {
       expect(save.hitTestable(), findsOneWidget);
       tester.testTextInput.enterText('12.5');
       await tester.pumpAndSettle();
+      expect(
+        find.descendant(of: save, matching: find.text('14.5 千卡')),
+        findsOneWidget,
+      );
       await tester.tap(find.byTooltip('收起键盘'));
       tester.view.viewInsets = FakeViewPadding.zero;
       await tester.pumpAndSettle();

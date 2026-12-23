@@ -206,7 +206,7 @@ class _FoodEntryEditSheetState extends ConsumerState<FoodEntryEditSheet> {
                 style: textStyles.textSm.copyWith(color: colors.textPrimary),
               ),
             ),
-          if (previewKcal != null) ...[
+          if (previewKcal != null && !compact) ...[
             const SizedBox(height: AppSpacing.s2),
             Text(
               '$previewKcal ${t.record.nutrition.kcalUnit}',
@@ -233,6 +233,17 @@ class _FoodEntryEditSheetState extends ConsumerState<FoodEntryEditSheet> {
                       ),
                     ),
                     const SizedBox(width: 12),
+                    if (previewKcal != null) ...[
+                      Flexible(
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            '$previewKcal ${t.record.nutrition.kcalUnit}',
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                    ],
                     Text(t.common.action.save),
                   ],
                 )

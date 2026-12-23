@@ -361,6 +361,90 @@ void main() {
     });
   }
 
+  testWidgets('键盘收起后才开始显示补传结果', (tester) async {
+    remote.mode = FakeRemoteMode.offline;
+    await repository.addEntry(
+      RecordDraft(
+        foodId: 'f-rice',
+        amountG: 12.5,
+        mealUtc: DateTime.now().toUtc(),
+        source: EntrySource.manual,
+      ),
+    );
+    await pumpPage(tester);
+    await repository.retryPending();
+    await tester.pumpAndSettle();
+    final success = find.text('待同步记录已上传');
+    expect(success, findsNothing);
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(390, 844);
+    addTearDown(tester.view.reset);
+    await tester.tap(find.byType(TextField).first);
+    await tester.pump();
+    tester.view.viewInsets = const FakeViewPadding(bottom: 330);
+    tester.testTextInput.enterText('鸡蛋');
+    await tester.pumpAndSettle();
+    remote.mode = FakeRemoteMode.success;
+    await repository.retryPending();
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 7));
+    expect(success, findsNothing);
+    tester.view.viewInsets = FakeViewPadding.zero;
+    await tester.pumpAndSettle();
+    expect(success, findsOneWidget);
+    await tester.pump(const Duration(seconds: 6));
+    await repository.retryPending();
+    await tester.pumpAndSettle();
+    expect(success, findsNothing);
+    await settleUi(tester);
+  });
+
+  for (final platform in [TargetPlatform.iOS, TargetPlatform.android]) {
+    testWidgets('横屏编辑底部记录回竖屏保持编辑项可见 $platform', (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(390, 844);
+      addTearDown(tester.view.reset);
+      remote.mode = FakeRemoteMode.offline;
+      for (var i = 0; i < 10; i++) {
+        await repository.addEntry(
+          RecordDraft(
+            foodId: 'f-rice',
+            amountG: 100,
+            mealType: MealType.breakfast,
+            mealUtc: DateTime.now().toUtc(),
+            source: EntrySource.manual,
+          ),
+        );
+      }
+      await pumpPage(
+        tester,
+        theme: AppTheme.light().copyWith(platform: platform),
+      );
+      final edit = find.byIcon(Icons.edit_rounded).last;
+      await tester.ensureVisible(edit);
+      await tester.pumpAndSettle();
+      await tester.tap(edit);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('edit-portion')));
+      await tester.pump();
+      tester.view.physicalSize = const Size(844, 390);
+      tester.view.viewInsets = const FakeViewPadding(bottom: 250);
+      await tester.pumpAndSettle();
+      tester.testTextInput.enterText('12.59');
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, '保存'));
+      await tester.pumpAndSettle();
+      tester.view.viewInsets = FakeViewPadding.zero;
+      tester.view.physicalSize = const Size(390, 844);
+      await tester.pumpAndSettle();
+      expect(find.text('12.59 克').hitTestable(), findsOneWidget);
+      await tester.pump(const Duration(seconds: 6));
+      await tester.pumpAndSettle();
+      expect(find.text('14.6 千卡').hitTestable(), findsOneWidget);
+      await settleUi(tester);
+    });
+  }
+
   testWidgets('补传只有真实确认并清空队列后才短暂提示', (tester) async {
     remote.mode = FakeRemoteMode.offline;
     await repository.addEntry(
@@ -1268,6 +1352,7 @@ void main() {
     await tester.pump(const Duration(seconds: 11));
     await tester.pumpAndSettle();
     expect(tester.getTopLeft(egg), before);
+    expect(find.text('已记录'), findsNothing);
     expect(editor.widget.focusNode.hasFocus, isTrue);
     expect(
       tester.state<EditableTextState>(find.byType(EditableText).first),

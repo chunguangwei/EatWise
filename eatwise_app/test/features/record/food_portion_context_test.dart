@@ -99,6 +99,7 @@ void main() {
     for (final invalid in ['', '0', 'NaN', 'Infinity', '5000.1', '9' * 400]) {
       await tester.enterText(find.byType(TextField).first, invalid);
       await tester.pump();
+      if (invalid.isNotEmpty) expect(find.text('116'), findsNothing);
       expect(
         find.byKey(const ValueKey('foodDetail.portionShare')),
         findsNothing,
