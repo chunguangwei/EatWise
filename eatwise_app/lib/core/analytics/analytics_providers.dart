@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 import 'package:eatwise/app/l10n/strings.g.dart';
 import 'package:eatwise/core/analytics/analytics_client.dart';
 import 'package:eatwise/core/analytics/analytics_context.dart';
+import 'package:eatwise/core/analytics/analytics_environment.dart';
 import 'package:eatwise/core/analytics/analytics_service.dart';
 import 'package:eatwise/core/analytics/consent_store.dart';
 import 'package:eatwise/core/analytics/device_identity_store.dart';
@@ -48,10 +49,18 @@ final deviceIdentityStoreProvider = Provider<DeviceIdentityStore>((ref) {
   }
 });
 
+final analyticsEnvironmentProvider = Provider<AnalyticsEnvironment>(
+  (ref) => AnalyticsEnvironment(),
+);
+
 /// 公共属性注入器（§1.2）：locale 跟随 slang（D-15），user_id 取登录态
 /// 并 HMAC 匿名化，platform/os_version 探测 dart:io。
 final analyticsContextProvider = Provider<AnalyticsContext>((ref) {
+  final environment = ref.watch(analyticsEnvironmentProvider);
   return AnalyticsContext(
+    appVersion: environment.version,
+    buildNumber: environment.build,
+    networkType: () => environment.network,
     deviceIdentityStore: ref.watch(deviceIdentityStoreProvider),
     userIdResolver: () {
       try {

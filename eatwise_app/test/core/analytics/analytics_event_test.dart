@@ -1,9 +1,27 @@
+import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:eatwise/core/analytics/analytics_context.dart';
+import 'package:eatwise/core/analytics/analytics_environment.dart';
 import 'package:eatwise/core/analytics/analytics_event.dart';
 import 'package:eatwise/core/analytics/device_identity_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('网络类型区分断网、未确定和移动网络，不虚构版本号', () {
+    expect(analyticsTransport([ConnectivityResult.none]), 'offline');
+    expect(analyticsTransport([]), 'none');
+    expect(analyticsTransport([ConnectivityResult.vpn]), 'none');
+    expect(
+      analyticsTransport([ConnectivityResult.wifi, ConnectivityResult.vpn]),
+      'wifi',
+    );
+    expect(analyticsTransport([ConnectivityResult.mobile]), 'cellular');
+    final props = AnalyticsContext(
+      deviceIdentityStore: InMemoryDeviceIdentityStore(),
+    ).commonProps(clientDate: '2026-12-23');
+    expect(props['network'], 'none');
+    expect(props['app_version'], 'unknown');
+    expect(props['build_number'], 'unknown');
+  });
   group('AnalyticsEvent 事件模型（§1.4）', () {
     AnalyticsEvent buildEvent({
       String name = 'record_flow_success',

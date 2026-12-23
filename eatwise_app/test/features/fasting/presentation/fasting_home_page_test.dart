@@ -173,7 +173,7 @@ void main() {
     await unmount(tester);
   });
 
-  testWidgets('通知权限被回收（重装）：启动降级自愈申请一次 + 横幅引导，授权后补排', (tester) async {
+  testWidgets('通知权限被回收（重装）：启动不弹窗，用户点击横幅后才申请并补排', (tester) async {
     // 模拟 Android 13+ 重装后 POST_NOTIFICATIONS 被回收：重排降级、不排程。
     scheduler.service.permission = NotificationPermissionStatus.denied;
     await pumpHome(
@@ -185,10 +185,10 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
 
-    // 启动重排降级 → 自动补一次「用时申请」（每会话一次）+ 可见横幅。
+    // 重排降级只显示横幅。
     expect(
       scheduler.service.calls.where((c) => c == 'requestPermission').length,
-      1,
+      0,
     );
     expect(find.text('开启通知，到点提醒你进食、断食与喝水'), findsOneWidget);
     expect(scheduler.service.scheduled, isEmpty); // 未授权不排程
@@ -201,7 +201,7 @@ void main() {
 
     expect(
       scheduler.service.calls.where((c) => c == 'requestPermission').length,
-      2,
+      1,
     );
     expect(scheduler.rescheduleCalls.length, greaterThanOrEqualTo(2));
     expect(scheduler.service.scheduled, isNotEmpty); // 断食提醒已补排

@@ -219,6 +219,19 @@ void main() {
     await repository.dispose();
   });
 
+  testWidgets('未修改内容直接关闭，不改变时间戳或发出更新提示', (tester) async {
+    final writer = RecordRepository(db: db, remote: remote, location: location);
+    final entry = await addEntry(writer, amountG: 100.4);
+    await writer.dispose();
+    final repo = await pumpSheet(tester, entry);
+    await tester.tap(find.widgetWithText(FilledButton, '保存'));
+    await tester.pumpAndSettle();
+    expect(find.byType(FoodEntryEditSheet), findsNothing);
+    expect(find.text('已更新记录'), findsNothing);
+    expect(await db.foodEntryDao.getByLocalId(entry.localId), entry);
+    await repo.dispose();
+  });
+
   testWidgets('只改餐次保留原始小数份量和营养快照', (tester) async {
     final createRepo = RecordRepository(
       db: db,

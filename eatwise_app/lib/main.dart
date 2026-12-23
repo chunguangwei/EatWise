@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:eatwise/app/l10n/strings.g.dart';
 import 'package:eatwise/app/router/app_router.dart';
+import 'package:eatwise/core/analytics/analytics_environment.dart';
 import 'package:eatwise/core/analytics/analytics_providers.dart';
 import 'package:eatwise/core/analytics/page_stay_tracker.dart';
 import 'package:eatwise/core/llm/llm_config_store.dart';
@@ -56,6 +57,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  final environment = AnalyticsEnvironment();
+  final environmentReady = environment.initialize();
   // D-15：默认跟随系统语言；设置内手动切换的偏好在此恢复（即时生效）。
   await LocaleSettings.useDeviceLocale();
   final prefs = await SharedPreferences.getInstance();
@@ -120,8 +123,13 @@ Future<void> main() async {
   final authGate = AuthGate();
   // session 清理回调需引用 container 自身：先留位后赋值，回避自引用。
   void Function()? handleSessionCleared;
+  await environmentReady;
   final container = ProviderContainer(
     overrides: <Override>[
+      analyticsEnvironmentProvider.overrideWith((ref) {
+        ref.onDispose(environment.dispose);
+        return environment;
+      }),
       sharedPreferencesProvider.overrideWithValue(prefs),
       // 用户自定义 LLM 配置存储：apiKey 走 Keychain/Keystore，其余走 prefs。
       llmConfigStoreProvider.overrideWithValue(
