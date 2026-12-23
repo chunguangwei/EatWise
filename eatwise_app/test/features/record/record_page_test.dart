@@ -296,6 +296,91 @@ void main() {
     await settleUi(tester);
   });
 
+  for (final platform in [TargetPlatform.iOS, TargetPlatform.android]) {
+    testWidgets('第五笔连续添加在键盘和旋转后完整可见 $platform', (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(390, 844);
+      addTearDown(tester.view.reset);
+      remote.mode = FakeRemoteMode.offline;
+      for (var i = 0; i < 4; i++) {
+        await repository.addEntry(
+          RecordDraft(
+            foodId: 'f-rice',
+            amountG: 100,
+            mealUtc: DateTime.now().toUtc(),
+            source: EntrySource.manual,
+          ),
+        );
+      }
+      await pumpPage(
+        tester,
+        theme: AppTheme.light().copyWith(platform: platform),
+      );
+      await tester.tap(find.byType(TextField).first);
+      await tester.pump();
+      tester.testTextInput.enterText('白米饭');
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(ListTile, '白米饭'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(TextField).last);
+      await tester.pump();
+      tester.testTextInput.enterText('12.5');
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('记录并继续添加'));
+      await tester.pumpAndSettle();
+      final search = tester.state<EditableTextState>(
+        find.byType(EditableText).first,
+      );
+      for (final (width, height, inset) in [
+        (390, 844, 350),
+        (844, 390, 240),
+        (390, 844, 370),
+      ]) {
+        tester.view.physicalSize = Size(width.toDouble(), height.toDouble());
+        tester.view.viewInsets = FakeViewPadding(bottom: inset.toDouble());
+        await tester.pumpAndSettle();
+        expect(search.widget.focusNode.hasFocus, isTrue);
+        final grams = find.text('12.5 克');
+        expect(grams.hitTestable(), findsOneWidget);
+        expect(
+          tester.getBottomLeft(grams).dy,
+          lessThanOrEqualTo(height - inset),
+        );
+        expect(find.text('14.5 千卡').hitTestable(), findsOneWidget);
+      }
+      tester.testTextInput.enterText('鸡蛋');
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(ListTile, '鸡蛋'), findsOneWidget);
+      await settleUi(tester);
+    });
+  }
+
+  testWidgets('补传只有真实确认并清空队列后才短暂提示', (tester) async {
+    remote.mode = FakeRemoteMode.offline;
+    await repository.addEntry(
+      RecordDraft(
+        foodId: 'f-rice',
+        amountG: 12.5,
+        mealUtc: DateTime.now().toUtc(),
+        source: EntrySource.manual,
+      ),
+    );
+    await pumpPage(tester);
+    await repository.retryPending();
+    await tester.pumpAndSettle();
+    final success = find.text('待同步记录已上传');
+    expect(success, findsNothing);
+    remote.mode = FakeRemoteMode.success;
+    await repository.retryPending();
+    await tester.pumpAndSettle();
+    expect(success, findsOneWidget);
+    await tester.pump(const Duration(seconds: 6));
+    await repository.retryPending();
+    await tester.pumpAndSettle();
+    expect(success, findsNothing);
+    await settleUi(tester);
+  });
+
   testWidgets('横屏继续添加保留可用撤销，不清空第二次搜索', (tester) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(390, 844);
@@ -344,6 +429,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
     expect(remote.pushCount, 1);
     expect(banner, findsNothing);
+    expect(find.text('待同步记录已上传'), findsNothing);
     expect(await repository.undo(fresh.localId), isTrue);
     await settleUi(tester);
   });

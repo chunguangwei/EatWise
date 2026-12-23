@@ -79,7 +79,10 @@ final class RecordRepository {
   final StreamController<RecordSyncFailure> _failures =
       StreamController<RecordSyncFailure>.broadcast();
 
-  final Map<String, Future<void>> _activePushes = <String, Future<void>>{};
+  final Map<String, Future<bool>> _activePushes = <String, Future<bool>>{};
+  final _recovered = StreamController<void>.broadcast();
+  Stream<void> get recoveredUploads => _recovered.stream;
+
   final _phaseChanges = StreamController<void>.broadcast();
   bool _isScheduled(String id) => _pushTimers.containsKey(id);
 
@@ -345,12 +348,13 @@ final class RecordRepository {
   Future<int> retryPending() async {
     if (!uploadAllowed) return 0;
     checkActiveSession();
+    var allConfirmed = true;
     final deletePendings = await db.foodEntryDao.deletePendingEntries(userId);
     checkActiveSession();
     for (final entry in deletePendings) {
       if (_disposed) return 0;
       checkActiveSession();
-      await _push(entry.localId);
+      if (!await _push(entry.localId)) allConfirmed = false;
     }
     if (_disposed) return 0;
     final pendings = await db.foodEntryDao.pendingEntries(
@@ -366,8 +370,20 @@ final class RecordRepository {
       if (_disposed) return attempted;
       checkActiveSession();
       if (_pushTimers.containsKey(entry.localId)) continue;
-      await _push(entry.localId);
+      if (!await _push(entry.localId)) allConfirmed = false;
       attempted += 1;
+    }
+    // Local undo, a rejected create or an old generation cannot count as
+    // successful recovery. Include tombstones and entries still undoable.
+    if (attempted > 0 &&
+        allConfirmed &&
+        uploadAllowed &&
+        _recovered.hasListener) {
+      final pending = await db.foodEntryDao.pendingUploads(userId);
+      if (pending.isEmpty && uploadAllowed) {
+        _checkActive();
+        _recovered.add(null);
+      }
     }
     return attempted;
   }
@@ -407,6 +423,7 @@ final class RecordRepository {
     }
     _pushTimers.clear();
     _undoDeadlines.clear();
+    await _recovered.close();
     await _phaseChanges.close();
     await _failures.close();
   }
@@ -452,8 +469,8 @@ final class RecordRepository {
   }
 
   /// 同一进程合并重复触发；可靠性由数据库快照承担，重启不依赖此锁。
-  Future<void> _push(String localId) async {
-    if (!uploadAllowed) return;
+  Future<bool> _push(String localId) async {
+    if (!uploadAllowed) return false;
     final active = _activePushes[localId];
     if (active != null) return active;
     final session = _session;
@@ -461,19 +478,19 @@ final class RecordRepository {
         (session == null
                 ? _pushUntilSettled(localId)
                 : session.run(() => _pushUntilSettled(localId)))
-            .onError<_RecordSessionClosed>((_, _) {})
-            .onError<SessionChangedException>((_, _) {});
+            .onError<_RecordSessionClosed>((_, _) => false)
+            .onError<SessionChangedException>((_, _) => false);
     _activePushes[localId] = pushing;
     _notifyPhase();
     try {
-      await pushing;
+      return await pushing;
     } finally {
       unawaited(_activePushes.remove(localId));
       _notifyPhase();
     }
   }
 
-  Future<void> _pushUntilSettled(String localId) async {
+  Future<bool> _pushUntilSettled(String localId) async {
     var followUp = true;
     while (followUp && uploadAllowed) {
       final sent = await _transaction(() async {
@@ -519,12 +536,13 @@ final class RecordRepository {
         }
         return entry;
       });
-      if (_disposed || sent == null) return;
+      if (_disposed || sent == null) return false;
       checkActiveSession();
-      if (!uploadAllowed) return;
+      if (!uploadAllowed) return false;
       final outcome = await remote.push(sent);
-      if (_disposed) return;
+      if (_disposed) return false;
       checkActiveSession();
+      var acknowledged = false;
       RecordSyncFailure? failure;
       followUp = await _transaction(() async {
         if (_disposed) return false;
@@ -584,6 +602,7 @@ final class RecordRepository {
         }
         switch (outcome) {
           case PushAck():
+            acknowledged = true;
             if (current.deleted) {
               await db.foodEntryDao.deleteEntry(localId);
               await _recompute(current.localDate);
@@ -628,8 +647,13 @@ final class RecordRepository {
         }
         return false;
       });
-      if (!_disposed && failure != null) _failures.add(failure!);
+
+      if (!_disposed && failure != null) {
+        _failures.add(failure!);
+      }
+      if (!followUp) return acknowledged;
     }
+    return false;
   }
 
   Future<void> _markRetry(FoodEntry current, String code) {

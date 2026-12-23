@@ -150,7 +150,9 @@ class _FoodDetailSheetState extends ConsumerState<FoodDetailSheet> {
 
     // 份量预览（按输入份量 × 每 100g 值换算，与记录页结果卡同格式）。
     final amount = parseFoodAmount(_amountController.text);
-    final preview = amount != null && amount > 0 ? amount / 100 : null;
+    final preview = amount == null
+        ? null
+        : NutritionSnapshot.forAmount(food, amount);
     final targetPercent = portionCalorieTargetPercent(
       amountG: amount,
       kcalPer100g: food.kcalPer100g,
@@ -227,11 +229,11 @@ class _FoodDetailSheetState extends ConsumerState<FoodDetailSheet> {
                     if (amountValid) ...[
                       const SizedBox(width: AppSpacing.s1),
                       ConstrainedBox(
-                        constraints: BoxConstraints(maxWidth: size.width * .25),
+                        constraints: BoxConstraints(maxWidth: size.width * .34),
                         child: FittedBox(
                           fit: BoxFit.scaleDown,
                           child: Text(
-                            '· ${_amountController.text.trim()} ${s.gramUnit}',
+                            '· ${formatEntryGrams(amount!)} ${s.gramUnit} · ${formatEntryKcal(preview.kcal)} ${s.kcalUnit}',
                             maxLines: 1,
                           ),
                         ),
@@ -351,7 +353,7 @@ class _FoodDetailSheetState extends ConsumerState<FoodDetailSheet> {
                       Text(
                         preview == null
                             ? '${food.kcalPer100g.round()}'
-                            : formatEntryKcal(food.kcalPer100g * preview),
+                            : formatEntryKcal(preview.kcal),
                         // v1.16.0 大数字三级收敛：textTimer(48) 删除，
                         // 千卡与首页环内/指标卡同阶 textDisplay(34)。
                         style: textStyles.textDisplay.copyWith(
@@ -368,7 +370,7 @@ class _FoodDetailSheetState extends ConsumerState<FoodDetailSheet> {
                           child: Text(
                             preview != null
                                 ? t.record.foodDetail.portionEnergy(
-                                    amount: _amountController.text.trim(),
+                                    amount: formatEntryGrams(amount!),
                                   )
                                 : t.record.foodDetail.kcalKj(
                                     kj: (food.kcalPer100g * kKjPerKcal).round(),
@@ -438,25 +440,25 @@ class _FoodDetailSheetState extends ConsumerState<FoodDetailSheet> {
                   _PreviewChip(
                     text:
                         '${s.nutritionKcal} '
-                        '${formatEntryKcal(food.kcalPer100g * preview)} '
+                        '${formatEntryKcal(preview.kcal)} '
                         '${s.kcalUnit}',
                   ),
                   _PreviewChip(
                     text:
                         '${s.nutritionProtein} '
-                        '${(food.proteinPer100g * preview).toStringAsFixed(1)}'
+                        '${preview.proteinG.toStringAsFixed(1)}'
                         ' ${s.gramUnit}',
                   ),
                   _PreviewChip(
                     text:
                         '${s.nutritionCarb} '
-                        '${(food.carbPer100g * preview).toStringAsFixed(1)}'
+                        '${preview.carbG.toStringAsFixed(1)}'
                         ' ${s.gramUnit}',
                   ),
                   _PreviewChip(
                     text:
                         '${s.nutritionFat} '
-                        '${(food.fatPer100g * preview).toStringAsFixed(1)}'
+                        '${preview.fatG.toStringAsFixed(1)}'
                         ' ${s.gramUnit}',
                   ),
                 ],

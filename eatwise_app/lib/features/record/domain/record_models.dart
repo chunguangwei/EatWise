@@ -42,14 +42,23 @@ final class NutritionSnapshot {
 
   /// 按食物每 100g 营养 × 份量换算（份量修改实时重算，US-3.1）。
   factory NutritionSnapshot.forAmount(Food food, double amountG) {
+    return NutritionSnapshot(
+      kcal: food.kcalPer100g,
+      proteinG: food.proteinPer100g,
+      carbG: food.carbPer100g,
+      fatG: food.fatPer100g,
+    ).scaledFrom100g(amountG);
+  }
+
+  NutritionSnapshot scaledFrom100g(double amountG) {
     final ratio = amountG / 100;
     // Match the server snapshot before storing or previewing a portion.
     double portion(double value) => (value * ratio * 10).round() / 10;
     return NutritionSnapshot(
-      kcal: portion(food.kcalPer100g),
-      proteinG: portion(food.proteinPer100g),
-      carbG: portion(food.carbPer100g),
-      fatG: portion(food.fatPer100g),
+      kcal: portion(kcal),
+      proteinG: portion(proteinG),
+      carbG: portion(carbG),
+      fatG: portion(fatG),
     );
   }
 }

@@ -124,6 +124,15 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('小米粥 0.1 克按入账快照显示零热量和零占比', (tester) async {
+    await _pump(tester, food: _food.copyWith(kcalPer100g: 46));
+    await tester.enterText(find.byType(TextField).first, '0.1');
+    await tester.pump();
+    expect(find.text('热量 0 千卡'), findsOneWidget);
+    expect(find.text('本份占每日热量目标 0%'), findsOneWidget);
+    expect(find.text('<0.1'), findsNothing);
+  });
+
   testWidgets('占比超过100%仍如实展示，合法零热量显示0%', (tester) async {
     await _pump(tester);
     await tester.enterText(find.byType(TextField).first, '5000');

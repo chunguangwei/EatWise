@@ -45,7 +45,9 @@ double? portionCalorieTargetPercent({
       targetKcal <= 0) {
     return null;
   }
-  final percent = (amountG / 100) * kcalPer100g / targetKcal * 100;
+  final tenths = (amountG / 100) * kcalPer100g * 10;
+  if (!tenths.isFinite) return null;
+  final percent = tenths.round() / 10 / targetKcal * 100;
   return percent.isFinite ? percent : null;
 }
 

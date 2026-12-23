@@ -272,8 +272,15 @@ class SignalCard extends StatelessWidget {
           amount: formatNutrientValue(actual - target),
           unit: unit,
         ),
-      if (high && actual >= target * 2) summary.unusual,
-      advice,
+      if (high && actual >= target * 2)
+        switch (nutrient) {
+          NutrientType.kcal => summary.unusualKcal,
+          NutrientType.protein => summary.unusualProtein,
+          NutrientType.carb => summary.unusualCarb,
+          NutrientType.fat => summary.unusualFat,
+        }
+      else
+        advice,
     ].join('\n\n');
     void openAdviceDialog() {
       onOpen?.call();

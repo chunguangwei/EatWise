@@ -197,9 +197,16 @@ void main() {
       '50',
       '60',
     ]);
-    // 营养按克数换算（白米饭 200g：116×2=232 千卡；薯片 60g：322 千卡）。
+    // 营养按克数换算（白米饭 200g：116×2=232 千卡；薯片 60g：321.6 千卡）。
     expect(inSheet(find.textContaining('热量 232 千卡')), findsOneWidget);
-    expect(inSheet(find.textContaining('热量 322 千卡')), findsOneWidget);
+    expect(inSheet(find.textContaining('热量 321.6 千卡')), findsOneWidget);
+
+    await tester.enterText(inSheet(find.byType(TextField)).first, '12.5');
+    await tester.pump();
+    expect(inSheet(find.textContaining('热量 14.5 千卡')), findsOneWidget);
+    await tester.enterText(inSheet(find.byType(TextField)).first, '');
+    await tester.pump();
+    expect(inSheet(find.textContaining('热量 232 千卡')), findsNothing);
 
     // 改克数 → 营养实时重算（白米饭 200 → 300：348 千卡）。
     await tester.enterText(inSheet(find.byType(TextField)).first, '300');
@@ -726,8 +733,8 @@ void main() {
 
     expect(inSheet(find.text('清叶堂洋芋片')), findsOneWidget);
     expect(inSheet(find.text('标签值')), findsOneWidget);
-    // 净含量 50g 预填 + 标签值换算营养（511.7×0.5≈256 千卡）。
-    expect(inSheet(find.textContaining('热量 256 千卡')), findsOneWidget);
+    // 净含量 50g 预填 + 标签值换算营养（511.7×0.5≈255.9 千卡）。
+    expect(inSheet(find.textContaining('热量 255.9 千卡')), findsOneWidget);
     await settleUi(tester);
   });
 
@@ -788,8 +795,8 @@ void main() {
     await tester.pump();
     expect(inSheet(find.text('库未收录，将自动新建')), findsNothing);
     expect(inSheet(find.text('鸡胸肉')), findsWidgets);
-    // 库内精准营养：133 kcal/100g × 150g = 200 千卡。
-    expect(inSheet(find.textContaining('热量 200 千卡')), findsOneWidget);
+    // 库内精准营养：133 kcal/100g × 150g = 199.5 千卡。
+    expect(inSheet(find.textContaining('热量 199.5 千卡')), findsOneWidget);
 
     // 全部记录 → 直接用库内条目入账，不建自定义食物、不送审。
     recordRemote.mode = FakeRemoteMode.offline;
@@ -827,9 +834,9 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
 
-    // 预览换算保持正确，但物理不可能的脂肪不得落库。
+    // 无效营养只在对应行提示，不预览异常数值或重复弹出提示。
     expect(inSheet(find.text('库中已有相似食物：')), findsNothing);
-    expect(inSheet(find.textContaining('脂肪 450.0 克')), findsOneWidget);
+    expect(inSheet(find.textContaining('脂肪 450.0 克')), findsNothing);
     expect(inSheet(find.text('请确认')), findsOneWidget);
     recordRemote.mode = FakeRemoteMode.offline;
     await tester.tap(inSheet(find.text('全部记录')));
