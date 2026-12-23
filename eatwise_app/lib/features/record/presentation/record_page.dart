@@ -1250,6 +1250,7 @@ class _RecordPageState extends ConsumerState<RecordPage> {
                                           onChanged: (id, grams) =>
                                               _entryChanged(owner, id, grams),
                                           entries: todayEntries,
+                                          revealAfterEdit: _editedEntry != null,
                                           revealId:
                                               _editedEntry ??
                                               (keyboardVisible &&

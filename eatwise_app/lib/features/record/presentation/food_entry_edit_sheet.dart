@@ -213,8 +213,10 @@ class _FoodEntryEditSheetState extends ConsumerState<FoodEntryEditSheet> {
               style: textStyles.textSm.copyWith(color: colors.textSecondary),
             ),
           ],
-          const SizedBox(height: AppSpacing.s3),
-          IgnorePointer(ignoring: _saving, child: const MealTypeChips()),
+          if (!compact) ...[
+            const SizedBox(height: AppSpacing.s3),
+            IgnorePointer(ignoring: _saving, child: const MealTypeChips()),
+          ],
         ],
       ),
       bottomBar: SizedBox(

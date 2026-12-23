@@ -27,6 +27,7 @@ class TodayMealList extends StatefulWidget {
   const TodayMealList({
     required this.entries,
     this.revealId,
+    this.revealAfterEdit = false,
     required this.onChanged,
     super.key,
   });
@@ -36,6 +37,7 @@ class TodayMealList extends StatefulWidget {
   final void Function(String id, double? grams) onChanged;
 
   final String? revealId;
+  final bool revealAfterEdit;
 
   @override
   State<TodayMealList> createState() => _TodayMealListState();
@@ -46,8 +48,7 @@ class _TodayMealListState extends State<TodayMealList> {
   (String, String?)? _lastTarget;
   Size? _viewport;
 
-  // A meal can be in the middle of the day. Scroll only the meal viewport
-  // and never request focus or move the surrounding page.
+  // During continuous input keep the search field stationary.
   void _reveal(Size size) {
     final id = widget.revealId;
     final entry = id == null
@@ -66,6 +67,22 @@ class _TodayMealListState extends State<TodayMealList> {
       if (!mounted || widget.revealId != id || target == null) return;
       final row = target.findRenderObject();
       if (row == null || !row.attached) return;
+      if (widget.revealAfterEdit) {
+        // In short landscape the outer page can also clip the meal viewport.
+        unawaited(
+          Scrollable.ensureVisible(
+            target,
+            alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+          ),
+        );
+        unawaited(
+          Scrollable.ensureVisible(
+            target,
+            alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtStart,
+          ),
+        );
+        return;
+      }
       final position = Scrollable.of(target).position;
       final viewport = RenderAbstractViewport.of(row);
       final start = viewport.getOffsetToReveal(row, 0).offset;

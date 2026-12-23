@@ -127,6 +127,7 @@ void main() {
       );
       expect(tester.getRect(save).bottom, lessThanOrEqualTo(140));
       expect(save.hitTestable(), findsOneWidget);
+      expect(find.text('早餐'), findsNothing);
       tester.testTextInput.enterText('12.5');
       await tester.pumpAndSettle();
       expect(
@@ -137,6 +138,7 @@ void main() {
       tester.view.viewInsets = FakeViewPadding.zero;
       await tester.pumpAndSettle();
       expect(find.text('14.5 千卡'), findsOneWidget);
+      expect(find.text('早餐'), findsOneWidget);
       await tester.tap(save);
       await tester.pumpAndSettle();
       expect(
