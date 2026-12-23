@@ -459,6 +459,44 @@ void main() {
     });
   }
 
+  for (final locale in [AppLocale.zhCn, AppLocale.en]) {
+    testWidgets('侧栏扣除后短横屏两倍字仍能同时核对份量和重试 $locale', (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(448, 328);
+      addTearDown(tester.view.reset);
+      await LocaleSettings.setLocale(locale);
+      remote.mode = FakeRemoteMode.offline;
+      await repository.addEntry(
+        RecordDraft(
+          foodId: 'f-rice',
+          amountG: 12.5,
+          mealUtc: DateTime.now().toUtc(),
+          source: EntrySource.manual,
+        ),
+      );
+      await pumpPage(
+        tester,
+        theme: AppTheme.dark(),
+        textScale: 2,
+        manualSync: () async => PendingSyncResult.network,
+      );
+      final amount = find.textContaining('12.5');
+      final icon = find.byIcon(Icons.cloud_upload_rounded);
+      expect(amount.hitTestable(), findsOneWidget);
+      expect(
+        tester.getCenter(amount).dx,
+        greaterThan(tester.getRect(find.byType(TextField).first).right),
+      );
+      await tester.tap(icon);
+      await tester.pumpAndSettle();
+      expect(amount.hitTestable(), findsOneWidget);
+      expect(icon.hitTestable(), findsOneWidget);
+      await captureReview(tester, 'landscape-sync-${locale.languageCode}');
+      expect(tester.takeException(), isNull);
+      await settleUi(tester);
+    });
+  }
+
   testWidgets('短横屏放大字和暗色下离线重试可见、恢复时不改变输入身份', (tester) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(740, 340);
@@ -637,7 +675,15 @@ void main() {
     expect(calls, 1);
     done.complete(PendingSyncResult.network);
     await tester.pump();
-    expect(find.text('网络连接失败，请检查网络后重试'), findsOneWidget);
+    final error = find.text('网络连接失败，请检查网络后重试');
+    expect(error, findsOneWidget);
+    final card = find
+        .ancestor(of: banner, matching: find.byType(InkWell))
+        .first;
+    expect(find.descendant(of: card, matching: error), findsOneWidget);
+    await tester.tap(error);
+    await tester.pump();
+    expect(calls, 2);
     expect(find.byType(SnackBar), findsNothing);
     await tester.tap(find.byType(TextField).first);
     tester.view.devicePixelRatio = 1;

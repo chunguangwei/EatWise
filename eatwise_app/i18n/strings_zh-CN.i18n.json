@@ -173,6 +173,7 @@
   },
   "record": {
     "page": {
+      "addAnotherShort": "再记",
       "addAnother": "记录并继续添加",
       "recent": "最近记录",
       "undoFailed": "撤销失败，请检查今日记录",
@@ -222,10 +223,13 @@
       "comingSoon": "即将上线，先用手动搜索记一笔吧"
     },
     "pending": {
+      "shortRetry": "${count} 条 · 重试",
+      "networkError": "网络异常",
       "uploading": "正在同步记录…",
       "banner": "有 ${count} 条待同步，点此重试"
     },
     "search": {
+      "compactHint": "搜索",
       "shortHint": "搜索食物",
       "hint": "搜索食物（中文或英文）",
       "empty": "没找到？换个关键词试试",

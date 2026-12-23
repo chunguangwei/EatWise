@@ -488,6 +488,7 @@ class _Translations$record$page$en extends Translations$record$page$zh_CN {
 	final TranslationsEn _root; // ignore: unused_field
 
 	// Translations
+	@override String get addAnotherShort => 'Add next';
 	@override String get addAnother => 'Log and add another';
 	@override String get recent => 'Recent entries';
 	@override String get undoFailed => 'Could not undo. Check today’s log.';
@@ -570,6 +571,8 @@ class _Translations$record$pending$en extends Translations$record$pending$zh_CN 
 	final TranslationsEn _root; // ignore: unused_field
 
 	// Translations
+	@override String shortRetry({required Object count}) => 'Retry (${count})';
+	@override String get networkError => 'Network error';
 	@override String get uploading => 'Syncing records…';
 	@override String banner({required Object count}) => '${count} pending · Tap to retry';
 }
@@ -581,6 +584,7 @@ class _Translations$record$search$en extends Translations$record$search$zh_CN {
 	final TranslationsEn _root; // ignore: unused_field
 
 	// Translations
+	@override String get compactHint => 'Search';
 	@override String get shortHint => 'Search foods';
 	@override String get hint => 'Search foods (Chinese or English)';
 	@override String get empty => 'No match? Try another keyword';
@@ -2800,6 +2804,7 @@ extension on TranslationsEn {
 			'onboarding.ageConfirm.body' => 'This app is not directed to children under 13, and fasting features are not recommended for minors.',
 			'onboarding.ageConfirm.checkbox' => 'I confirm that I am at least 13 years old',
 			'onboarding.ageConfirm.confirm' => 'Continue',
+			'record.page.addAnotherShort' => 'Add next',
 			'record.page.addAnother' => 'Log and add another',
 			'record.page.recent' => 'Recent entries',
 			'record.page.undoFailed' => 'Could not undo. Check today’s log.',
@@ -2839,8 +2844,11 @@ extension on TranslationsEn {
 			'record.entries.frequent' => 'Usual',
 			'record.entries.exercise' => 'Exercise',
 			'record.entries.comingSoon' => 'Coming soon — search manually to log for now',
+			'record.pending.shortRetry' => ({required Object count}) => 'Retry (${count})',
+			'record.pending.networkError' => 'Network error',
 			'record.pending.uploading' => 'Syncing records…',
 			'record.pending.banner' => ({required Object count}) => '${count} pending · Tap to retry',
+			'record.search.compactHint' => 'Search',
 			'record.search.shortHint' => 'Search foods',
 			'record.search.hint' => 'Search foods (Chinese or English)',
 			'record.search.empty' => 'No match? Try another keyword',
@@ -3192,12 +3200,12 @@ extension on TranslationsEn {
 			'fasting.home.budgetNormal' => ({required Object eaten, required Object left}) => 'Eaten ${eaten} kcal · ${left} kcal left',
 			'fasting.home.budgetOver' => ({required Object eaten, required Object over}) => 'Eaten ${eaten} kcal · ${over} kcal over',
 			'fasting.home.budgetExercise' => ({required Object kcal}) => ' · Exercise +${kcal}',
+			_ => null,
+		} ?? switch (path) {
 			'fasting.home.metricIntake' => 'Today\'s calories',
 			'fasting.home.metricExercise' => 'Exercise burn',
 			'fasting.home.metricWater' => 'Water today',
 			'fasting.home.metricSteps' => 'Steps today',
-			_ => null,
-		} ?? switch (path) {
 			'fasting.home.metricLeft' => ({required Object kcal}) => '${kcal} kcal left',
 			'fasting.home.metricOver' => ({required Object kcal}) => '${kcal} kcal over',
 			'fasting.home.metricBurnHint' => 'System activity + manual logs',
@@ -3706,12 +3714,12 @@ extension on TranslationsEn {
 			'social.feed.anonymous' => 'EatWise buddy',
 			'social.feed.delete' => 'Delete',
 			'social.feed.deleteConfirm' => 'Delete this check-in? This can\'t be undone.',
+			_ => null,
+		} ?? switch (path) {
 			'social.feed.deleted' => 'Deleted',
 			'social.feed.deleteFailed' => 'Couldn\'t delete. Please try again later.',
 			'social.feed.myAnonymous' => 'You · Anonymous',
 			'social.feed.refreshFailed' => 'Could not refresh. Showing earlier posts.',
-			_ => null,
-		} ?? switch (path) {
 			'social.feed.anonymousPoster' => 'Anonymous buddy',
 			'social.feed.block' => 'Block this user',
 			'social.feed.blockConfirm' => 'You won\'t see their posts anymore. You can unblock them anytime in Settings - Blocked users.',

@@ -173,6 +173,7 @@
   },
   "record": {
     "page": {
+      "addAnotherShort": "Add next",
       "addAnother": "Log and add another",
       "recent": "Recent entries",
       "undoFailed": "Could not undo. Check today’s log.",
@@ -222,10 +223,13 @@
       "comingSoon": "Coming soon — search manually to log for now"
     },
     "pending": {
+      "shortRetry": "Retry (${count})",
+      "networkError": "Network error",
       "uploading": "Syncing records…",
       "banner": "${count} pending · Tap to retry"
     },
     "search": {
+      "compactHint": "Search",
       "shortHint": "Search foods",
       "hint": "Search foods (Chinese or English)",
       "empty": "No match? Try another keyword",

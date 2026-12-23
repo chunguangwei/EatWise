@@ -97,30 +97,33 @@ class _TodayMealListState extends State<TodayMealList> {
     return LayoutBuilder(
       builder: (context, bounds) {
         _reveal(bounds.biggest);
+        final narrow = bounds.maxWidth < 300;
+
         return SingleChildScrollView(
           primary: false,
-          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s4),
+          padding: EdgeInsets.symmetric(horizontal: narrow ? 6 : AppSpacing.s4),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
-              Text(
-                t.record.today.title,
-                style: textStyles.textLg.copyWith(
-                  color: colors.textPrimary,
-                  fontWeight: FontWeight.w600,
+              if (!narrow)
+                Text(
+                  t.record.today.title,
+                  style: textStyles.textLg.copyWith(
+                    color: colors.textPrimary,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
-              ),
               for (final group in groups) ...<Widget>[
-                const SizedBox(height: AppSpacing.s3),
-                Row(
+                SizedBox(height: narrow ? 4 : AppSpacing.s3),
+                Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  spacing: 8,
                   children: <Widget>[
-                    Expanded(
-                      child: Text(
-                        MealTypeChips.labelOf(t, group.mealType),
-                        style: textStyles.textBase.copyWith(
-                          color: colors.textPrimary,
-                          fontWeight: FontWeight.w600,
-                        ),
+                    Text(
+                      MealTypeChips.labelOf(t, group.mealType),
+                      style: textStyles.textBase.copyWith(
+                        color: colors.textPrimary,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
                     Text(
@@ -323,8 +326,9 @@ class _EntryRow extends ConsumerWidget {
       child: LayoutBuilder(
         builder: (context, constraints) {
           final stacked =
+              constraints.maxWidth < 250 ||
               constraints.maxWidth < 480 &&
-              MediaQuery.textScalerOf(context).scale(14) > 18;
+                  MediaQuery.textScalerOf(context).scale(14) > 18;
           if (stacked) {
             return Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -334,7 +338,10 @@ class _EntryRow extends ConsumerWidget {
                 Wrap(
                   spacing: AppSpacing.s2,
                   crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [energy, ...actions],
+                  children: [
+                    energy,
+                    Row(mainAxisSize: MainAxisSize.min, children: actions),
+                  ],
                 ),
               ],
             );

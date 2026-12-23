@@ -152,6 +152,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.textContaining('白米饭'), findsOneWidget);
     expect(find.text('· 120 克 · 139.2 千卡').hitTestable(), findsOneWidget);
+    expect(find.text('再记').hitTestable(), findsOneWidget);
     expect(find.byTooltip('记录并继续添加').hitTestable(), findsOneWidget);
     await tester.tap(find.byIcon(Icons.keyboard_hide_outlined));
     tester.view.viewInsets = FakeViewPadding.zero;

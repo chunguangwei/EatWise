@@ -31,6 +31,7 @@ import 'package:timezone/timezone.dart' as tz;
 import 'package:visibility_detector/visibility_detector.dart';
 
 import '../../../core/widgets/status_bar_test_helper.dart';
+import '../../../support/review_capture.dart';
 import '../tz_test_helper.dart';
 import 'fasting_presentation_test_helper.dart';
 
@@ -40,6 +41,7 @@ import 'fasting_presentation_test_helper.dart';
 void main() {
   late final tz.Location bjt;
 
+  setUpAll(loadReviewFont);
   setUpAll(() async {
     await initTestTimeZones();
     bjt = tz.getLocation('Asia/Shanghai');
@@ -123,7 +125,7 @@ void main() {
           ...extraOverrides,
         ],
         child: MaterialApp.router(
-          theme: AppTheme.light(),
+          theme: reviewTheme(AppTheme.light()),
           routerConfig: buildRouter(),
         ),
       ),
@@ -143,6 +145,37 @@ void main() {
   Future<void> unmount(WidgetTester tester) async {
     await tester.pumpWidget(const SizedBox());
     await tester.pump();
+  }
+
+  for (final scale in [1.0, 2.0]) {
+    testWidgets('横屏有通知引导时计时和主操作同屏，旋转恢复 $scale', (tester) async {
+      scheduler.service.permission = NotificationPermissionStatus.denied;
+      await pumpHome(
+        tester,
+        textScaler: scale,
+        extraOverrides: [
+          localNotificationServiceProvider.overrideWithValue(scheduler.service),
+        ],
+      );
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(568, 300);
+      await tester.pump();
+      final clockText = find.text('04:00');
+      final action = find.text('结束断食');
+      expect(clockText.hitTestable(), findsOneWidget);
+      expect(action.hitTestable(), findsOneWidget);
+      expect(find.text('延长').hitTestable(), findsOneWidget);
+      expect(
+        tester.getCenter(clockText).dx,
+        lessThan(tester.getRect(action).left),
+      );
+      await captureReview(tester, 'landscape-home-$scale');
+      tester.view.physicalSize = const Size(390, 844);
+      await tester.pump();
+      expect(find.text('去开启').hitTestable(), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await unmount(tester);
+    });
   }
 
   testWidgets('断食中：绿弧环 + 倒计时 + 状态文案 + 归属日 + 双按钮可用', (tester) async {
