@@ -151,7 +151,7 @@ void main() {
     tester.testTextInput.enterText('120');
     await tester.pumpAndSettle();
     expect(find.textContaining('白米饭'), findsOneWidget);
-    expect(find.text('· 120 克').hitTestable(), findsOneWidget);
+    expect(find.text('· 120 克 · 139.2 千卡').hitTestable(), findsOneWidget);
     expect(find.byTooltip('记录并继续添加').hitTestable(), findsOneWidget);
     await tester.tap(find.byIcon(Icons.keyboard_hide_outlined));
     tester.view.viewInsets = FakeViewPadding.zero;
@@ -191,7 +191,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('· 125 g').hitTestable(), findsOneWidget);
+    expect(find.text('· 125 g · 145 kcal').hitTestable(), findsOneWidget);
     final confirm = find.widgetWithText(FilledButton, 'Log it');
     expect(tester.getRect(confirm).bottom, lessThanOrEqualTo(140));
     await tester.tap(confirm);

@@ -22,9 +22,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 /// 早/午/晚/加餐分组标题 + 组内条目；无餐次的记录按就餐时刻推导
 ///（跨端下行数据无本地 mealType，见 displayMealType）。
 /// 在记录页搜索框为空且有今日记录时，替代搜索空态展示（对标薄荷记录页）。
-class TodayMealList extends ConsumerWidget {
+class TodayMealList extends StatefulWidget {
   const TodayMealList({
     required this.entries,
+    this.revealId,
     required this.onChanged,
     super.key,
   });
@@ -33,85 +34,139 @@ class TodayMealList extends ConsumerWidget {
   final List<FoodEntry> entries;
   final void Function(String id, double? grams) onChanged;
 
+  final String? revealId;
+
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  State<TodayMealList> createState() => _TodayMealListState();
+}
+
+class _TodayMealListState extends State<TodayMealList> {
+  final _target = GlobalKey();
+  String? _lastId;
+  Size? _viewport;
+
+  // A meal can be in the middle of the day. Scroll only the meal viewport
+  // and never request focus or move the surrounding page.
+  void _reveal(Size size) {
+    final id = widget.revealId;
+    if (id == null || !widget.entries.any((e) => e.localId == id)) {
+      _lastId = null;
+      return;
+    }
+    if (_lastId == id && _viewport == size) return;
+    _lastId = id;
+    _viewport = size;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final target = _target.currentContext;
+      if (!mounted || widget.revealId != id || target == null) return;
+      final row = target.findRenderObject();
+      if (row == null || !row.attached) return;
+      unawaited(
+        Scrollable.of(target).position.ensureVisible(row, alignment: 1),
+      );
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final t = Translations.of(context);
     final colors = Theme.of(context).extension<AppColors>()!;
     final textStyles = Theme.of(context).extension<AppTextStyles>()!;
     final radii = Theme.of(context).extension<AppRadii>()!;
     final shadows = Theme.of(context).extension<AppShadows>()!;
     final groups = groupByMealType(
-      entries,
+      widget.entries,
       (e) => displayMealType(e.mealType, DateTime.parse(e.datetimeUtc)),
     );
 
-    return ListView(
-      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s4),
-      children: <Widget>[
-        Text(
-          t.record.today.title,
-          style: textStyles.textLg.copyWith(
-            color: colors.textPrimary,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-        for (final group in groups) ...<Widget>[
-          const SizedBox(height: AppSpacing.s3),
-          Row(
+    return LayoutBuilder(
+      builder: (context, bounds) {
+        _reveal(bounds.biggest);
+        return SingleChildScrollView(
+          primary: false,
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s4),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
-              Expanded(
-                child: Text(
-                  MealTypeChips.labelOf(t, group.mealType),
-                  style: textStyles.textBase.copyWith(
-                    color: colors.textPrimary,
-                    fontWeight: FontWeight.w600,
-                  ),
+              Text(
+                t.record.today.title,
+                style: textStyles.textLg.copyWith(
+                  color: colors.textPrimary,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
-              Text(
-                '${formatEntryKcal(group.items.fold<double>(0, (sum, entry) => sum + entry.kcal))} ${t.record.nutrition.kcalUnit}',
-                style: textStyles.textSm.copyWith(color: colors.textSecondary),
-              ),
+              for (final group in groups) ...<Widget>[
+                const SizedBox(height: AppSpacing.s3),
+                Row(
+                  children: <Widget>[
+                    Expanded(
+                      child: Text(
+                        MealTypeChips.labelOf(t, group.mealType),
+                        style: textStyles.textBase.copyWith(
+                          color: colors.textPrimary,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                    Text(
+                      '${formatEntryKcal(group.items.fold<double>(0, (sum, entry) => sum + entry.kcal))} ${t.record.nutrition.kcalUnit}',
+                      style: textStyles.textSm.copyWith(
+                        color: colors.textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: AppSpacing.s1),
+                Material(
+                  color: colors.bgSecondary,
+                  borderRadius: radii.rLg,
+                  child: Container(
+                    decoration: AppSurfaces.card(
+                      colors,
+                      shadows,
+                      radius: radii.rLg,
+                      onMaterial: true,
+                    ),
+                    clipBehavior: Clip.antiAlias,
+                    child: Column(
+                      children: <Widget>[
+                        for (
+                          var i = 0;
+                          i < group.items.length;
+                          i++
+                        ) ...<Widget>[
+                          if (i > 0)
+                            Divider(
+                              height: 1,
+                              thickness: 1,
+                              indent: AppSpacing.s4,
+                              endIndent: AppSpacing.s4,
+                              color: colors.divider,
+                            ),
+                          _EntryRow(
+                            key: group.items[i].localId == widget.revealId
+                                ? _target
+                                : null,
+                            entry: group.items[i],
+                            onChanged: widget.onChanged,
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ),
+              ],
             ],
           ),
-          const SizedBox(height: AppSpacing.s1),
-          Material(
-            color: colors.bgSecondary,
-            borderRadius: radii.rLg,
-            child: Container(
-              decoration: AppSurfaces.card(
-                colors,
-                shadows,
-                radius: radii.rLg,
-                onMaterial: true,
-              ),
-              clipBehavior: Clip.antiAlias,
-              child: Column(
-                children: <Widget>[
-                  for (var i = 0; i < group.items.length; i++) ...<Widget>[
-                    if (i > 0)
-                      Divider(
-                        height: 1,
-                        thickness: 1,
-                        indent: AppSpacing.s4,
-                        endIndent: AppSpacing.s4,
-                        color: colors.divider,
-                      ),
-                    _EntryRow(entry: group.items[i], onChanged: onChanged),
-                  ],
-                ],
-              ),
-            ),
-          ),
-        ],
-      ],
+        );
+      },
     );
   }
 }
 
 /// 单条记录行：食物名 + 份量/热量摘要 + 删除（走查修复：入账后无法删除）。
 class _EntryRow extends ConsumerWidget {
-  const _EntryRow({required this.entry, required this.onChanged});
+  const _EntryRow({super.key, required this.entry, required this.onChanged});
   final void Function(String id, double? grams) onChanged;
 
   final FoodEntry entry;

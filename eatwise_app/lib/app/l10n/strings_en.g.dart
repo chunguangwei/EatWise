@@ -2295,7 +2295,10 @@ class _Translations$nutrition$data$summary$en extends Translations$nutrition$dat
 	@override String get inProgress => 'Today’s totals so far';
 	@override String get progressLabel => 'So far';
 	@override String excess({required Object percent, required Object amount, required Object unit}) => 'Logged ${percent}% of the target, ${amount} ${unit} above it.';
-	@override String get unusual => 'The log is at least twice the target. Check units and duplicate entries first.';
+	@override String get unusualKcal => 'At least twice the target. Check for duplicate entries and confusion between per serving and per 100 g.';
+	@override String get unusualProtein => 'At least twice the target. Check serving sizes, units and duplicate entries for protein foods and supplements.';
+	@override String get unusualCarb => 'At least twice the target. Check raw versus cooked weights, drink portions and duplicate entries.';
+	@override String get unusualFat => 'At least twice the target. Check the units for oils, sauces and nuts and whether they were already included in a dish.';
 	@override String get progressAdvice => 'Only logged food is included. A partial day cannot show whether your full-day intake is low.';
 	@override String get historyAdvice => 'The logged amount was below the current reference range. Check for missing entries.';
 	@override String get hasRed => 'Check the logged foods and portions outside the reference range.';
@@ -3259,7 +3262,10 @@ extension on TranslationsEn {
 			'nutrition.data.summary.inProgress' => 'Today’s totals so far',
 			'nutrition.data.summary.progressLabel' => 'So far',
 			'nutrition.data.summary.excess' => ({required Object percent, required Object amount, required Object unit}) => 'Logged ${percent}% of the target, ${amount} ${unit} above it.',
-			'nutrition.data.summary.unusual' => 'The log is at least twice the target. Check units and duplicate entries first.',
+			'nutrition.data.summary.unusualKcal' => 'At least twice the target. Check for duplicate entries and confusion between per serving and per 100 g.',
+			'nutrition.data.summary.unusualProtein' => 'At least twice the target. Check serving sizes, units and duplicate entries for protein foods and supplements.',
+			'nutrition.data.summary.unusualCarb' => 'At least twice the target. Check raw versus cooked weights, drink portions and duplicate entries.',
+			'nutrition.data.summary.unusualFat' => 'At least twice the target. Check the units for oils, sauces and nuts and whether they were already included in a dish.',
 			'nutrition.data.summary.progressAdvice' => 'Only logged food is included. A partial day cannot show whether your full-day intake is low.',
 			'nutrition.data.summary.historyAdvice' => 'The logged amount was below the current reference range. Check for missing entries.',
 			'nutrition.data.summary.hasRed' => 'Check the logged foods and portions outside the reference range.',
@@ -3704,11 +3710,11 @@ extension on TranslationsEn {
 			'social.feed.deleteFailed' => 'Couldn\'t delete. Please try again later.',
 			'social.feed.myAnonymous' => 'You · Anonymous',
 			'social.feed.refreshFailed' => 'Could not refresh. Showing earlier posts.',
+			_ => null,
+		} ?? switch (path) {
 			'social.feed.anonymousPoster' => 'Anonymous buddy',
 			'social.feed.block' => 'Block this user',
 			'social.feed.blockConfirm' => 'You won\'t see their posts anymore. You can unblock them anytime in Settings - Blocked users.',
-			_ => null,
-		} ?? switch (path) {
 			'social.feed.blocked' => 'Blocked. Their posts are now hidden.',
 			'social.feed.blockFailed' => 'Couldn\'t block. Please try again later.',
 			'social.feed.notPublicBadge' => 'Not public. Only you can see this post.',

@@ -4378,8 +4378,17 @@ class Translations$nutrition$data$summary$zh_CN {
 	/// zh-CN: '已记录目标的 ${percent}%，超出目标 ${amount} ${unit}。'
 	String excess({required Object percent, required Object amount, required Object unit}) => '已记录目标的 ${percent}%，超出目标 ${amount} ${unit}。';
 
-	/// zh-CN: '记录已达到目标的两倍或以上，请先检查单位和重复记录。'
-	String get unusual => '记录已达到目标的两倍或以上，请先检查单位和重复记录。';
+	/// zh-CN: '已达目标的两倍或以上，请核对是否重复记录，以及每份和每百克是否混用。'
+	String get unusualKcal => '已达目标的两倍或以上，请核对是否重复记录，以及每份和每百克是否混用。';
+
+	/// zh-CN: '已达目标的两倍或以上，请核对肉蛋奶和蛋白补充品的份量、单位及重复记录。'
+	String get unusualProtein => '已达目标的两倍或以上，请核对肉蛋奶和蛋白补充品的份量、单位及重复记录。';
+
+	/// zh-CN: '已达目标的两倍或以上，请核对主食的生熟重量、饮料份量及重复记录。'
+	String get unusualCarb => '已达目标的两倍或以上，请核对主食的生熟重量、饮料份量及重复记录。';
+
+	/// zh-CN: '已达目标的两倍或以上，请核对油、酱料和坚果的份量单位，避免与菜品重复计算。'
+	String get unusualFat => '已达目标的两倍或以上，请核对油、酱料和坚果的份量单位，避免与菜品重复计算。';
 
 	/// zh-CN: '这里只统计已记录的食物。今天尚未结束，当前进度不能说明全天摄入不足。'
 	String get progressAdvice => '这里只统计已记录的食物。今天尚未结束，当前进度不能说明全天摄入不足。';
@@ -5615,7 +5624,10 @@ extension on Translations {
 			'nutrition.data.summary.inProgress' => '今天还在记录中，以下是目前的进度',
 			'nutrition.data.summary.progressLabel' => '记录中',
 			'nutrition.data.summary.excess' => ({required Object percent, required Object amount, required Object unit}) => '已记录目标的 ${percent}%，超出目标 ${amount} ${unit}。',
-			'nutrition.data.summary.unusual' => '记录已达到目标的两倍或以上，请先检查单位和重复记录。',
+			'nutrition.data.summary.unusualKcal' => '已达目标的两倍或以上，请核对是否重复记录，以及每份和每百克是否混用。',
+			'nutrition.data.summary.unusualProtein' => '已达目标的两倍或以上，请核对肉蛋奶和蛋白补充品的份量、单位及重复记录。',
+			'nutrition.data.summary.unusualCarb' => '已达目标的两倍或以上，请核对主食的生熟重量、饮料份量及重复记录。',
+			'nutrition.data.summary.unusualFat' => '已达目标的两倍或以上，请核对油、酱料和坚果的份量单位，避免与菜品重复计算。',
 			'nutrition.data.summary.progressAdvice' => '这里只统计已记录的食物。今天尚未结束，当前进度不能说明全天摄入不足。',
 			'nutrition.data.summary.historyAdvice' => '该日记录低于当前参考范围。请先核对是否有漏记。',
 			'nutrition.data.summary.hasRed' => '部分记录偏离参考范围，请核对已记食物和份量',
@@ -6060,11 +6072,11 @@ extension on Translations {
 			'social.feed.deleteFailed' => '删除失败，请稍后重试',
 			'social.feed.myAnonymous' => '我 · 匿名发布',
 			'social.feed.refreshFailed' => '刷新失败，仍显示上次加载的内容',
+			_ => null,
+		} ?? switch (path) {
 			'social.feed.anonymousPoster' => '匿名伙伴',
 			'social.feed.block' => '屏蔽该用户',
 			'social.feed.blockConfirm' => '屏蔽后将不再看到 TA 发布的内容。可随时在「设置 - 已屏蔽用户」中解除。',
-			_ => null,
-		} ?? switch (path) {
 			'social.feed.blocked' => '已屏蔽，不再显示 TA 的内容',
 			'social.feed.blockFailed' => '屏蔽失败，请稍后重试',
 			'social.feed.notPublicBadge' => '内容未公开，仅自己可见',

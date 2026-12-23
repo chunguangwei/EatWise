@@ -142,22 +142,37 @@ void main() {
   });
 
   testWidgets('超过两倍目标显示实际差额与分项核对建议，整卡可点', (tester) async {
-    await seedToday(kcal: 4060, proteinG: 91, carbG: 907, fatG: 11);
+    await seedToday(kcal: 4060, proteinG: 250, carbG: 907, fatG: 134);
     await pumpPage(tester);
     expect(find.text('按已记录的食物和份量估算'), findsOneWidget);
-    for (final entry in {'kcal': '每份和每百克', 'carb': '生熟重量'}.entries) {
+    for (final entry in {
+      'kcal': '每份和每百克',
+      'carb': '生熟重量',
+      'protein': '蛋白补充品',
+      'fat': '酱料',
+    }.entries) {
       final zone = find.byKey(
         ValueKey<String>('signal.zone.NutrientType.${entry.key}'),
       );
       await tester.ensureVisible(zone);
       await tester.pumpAndSettle();
-      final title = find.text(entry.key == 'kcal' ? '热量' : '碳水').first;
+      final title = find
+          .text(
+            const {
+              'kcal': '热量',
+              'carb': '碳水',
+              'protein': '蛋白质',
+              'fat': '脂肪',
+            }[entry.key]!,
+          )
+          .first;
       await tester.ensureVisible(title);
       await tester.pumpAndSettle();
       await tester.tap(title);
       await tester.pumpAndSettle();
       expect(find.textContaining(entry.value), findsOneWidget);
       expect(find.textContaining('两倍或以上'), findsOneWidget);
+      expect(find.textContaining('明显高于参考范围'), findsNothing);
       if (entry.key == 'kcal') {
         expect(find.textContaining('203%，超出目标 2060 千卡'), findsOneWidget);
       }

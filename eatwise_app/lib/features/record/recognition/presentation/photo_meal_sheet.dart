@@ -108,6 +108,7 @@ final class _MealRow {
   Food? resolvedFood;
   var shouldContribute = false;
   var contributed = false;
+  final GlobalKey previewKey = GlobalKey();
   final TextEditingController gramsController;
 
   /// 克数整数化初值（200.0 → "200"，153.5 → "153.5"）。
@@ -196,20 +197,20 @@ class _PhotoMealConfirmSheetState extends ConsumerState<PhotoMealConfirmSheet> {
     super.dispose();
   }
 
-  /// 预览克数（非法输入暂回退模型估值）；保存前另行逐行校验，非法克数不入账。
-  double _effectiveGrams(_MealRow row) {
-    return parseFoodAmount(row.gramsController.text) ??
-        (isFoodAmountInRange(row.item.grams) ? row.item.grams : 0);
-  }
-
-  /// 行营养文本（按当前克数实时换算，US-3.1 口径）。
   String _nutritionText(RecordStrings s, _MealRow row) {
-    final ratio = _effectiveGrams(row) / 100;
-    final per100g = row.item.per100g;
-    final kcal = (per100g.kcal * ratio).round();
-    final protein = (per100g.proteinG * ratio).toStringAsFixed(1);
-    final carb = (per100g.carbG * ratio).toStringAsFixed(1);
-    final fat = (per100g.fatG * ratio).toStringAsFixed(1);
+    final amount = parseFoodAmount(row.gramsController.text);
+    if (amount == null) return s.amountInvalid;
+    final food = row.resolvedFood ?? row.item.food;
+    if (food == null && !isNutritionPer100gInRange(row.item.per100g)) {
+      return Translations.of(context).record.photo.nutritionInvalid;
+    }
+    final snapshot = food == null
+        ? row.item.per100g.scaledFrom100g(amount)
+        : NutritionSnapshot.forAmount(food, amount);
+    final kcal = formatEntryKcal(snapshot.kcal);
+    final protein = snapshot.proteinG.toStringAsFixed(1);
+    final carb = snapshot.carbG.toStringAsFixed(1);
+    final fat = snapshot.fatG.toStringAsFixed(1);
     return '${s.nutritionKcal} $kcal ${s.kcalUnit} · '
         '${s.nutritionProtein} $protein ${s.gramUnit} · '
         '${s.nutritionCarb} $carb ${s.gramUnit} · '
@@ -221,27 +222,24 @@ class _PhotoMealConfirmSheetState extends ConsumerState<PhotoMealConfirmSheet> {
   /// （乐观入账带「审核中」标记：approve 转正、reject 级联软删+同步清理，
   /// v1.12.0 既有链路）。离线/贡献失败不阻断入账（食物仍落个人库，
   /// 联网后 retryPending 上行）。成功行即移除，失败重试只处理剩余行。
-  void _rejectRow(String message) {
-    if (!mounted) return;
-    setState(() => _saving = false);
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text(message)));
+  void _revealInvalid(_MealRow row) {
+    final target = row.previewKey.currentContext;
+    if (target != null) {
+      unawaited(Scrollable.ensureVisible(target, alignment: .5));
+    }
   }
 
   Future<void> _logAll() async {
     if (_saving || _rows.isEmpty) return;
-    final s = RecordStrings.of(context);
-    final t = Translations.of(context);
     for (final row in _rows) {
       final grams = parseFoodAmount(row.gramsController.text);
       if (grams == null) {
-        _rejectRow(s.amountInvalid);
+        _revealInvalid(row);
         return;
       }
       if ((row.resolvedFood ?? row.item.food) == null &&
           !isNutritionPer100gInRange(row.item.per100g)) {
-        _rejectRow(t.record.photo.nutritionInvalid);
+        _revealInvalid(row);
         return;
       }
     }
@@ -523,6 +521,7 @@ class _PhotoMealConfirmSheetState extends ConsumerState<PhotoMealConfirmSheet> {
               Expanded(
                 child: Text(
                   _nutritionText(s, row),
+                  key: row.previewKey,
                   style: textStyles.textXs.copyWith(
                     color: colors.textSecondary,
                   ),

@@ -89,6 +89,7 @@ class _RecordPageState extends ConsumerState<RecordPage> {
   _Recent? _expiredConfirmation;
   final _drafts = <String, _Portion>{};
   MealType? _continueMeal;
+  String? _revealEntry;
   final _pending = <int>{};
   Future<void>? _tail;
   bool get _confirming => _pending.contains(_draftRevision);
@@ -160,7 +161,10 @@ class _RecordPageState extends ConsumerState<RecordPage> {
     _searchFocusNode.addListener(() {
       if (mounted) {
         setState(() {
-          if (!_searchFocusNode.hasFocus) _expiredConfirmation = null;
+          if (!_searchFocusNode.hasFocus) {
+            _expiredConfirmation = null;
+            _revealEntry = null;
+          }
         });
       }
     });
@@ -171,13 +175,14 @@ class _RecordPageState extends ConsumerState<RecordPage> {
       if (ref.read(recordComposingProvider) != composing) {
         ref.read(recordComposingProvider.notifier).state = composing;
       }
+      if (value.text.isNotEmpty) _revealEntry = null;
       _searchRevision++;
       setState(() {});
     });
     // T7 同步拒绝用户告警（v1.13.31）：服务端校验拒绝 → 本地记录被回滚
     // 删除，此前 _failures 流无监听=数据凭空消失无任何告知。批量节流：
     // 一次 syncNow 的成片回滚合并为一条 SnackBar（800ms 收集窗）。
-    _bindFailures(ref.read(recordRepositoryProvider));
+    _bindSyncFeedback(ref.read(recordRepositoryProvider));
     // 记录流程起点（§3.3 record_flow_start：进入记录页即触发一次）。
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _flowId ??= _analytics.startRecordFlow();
@@ -195,14 +200,28 @@ class _RecordPageState extends ConsumerState<RecordPage> {
 
   /// T7 同步拒绝事件订阅（批量节流告知用）。
   StreamSubscription<RecordSyncFailure>? _syncFailureSub;
+  StreamSubscription<void>? _recoverySub;
 
   Timer? _syncFailureTimer;
   int _syncFailureCount = 0;
 
-  void _bindFailures(RecordRepository repo) {
+  void _bindSyncFeedback(RecordRepository repo) {
     unawaited(_syncFailureSub?.cancel());
+    unawaited(_recoverySub?.cancel());
     _syncFailureTimer?.cancel();
     _syncFailureCount = 0;
+    _recoverySub = repo.recoveredUploads.listen((_) {
+      if (!mounted ||
+          _manualSyncBusy ||
+          _syncFailureCount > 0 ||
+          !identical(repo, ref.read(recordRepositoryProvider)) ||
+          !ref.read(healthAllowedProvider) ||
+          ModalRoute.of(context)?.isCurrent == false ||
+          !TickerMode.valuesOf(context).enabled) {
+        return;
+      }
+      _showFeedback(Translations.of(context).record.manualSync.success);
+    });
     _syncFailureSub = repo.failures.listen((_) {
       _syncFailureCount++;
       _syncFailureTimer?.cancel();
@@ -266,6 +285,7 @@ class _RecordPageState extends ConsumerState<RecordPage> {
     _feedbackTimer?.cancel();
     _syncFailureTimer?.cancel();
     unawaited(_syncFailureSub?.cancel());
+    unawaited(_recoverySub?.cancel());
     for (final item in _recent) {
       item.timer.cancel();
     }
@@ -513,6 +533,7 @@ class _RecordPageState extends ConsumerState<RecordPage> {
       _searchController.clear();
     }
     if (current && again && unchangedSearch) {
+      _revealEntry = entry.localId;
       final clearedRevision = _searchRevision;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (active() &&
@@ -695,11 +716,12 @@ class _RecordPageState extends ConsumerState<RecordPage> {
       _feedbackTimer?.cancel();
       _feedback = null;
       _manualSyncBusy = false;
-      _bindFailures(next);
+      _bindSyncFeedback(next);
       for (final item in _recent) {
         item.timer.cancel();
       }
       _recent.clear();
+      _revealEntry = null;
       _expiredConfirmation = null;
       _drafts.clear();
       _continueMeal = null;
@@ -1205,6 +1227,11 @@ class _RecordPageState extends ConsumerState<RecordPage> {
                                         onChanged: (id, grams) =>
                                             _entryChanged(owner, id, grams),
                                         entries: todayEntries,
+                                        revealId:
+                                            keyboardVisible &&
+                                                _searchFocusNode.hasFocus
+                                            ? _revealEntry
+                                            : null,
                                       );
                                     }
                                     if (foods.isEmpty) {
@@ -1866,6 +1893,15 @@ class _SelectedFoodCard extends ConsumerWidget {
                             overflow: TextOverflow.ellipsis,
                           ),
                         ),
+                        if (nutrition != null)
+                          Flexible(
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(
+                                '${formatEntryKcal(nutrition.kcal)} ${s.kcalUnit}',
+                              ),
+                            ),
+                          ),
                         PopupMenuButton<MealType>(
                           initialValue:
                               ref.watch(recordMealTypeProvider) ??
