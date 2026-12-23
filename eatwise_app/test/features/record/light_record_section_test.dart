@@ -70,7 +70,10 @@ void main() {
   final uid = StateProvider((ref) => 'anonymous');
   final granted = StateProvider((ref) => true);
   final fake = FakeHttpAdapter();
-  Future<void> pumpSection(WidgetTester tester) async {
+  Future<void> pumpSection(
+    WidgetTester tester, {
+    bool hideInLandscape = false,
+  }) async {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -90,7 +93,14 @@ void main() {
         child: TranslationProvider(
           child: MaterialApp(
             theme: AppTheme.light(),
-            home: const Scaffold(body: LightRecordSection()),
+            home: Scaffold(
+              body: Builder(
+                builder: (context) =>
+                    hideInLandscape && MediaQuery.sizeOf(context).height < 560
+                    ? const SizedBox.shrink()
+                    : const LightRecordSection(),
+              ),
+            ),
           ),
         ),
       ),
@@ -204,7 +214,7 @@ void main() {
   for (final revoke in [true, false]) {
     testWidgets('核对体重时撤权关闭弹窗或采用云端 revoke=$revoke', (tester) async {
       await LocaleSettings.setLocale(AppLocale.zhCn);
-      await pumpSection(tester);
+      await pumpSection(tester, hideInLandscape: true);
       final c = ProviderScope.containerOf(
         tester.element(find.byType(LightRecordSection)),
       );
@@ -239,10 +249,14 @@ void main() {
       expect(find.textContaining('体脂率  21.0%'), findsOneWidget);
       expect(find.textContaining('体脂率  未记录'), findsOneWidget);
       expect(find.textContaining('会清除原体脂率'), findsOneWidget);
+      tester.view.physicalSize = const Size(568, 320);
+      await tester.pumpAndSettle();
+      expect(find.byType(LightRecordSection), findsNothing);
+      expect(find.byType(AlertDialog), findsOneWidget);
       if (revoke) {
         c.read(granted.notifier).state = false;
       } else {
-        tester.view.physicalSize = const Size(568, 320);
+        tester.view.physicalSize = const Size(390, 844);
         await tester.pumpAndSettle();
         await tester.ensureVisible(find.text('采用云端记录'));
         await tester.pumpAndSettle();

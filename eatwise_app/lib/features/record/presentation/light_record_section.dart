@@ -253,20 +253,27 @@ class _WeightCardState extends ConsumerState<_WeightCard> {
   bool _retrying = false;
   Future<void> _review(MapEntry<String, WeightLogEntry> item) async {
     if (_retrying) return;
-    final store = ref.read(weightLogStoreProvider);
-    final epoch = ref.read(tokenStoreProvider).sessionEpoch;
+    // The record page removes its card in landscape. The root route owns
+    // the review and may outlive that card, but never the account session.
+    final host = Navigator.of(context, rootNavigator: true).context;
+    final scope = ProviderScope.containerOf(host, listen: false);
+    final store = scope.read(weightLogStoreProvider);
+    final epoch = scope.read(tokenStoreProvider).sessionEpoch;
     bool active() =>
-        mounted &&
-        ref.read(healthAllowedProvider) &&
-        identical(store, ref.read(weightLogStoreProvider)) &&
-        ref.read(tokenStoreProvider).sessionEpoch == epoch;
+        scope.read(healthAllowedProvider) &&
+        identical(store, scope.read(weightLogStoreProvider)) &&
+        scope.read(tokenStoreProvider).sessionEpoch == epoch;
     final s = RecordStrings.of(context);
     setState(() => _retrying = true);
     try {
-      final cloud = await ref
+      final cloud = await scope
           .read(weightLogSyncProvider)
           .latest(store, item.key);
-      if (!mounted || !active() || !TickerMode.valuesOf(context).enabled) {
+      if (!host.mounted ||
+          !active() ||
+          (mounted &&
+              (!TickerMode.valuesOf(context).enabled ||
+                  ModalRoute.of(context)?.isCurrent == false))) {
         return;
       }
       Widget comparison(String source, WeightLogEntry? row) {
@@ -276,7 +283,7 @@ class _WeightCardState extends ConsumerState<_WeightCard> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(source, style: Theme.of(context).textTheme.titleSmall),
+              Text(source, style: Theme.of(host).textTheme.titleSmall),
               if (row == null || row.deleted)
                 Text(s.noWeight)
               else ...[
@@ -293,7 +300,7 @@ class _WeightCardState extends ConsumerState<_WeightCard> {
       }
 
       final local = await showDialog<bool>(
-        context: context,
+        context: host,
         builder: (ctx) => Consumer(
           builder: (ctx, r, _) {
             final route = ModalRoute.of(ctx);
@@ -353,25 +360,25 @@ class _WeightCardState extends ConsumerState<_WeightCard> {
           },
         ),
       );
-      if (local == null || !active()) return;
+      if (local == null || !host.mounted || !active()) return;
       final ok = await store.resolve(
         item.key,
         item.value,
         cloud,
         useLocal: local,
       );
-      if (!mounted || !active()) return;
+      if (!host.mounted || !active()) return;
       if (!ok) {
         ScaffoldMessenger.of(
-          context,
+          host,
         ).showSnackBar(SnackBar(content: Text(s.weightChanged)));
         return;
       }
-      if (local) unawaited(ref.read(recordSyncEngineProvider).syncNow());
+      if (local) unawaited(scope.read(recordSyncEngineProvider).syncNow());
     } on Object {
-      if (mounted && active()) {
+      if (host.mounted && active()) {
         ScaffoldMessenger.of(
-          context,
+          host,
         ).showSnackBar(SnackBar(content: Text(s.checkFailed)));
       }
     } finally {
