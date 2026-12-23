@@ -161,6 +161,7 @@ class _FoodDetailSheetState extends ConsumerState<FoodDetailSheet> {
     // 份量必填引导（走查「不知道下一步干嘛」）：空/非法份量 → 确认禁用 +
     // 行内提示，替代「按钮看似可点、点了才报错」的截停链。
     final amountValid = preview != null;
+    final invalidAmount = !amountValid && _amountController.text.isNotEmpty;
     final inset = MediaQuery.viewInsetsOf(context).bottom;
     final size = MediaQuery.sizeOf(context);
     final visibleHeight = size.height - inset;
@@ -351,7 +352,9 @@ class _FoodDetailSheetState extends ConsumerState<FoodDetailSheet> {
                     textBaseline: TextBaseline.alphabetic,
                     children: <Widget>[
                       Text(
-                        preview == null
+                        invalidAmount
+                            ? '—'
+                            : preview == null
                             ? '${food.kcalPer100g.round()}'
                             : formatEntryKcal(preview.kcal),
                         // v1.16.0 大数字三级收敛：textTimer(48) 删除，
@@ -368,7 +371,9 @@ class _FoodDetailSheetState extends ConsumerState<FoodDetailSheet> {
                           fit: BoxFit.scaleDown,
                           alignment: Alignment.centerLeft,
                           child: Text(
-                            preview != null
+                            invalidAmount
+                                ? s.kcalUnit
+                                : preview != null
                                 ? t.record.foodDetail.portionEnergy(
                                     amount: formatEntryGrams(amount!),
                                   )

@@ -79,6 +79,9 @@ class PortionActions extends StatelessWidget {
                   child: OutlinedButton(
                     style: OutlinedButton.styleFrom(
                       foregroundColor: colors.actionPrimary,
+                      disabledForegroundColor: colors.textSecondary,
+                      disabledBackgroundColor: colors.fillSubtle,
+                      side: onAnother == null ? BorderSide.none : null,
                       minimumSize: const Size(0, AppSpacing.s12),
                       padding: const EdgeInsets.symmetric(
                         horizontal: AppSpacing.s2,
@@ -94,6 +97,9 @@ class PortionActions extends StatelessWidget {
                 tooltip: label,
                 style: IconButton.styleFrom(
                   foregroundColor: colors.actionPrimary,
+                  disabledForegroundColor: colors.textSecondary,
+                  disabledBackgroundColor: colors.fillSubtle,
+                  side: onAnother == null ? BorderSide.none : null,
                   minimumSize: const Size.square(AppSpacing.s12),
                 ),
                 onPressed: onAnother,
