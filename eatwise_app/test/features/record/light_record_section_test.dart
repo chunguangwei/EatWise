@@ -70,7 +70,10 @@ void main() {
   final uid = StateProvider((ref) => 'anonymous');
   final granted = StateProvider((ref) => true);
   final fake = FakeHttpAdapter();
-  Future<void> pumpSection(WidgetTester tester) async {
+  Future<void> pumpSection(
+    WidgetTester tester, {
+    bool hideInLandscape = false,
+  }) async {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -90,7 +93,14 @@ void main() {
         child: TranslationProvider(
           child: MaterialApp(
             theme: AppTheme.light(),
-            home: const Scaffold(body: LightRecordSection()),
+            home: Scaffold(
+              body: Builder(
+                builder: (context) =>
+                    hideInLandscape && MediaQuery.sizeOf(context).height < 560
+                    ? const SizedBox.shrink()
+                    : const LightRecordSection(),
+              ),
+            ),
           ),
         ),
       ),
@@ -139,6 +149,24 @@ void main() {
     });
   }
 
+  testWidgets('已有体重切换斤后直接确认，不更换请求键或提示新增', (tester) async {
+    await LocaleSettings.setLocale(AppLocale.zhCn);
+    final day = todayKey();
+    await weightStore.save(day, 65.5, bodyFatPct: 21);
+    final key = weightStore.entryForDay(day)!.clientRequestId;
+    await pumpSection(tester);
+    await tester.tap(find.text('体重'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('斤'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('确认记录'));
+    await tester.pumpAndSettle();
+    expect(find.byType(Dialog), findsNothing);
+    expect(weightStore.entryForDay(day)!.clientRequestId, key);
+    expect(find.byType(SnackBar), findsNothing);
+    await settleUi(tester);
+  });
+
   testWidgets('横屏数字键盘可进入体脂率并收键盘', (tester) async {
     await LocaleSettings.setLocale(AppLocale.zhCn);
     await pumpSection(tester);
@@ -148,6 +176,12 @@ void main() {
     tester.view.physicalSize = const Size(844, 390);
     tester.view.viewInsets = const FakeViewPadding(bottom: 240);
     await tester.pumpAndSettle();
+    expect(find.byTooltip('收起键盘').hitTestable(), findsOneWidget);
+    expect(find.text('确认记录').hitTestable(), findsOneWidget);
+    expect(
+      tester.getBottomRight(find.byType(FilledButton).last).dy,
+      lessThanOrEqualTo(150),
+    );
     await tester.tap(find.byKey(const ValueKey('weight.compactUnit')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('斤').last);
@@ -180,7 +214,7 @@ void main() {
   for (final revoke in [true, false]) {
     testWidgets('核对体重时撤权关闭弹窗或采用云端 revoke=$revoke', (tester) async {
       await LocaleSettings.setLocale(AppLocale.zhCn);
-      await pumpSection(tester);
+      await pumpSection(tester, hideInLandscape: true);
       final c = ProviderScope.containerOf(
         tester.element(find.byType(LightRecordSection)),
       );
@@ -188,7 +222,7 @@ void main() {
       await tester.pumpAndSettle();
       final store = c.read(weightLogStoreProvider);
       final day = todayKey();
-      await store.save(day, 65);
+      await store.save(day, 65, bodyFatPct: 21);
       await store.flagConflict(day, store.entryForDay(day)!.clientRequestId);
       fake.stub(
         '/weight-logs',
@@ -212,9 +246,20 @@ void main() {
       await tester.tap(find.text('核对体重'));
       await tester.pumpAndSettle();
       expect(find.textContaining('71.0'), findsOneWidget);
+      expect(find.textContaining('体脂率  21.0%'), findsOneWidget);
+      expect(find.textContaining('体脂率  未记录'), findsOneWidget);
+      expect(find.textContaining('会清除原体脂率'), findsOneWidget);
+      tester.view.physicalSize = const Size(568, 320);
+      await tester.pumpAndSettle();
+      expect(find.byType(LightRecordSection), findsNothing);
+      expect(find.byType(AlertDialog), findsOneWidget);
       if (revoke) {
         c.read(granted.notifier).state = false;
       } else {
+        tester.view.physicalSize = const Size(390, 844);
+        await tester.pumpAndSettle();
+        await tester.ensureVisible(find.text('采用云端记录'));
+        await tester.pumpAndSettle();
         await tester.tap(find.text('采用云端记录'));
       }
       await tester.pumpAndSettle();

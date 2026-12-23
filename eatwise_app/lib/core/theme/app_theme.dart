@@ -36,6 +36,9 @@ abstract final class AppTheme {
     AppShadows shadows,
     Brightness brightness,
   ) {
+    final error = brightness == Brightness.light
+        ? const Color(0xFFB42332)
+        : colors.signalRed;
     final textStyles = AppTextStyles.standard;
     const radii = AppRadii.standard;
     final buttonTextStyle = textStyles.textBase.copyWith(
@@ -51,8 +54,8 @@ abstract final class AppTheme {
         onPrimary: colors.onActionPrimary,
         secondary: colors.brandAccent,
         onSecondary: readableForeground(colors.brandAccent),
-        error: colors.signalRed,
-        onError: readableForeground(colors.signalRed),
+        error: error,
+        onError: readableForeground(error),
         surface: colors.bgSecondary,
         onSurface: colors.textPrimary,
       ),

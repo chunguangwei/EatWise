@@ -22,6 +22,64 @@ void main() {
   });
 
   const day157 = '2026-12-22';
+  test('相同测量不改变离线、已同步或冲突状态，删除后可重新记录', () async {
+    await store.save(day157, 65, bodyFatPct: 21);
+    final key = store.entryForDay(day157)!.clientRequestId;
+    await store.save(day157, 65, bodyFatPct: 21);
+    expect(store.entryForDay(day157)!.clientRequestId, key);
+    await store.markSynced(day157, key, serverId: 'w', version: 2);
+    await store.save(day157, 65, bodyFatPct: 21);
+    expect(store.hasPending, isFalse);
+    expect(store.entryForDay(day157)!.version, 2);
+    await store.remove(day157);
+    await store.save(day157, 65, bodyFatPct: 21);
+    final recreated = store.entryForDay(day157)!;
+    expect(recreated.deleted, isFalse);
+    expect(recreated.clientRequestId, isNot(key));
+    await store.flagConflict(day157, recreated.clientRequestId);
+    await store.save(day157, 65, bodyFatPct: 21);
+    expect(
+      store.conflicts().single.value.clientRequestId,
+      recreated.clientRequestId,
+    );
+    await store.save(day157, 65);
+    expect(store.entryForDay(day157)!.bodyFatPct, isNull);
+    expect(
+      store.entryForDay(day157)!.clientRequestId,
+      isNot(recreated.clientRequestId),
+    );
+  });
+  test('已同步的原值确认只下拉另一端的更新', () async {
+    await store.save(day157, 65);
+    await store.markSynced(
+      day157,
+      store.entryForDay(day157)!.clientRequestId,
+      serverId: 'w',
+      version: 1,
+    );
+    await store.save(day157, 65);
+    adapter.stub(
+      '/weight-logs',
+      StubResponse.json(
+        200,
+        StubResponse.envelope({
+          'logs': [
+            {
+              'id': 'w',
+              'date': day157,
+              'weightKg': 72,
+              'version': 2,
+              'updatedAt': '2026-12-22T10:00:00Z',
+            },
+          ],
+        }),
+      ),
+    );
+    await sync.sync(store);
+    expect(adapter.requests.single.method, 'GET');
+    expect(store.entryForDay(day157)!.kg, 72);
+    expect(store.conflicts(), isEmpty);
+  });
   test('批次中途撤回不再发第二条，也不确认撤回后的回执', () async {
     await store.save(day157, 65);
     await store.save('2026-12-21', 66);

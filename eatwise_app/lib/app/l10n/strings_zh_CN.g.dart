@@ -1497,6 +1497,15 @@ class Translations$record$weight$zh_CN {
 	/// zh-CN: '斤'
 	String get unitJin => '斤';
 
+	/// zh-CN: '体脂率'
+	String get fatTitle => '体脂率';
+
+	/// zh-CN: '未记录'
+	String get missingFat => '未记录';
+
+	/// zh-CN: '体重和体脂率将一起替换。选择未记录体脂率的一方会清除原体脂率。'
+	String get replaceBoth => '体重和体脂率将一起替换。选择未记录体脂率的一方会清除原体脂率。';
+
 	/// zh-CN: '体脂率（%，可不填）'
 	String get bodyFatLabel => '体脂率（%，可不填）';
 
@@ -5338,6 +5347,9 @@ extension on Translations {
 			'record.weight.invalidJin' => '请输入 40 到 600 之间的数（斤）',
 			'record.weight.unitKg' => '千克',
 			'record.weight.unitJin' => '斤',
+			'record.weight.fatTitle' => '体脂率',
+			'record.weight.missingFat' => '未记录',
+			'record.weight.replaceBoth' => '体重和体脂率将一起替换。选择未记录体脂率的一方会清除原体脂率。',
 			'record.weight.bodyFatLabel' => '体脂率（%，可不填）',
 			'record.weight.bodyFatInvalid' => '体脂率需在 1–70% 之间',
 			'record.weight.localWeight' => '仅本机',
@@ -5498,11 +5510,11 @@ extension on Translations {
 			'fasting.home.metricSteps' => '今日步数',
 			'fasting.home.metricLeft' => ({required Object kcal}) => '还可吃 ${kcal} 千卡',
 			'fasting.home.metricOver' => ({required Object kcal}) => '已超 ${kcal} 千卡',
+			_ => null,
+		} ?? switch (path) {
 			'fasting.home.metricBurnHint' => '系统活动 + 手动运动合计',
 			'fasting.home.metricWaterGoal' => ({required Object ml}) => '目标 ${ml} ml',
 			'fasting.home.planProgress' => ({required Object week, required Object lost, required Object goal}) => '第 ${week} 周 · 已减 ${lost} kg / 目标 ${goal} kg',
-			_ => null,
-		} ?? switch (path) {
 			'fasting.home.planProgressBehind' => ({required Object week, required Object gap}) => '第 ${week} 周 · 距目标还差 ${gap} kg',
 			'fasting.home.greeting.morning' => '早上好',
 			'fasting.home.greeting.noon' => '中午好',
@@ -6012,11 +6024,11 @@ extension on Translations {
 			'social.blockedUsers.unblockFailed' => '操作失败，请稍后重试',
 			'social.blockedUsers.loadError' => '列表加载失败，请稍后重试',
 			'social.compose.title' => '发布打卡',
+			_ => null,
+		} ?? switch (path) {
 			'social.compose.hint' => '记录这一刻的坚持…',
 			'social.compose.charCount' => ({required Object n}) => '${n}/500',
 			'social.compose.addPhoto' => '添加图片',
-			_ => null,
-		} ?? switch (path) {
 			'social.compose.removePhoto' => '移除图片',
 			'social.compose.photoUploading' => '图片上传中…',
 			'social.compose.photoUploadFailed' => '图片上传失败',
