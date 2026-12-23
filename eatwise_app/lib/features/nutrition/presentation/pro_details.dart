@@ -7,6 +7,7 @@ import 'package:eatwise/core/theme/app_spacing.dart';
 import 'package:eatwise/core/theme/app_text_styles.dart';
 import 'package:eatwise/core/widgets/glass.dart';
 import 'package:eatwise/features/fasting/domain/daily_nutrition.dart';
+import 'package:eatwise/features/fasting/domain/nutrient_value.dart';
 import 'package:eatwise/features/fasting/domain/nutrition_goal.dart';
 import 'package:eatwise/features/fasting/domain/nutrition_types.dart';
 import 'package:flutter/material.dart';
@@ -211,7 +212,7 @@ class _DetailsTable extends StatelessWidget {
       cells: <String>[
         name,
         target.toStringAsFixed(0),
-        actual.toStringAsFixed(0),
+        formatNutrientValue(actual),
         '${percent.toStringAsFixed(0)}%',
         rda[n]!.toStringAsFixed(0),
       ],

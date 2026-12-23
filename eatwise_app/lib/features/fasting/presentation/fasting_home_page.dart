@@ -19,6 +19,7 @@ import 'package:eatwise/features/fasting/domain/fasting_clock.dart';
 import 'package:eatwise/features/fasting/domain/fasting_engine.dart';
 import 'package:eatwise/features/fasting/domain/fasting_plan.dart';
 import 'package:eatwise/features/fasting/domain/fasting_types.dart';
+import 'package:eatwise/features/fasting/domain/nutrient_value.dart';
 import 'package:eatwise/features/fasting/presentation/fasting_celebration.dart';
 import 'package:eatwise/features/fasting/presentation/fasting_ring.dart';
 import 'package:eatwise/features/fasting/presentation/fasting_timer_controller.dart';
@@ -1010,7 +1011,7 @@ class _HomeGaugeSection extends ConsumerWidget {
             GaugeLegendItem(
               color: colors.gaugeRed,
               label: gauge.kcal,
-              value: (intake?.kcal ?? 0).toStringAsFixed(0),
+              value: formatNutrientValue(intake?.kcal ?? 0),
               goal: gauge.kcalGoal(kcal: goal.targetKcal.toStringAsFixed(0)),
             ),
             GaugeLegendItem(

@@ -1,5 +1,6 @@
 import 'package:eatwise/core/storage/database.dart';
 import 'package:eatwise/core/storage/tables.dart';
+import 'package:eatwise/features/fasting/domain/nutrient_value.dart';
 
 /// Match CreateEntryDto / SyncPayloadDto: reject invalid values before preview
 /// or local persistence, instead of accepting records the server will reject.
@@ -11,8 +12,11 @@ double? parseFoodAmount(String text) {
   return amount != null && isFoodAmountInRange(amount) ? amount : null;
 }
 
-String formatEntryKcal(double kcal) => ((kcal * 10).round() / 10)
-    .toStringAsFixed((kcal * 10).round() % 10 == 0 ? 0 : 1);
+String formatEntryGrams(double grams) => grams == grams.truncateToDouble()
+    ? grams.toInt().toString()
+    : grams.toString();
+
+String formatEntryKcal(double kcal) => formatNutrientValue(kcal);
 
 /// 营养快照（按份量换算后随 FoodEntry 落库，PRD 第五章「营养快照」；
 /// §3.2 不仲裁——由 foodId + amount 重新换算生成）。

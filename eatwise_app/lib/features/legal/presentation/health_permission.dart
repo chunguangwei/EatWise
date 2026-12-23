@@ -8,21 +8,32 @@ class HealthPermission extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = Translations.of(context);
-    return ListView(
-      padding: const EdgeInsets.all(24),
+    return Column(
       children: [
-        Text(
-          t.legal.consent.healthTitle,
-          style: Theme.of(context).textTheme.titleMedium,
+        Expanded(
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(24, 20, 24, 12),
+            children: [
+              Text(
+                t.legal.consent.healthTitle,
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+              const SizedBox(height: 12),
+              Text(t.legal.consent.healthBody),
+            ],
+          ),
         ),
-        const SizedBox(height: 12),
-        Text(t.legal.consent.healthBody),
-        const SizedBox(height: 24),
-        FilledButton(
-          onPressed: () => ref
-              .read(privacyConsentControllerProvider.notifier)
-              .setHealthDataGranted(true),
-          child: Text(t.settings.privacy.allowHealth),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(24, 8, 24, 12),
+          child: SizedBox(
+            width: double.infinity,
+            child: FilledButton(
+              onPressed: () => ref
+                  .read(privacyConsentControllerProvider.notifier)
+                  .setHealthDataGranted(true),
+              child: Text(t.settings.privacy.allowHealth),
+            ),
+          ),
         ),
       ],
     );

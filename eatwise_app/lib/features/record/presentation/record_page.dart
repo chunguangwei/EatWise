@@ -177,14 +177,7 @@ class _RecordPageState extends ConsumerState<RecordPage> {
     // T7 同步拒绝用户告警（v1.13.31）：服务端校验拒绝 → 本地记录被回滚
     // 删除，此前 _failures 流无监听=数据凭空消失无任何告知。批量节流：
     // 一次 syncNow 的成片回滚合并为一条 SnackBar（800ms 收集窗）。
-    _syncFailureSub = ref.read(recordRepositoryProvider).failures.listen((_) {
-      _syncFailureCount++;
-      _syncFailureTimer?.cancel();
-      _syncFailureTimer = Timer(
-        const Duration(milliseconds: 800),
-        _flushSyncFailureNotice,
-      );
-    });
+    _bindFailures(ref.read(recordRepositoryProvider));
     // 记录流程起点（§3.3 record_flow_start：进入记录页即触发一次）。
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _flowId ??= _analytics.startRecordFlow();
@@ -206,16 +199,26 @@ class _RecordPageState extends ConsumerState<RecordPage> {
   Timer? _syncFailureTimer;
   int _syncFailureCount = 0;
 
+  void _bindFailures(RecordRepository repo) {
+    unawaited(_syncFailureSub?.cancel());
+    _syncFailureTimer?.cancel();
+    _syncFailureCount = 0;
+    _syncFailureSub = repo.failures.listen((_) {
+      _syncFailureCount++;
+      _syncFailureTimer?.cancel();
+      _syncFailureTimer = Timer(
+        const Duration(milliseconds: 800),
+        _flushSyncFailureNotice,
+      );
+    });
+  }
+
   void _flushSyncFailureNotice() {
     if (!mounted || _syncFailureCount == 0) return;
     final count = _syncFailureCount;
     _syncFailureCount = 0;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          Translations.of(context).record.syncRejectedBatch(count: count),
-        ),
-      ),
+    _showFeedback(
+      Translations.of(context).record.syncRejectedBatch(count: count),
     );
   }
 
@@ -260,6 +263,7 @@ class _RecordPageState extends ConsumerState<RecordPage> {
       );
       _analytics.endRecordFlow(flowId);
     }
+    _feedbackTimer?.cancel();
     _syncFailureTimer?.cancel();
     unawaited(_syncFailureSub?.cancel());
     for (final item in _recent) {
@@ -377,7 +381,9 @@ class _RecordPageState extends ConsumerState<RecordPage> {
     item.timer.cancel();
     if (mounted) {
       setState(() {
-        if (_recent.remove(item) &&
+        final before = _recent.length;
+        _recent.removeWhere((row) => row.id == item.id);
+        if (before != _recent.length &&
             expired &&
             _recent.isEmpty &&
             _searchFocusNode.hasFocus) {
@@ -519,18 +525,44 @@ class _RecordPageState extends ConsumerState<RecordPage> {
       });
     }
     if (previous == null) messenger.hideCurrentSnackBar();
-    late final _Recent item;
-    item = (
+    final _Recent item = (
       food: food,
       amount: amountText,
       id: entry.localId,
       savedAt: DateTime.now().millisecondsSinceEpoch,
-      timer: Timer(repo.undoWindow, () => _dismissUndo(item, expired: true)),
+      timer: Timer(repo.undoWindow, () {
+        final i = _recent.indexWhere((row) => row.id == entry.localId);
+        if (i >= 0) _dismissUndo(_recent[i], expired: true);
+      }),
     );
     setState(() {
       _expiredConfirmation = null;
       _recent.add(item);
     });
+  }
+
+  void _entryChanged(RecordRepository owner, String id, double? grams) {
+    if (!mounted || !identical(owner, ref.read(recordRepositoryProvider))) {
+      return;
+    }
+    final index = _recent.indexWhere((item) => item.id == id);
+    if (index >= 0) {
+      final item = _recent[index];
+      if (grams == null) {
+        _dismissUndo(item);
+      } else {
+        _recent[index] = (
+          id: id,
+          amount: formatEntryGrams(grams),
+          food: item.food,
+          timer: item.timer,
+          savedAt: item.savedAt,
+        );
+      }
+    }
+    if (_expiredConfirmation?.id == id) _expiredConfirmation = null;
+    final labels = Translations.of(context).record.today;
+    _showFeedback(grams == null ? labels.deleted : labels.edited);
   }
 
   String _label(_Recent item) {
@@ -603,29 +635,42 @@ class _RecordPageState extends ConsumerState<RecordPage> {
         'after_ms': DateTime.now().millisecondsSinceEpoch - item.savedAt,
       },
     );
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text(s.toastUndone)));
+    _showFeedback(s.toastUndone);
   }
 
   bool _manualSyncBusy = false;
+  Timer? _feedbackTimer;
+  String? _feedback;
+
+  void _showFeedback(String message) {
+    _feedbackTimer?.cancel();
+    setState(() => _feedback = message);
+    _feedbackTimer = Timer(const Duration(seconds: 5), () {
+      if (mounted) setState(() => _feedback = null);
+    });
+  }
 
   Future<void> _retryPending() async {
     if (_manualSyncBusy) return;
     final repository = ref.read(recordRepositoryProvider);
     final route = ModalRoute.of(context);
     final action = ref.read(recordManualSyncProvider);
-    setState(() => _manualSyncBusy = true);
+    setState(() {
+      _feedback = null;
+      _manualSyncBusy = true;
+    });
     PendingSyncResult result;
     try {
       result = await action();
     } on Object {
       result = PendingSyncResult.failed;
     }
-    if (!mounted) return;
+    if (!mounted ||
+        !identical(repository, ref.read(recordRepositoryProvider))) {
+      return;
+    }
     setState(() => _manualSyncBusy = false);
     if (result == PendingSyncResult.cancelled ||
-        !identical(repository, ref.read(recordRepositoryProvider)) ||
         route?.isCurrent == false ||
         !TickerMode.valuesOf(context).enabled) {
       return;
@@ -641,14 +686,16 @@ class _RecordPageState extends ConsumerState<RecordPage> {
       PendingSyncResult.rejected => s.rejected,
       PendingSyncResult.failed || PendingSyncResult.cancelled => s.failed,
     };
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text(message)));
+    _showFeedback(message);
   }
 
   @override
   Widget build(BuildContext context) {
     ref.listen(recordRepositoryProvider, (_, next) {
+      _feedbackTimer?.cancel();
+      _feedback = null;
+      _manualSyncBusy = false;
+      _bindFailures(next);
       for (final item in _recent) {
         item.timer.cancel();
       }
@@ -750,6 +797,8 @@ class _RecordPageState extends ConsumerState<RecordPage> {
                 latest != null &&
                 (!keyboardVisible ||
                     constraints.maxHeight >= 250 && selected == null);
+            final compactUndo = !undoVisible && _recent.isNotEmpty && !tight;
+            final showFeedback = !keyboardVisible && _feedback != null;
             final shortLog = undoVisible && constraints.maxHeight < 530;
             final compactInput =
                 keyboardVisible &&
@@ -784,7 +833,9 @@ class _RecordPageState extends ConsumerState<RecordPage> {
                       : 252.0)
                 : shortLog
                 ? 310.0
-                : (pendingCount > 0 ? 480.0 : 380.0) + (undoVisible ? 56 : 0);
+                : (pendingCount > 0 ? 480.0 : 380.0) +
+                      (undoVisible ? 56 : 0) +
+                      (showFeedback ? 72 : 0);
             return SingleChildScrollView(
               primary: false,
               child: SizedBox(
@@ -840,21 +891,40 @@ class _RecordPageState extends ConsumerState<RecordPage> {
                                       )
                                     : const Icon(Icons.search),
                                 // 一键清空（走查 B-4）：输入非空时出现。
-                                suffixIcon: _searchController.text.isEmpty
+                                suffixIcon:
+                                    !compactUndo &&
+                                        _searchController.text.isEmpty
                                     ? null
-                                    : IconButton(
-                                        icon: const Icon(Icons.close),
-                                        tooltip: s.searchClear,
-                                        onPressed: () {
-                                          _searchController.clear();
-                                          ref
-                                                  .read(
-                                                    recordSearchQueryProvider
-                                                        .notifier,
-                                                  )
-                                                  .state =
-                                              '';
-                                        },
+                                    : Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          if (compactUndo)
+                                            IconButton(
+                                              tooltip: s.toastUndo,
+                                              icon: const Icon(
+                                                Icons.undo_rounded,
+                                              ),
+                                              onPressed: () =>
+                                                  _recent.length > 1
+                                                  ? _pickUndo()
+                                                  : _undo(latest!),
+                                            ),
+                                          if (_searchController.text.isNotEmpty)
+                                            IconButton(
+                                              icon: const Icon(Icons.close),
+                                              tooltip: s.searchClear,
+                                              onPressed: () {
+                                                _searchController.clear();
+                                                ref
+                                                        .read(
+                                                          recordSearchQueryProvider
+                                                              .notifier,
+                                                        )
+                                                        .state =
+                                                    '';
+                                              },
+                                            ),
+                                        ],
                                       ),
                                 filled: true,
                                 fillColor: colors.bgSecondary,
@@ -876,6 +946,22 @@ class _RecordPageState extends ConsumerState<RecordPage> {
                       ),
                     ),
                     SizedBox(height: tight ? 0 : AppSpacing.s2),
+                    if (showFeedback)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 4,
+                        ),
+                        child: Semantics(
+                          liveRegion: true,
+                          child: Text(
+                            _feedback!,
+                            style: textStyles.textSm.copyWith(
+                              color: colors.textPrimary,
+                            ),
+                          ),
+                        ),
+                      ),
                     if (undoVisible)
                       Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -947,6 +1033,7 @@ class _RecordPageState extends ConsumerState<RecordPage> {
                               onTap: !allowed
                                   ? () => showModalBottomSheet<void>(
                                       useRootNavigator: true,
+                                      isScrollControlled: true,
                                       useSafeArea: true,
                                       context: context,
                                       builder: (context) => Consumer(
@@ -963,8 +1050,11 @@ class _RecordPageState extends ConsumerState<RecordPage> {
                                               Navigator.pop(context);
                                             }
                                           });
-                                          return const SafeArea(
-                                            child: HealthPermission(),
+                                          return const FractionallySizedBox(
+                                            heightFactor: .88,
+                                            child: SafeArea(
+                                              child: HealthPermission(),
+                                            ),
                                           );
                                         },
                                       ),
@@ -1108,7 +1198,12 @@ class _RecordPageState extends ConsumerState<RecordPage> {
                                     if (queryEmpty &&
                                         todayEntries.isNotEmpty &&
                                         !(sideBySide && selected != null)) {
+                                      final owner = ref.read(
+                                        recordRepositoryProvider,
+                                      );
                                       return TodayMealList(
+                                        onChanged: (id, grams) =>
+                                            _entryChanged(owner, id, grams),
                                         entries: todayEntries,
                                       );
                                     }
@@ -1374,7 +1469,7 @@ class _RecordPageState extends ConsumerState<RecordPage> {
                             children: <Widget>[
                               Text(
                                 '${s.loggedToday(today.entryCount)} · '
-                                '${s.todayKcal(today.kcal.round())}',
+                                '${s.todayKcal(formatEntryKcal(today.kcal))}',
                                 style: textStyles.textSm.copyWith(
                                   color: colors.textSecondary,
                                 ),

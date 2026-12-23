@@ -46,10 +46,9 @@ String _kcal(
   return switch (z) {
     SignalSubZone.green => a.kcal.green,
     SignalSubZone.yellowLow => a.kcal.yellowLow(meal_action: meal),
-    SignalSubZone.yellowHigh => a.kcal.yellowHigh(meal_action: meal),
+    SignalSubZone.yellowHigh => a.kcal.yellowHigh,
     SignalSubZone.redLow => a.kcal.redLow(meal_action: meal),
-    SignalSubZone.redHigh ||
-    SignalSubZone.redOver => a.kcal.redHigh(meal_action: meal),
+    SignalSubZone.redHigh || SignalSubZone.redOver => a.kcal.redHigh,
   };
 }
 
@@ -66,8 +65,7 @@ String _protein(
     // 蛋白质无黄-高区（D-05）；防御映射到 green 文案，不可达。
     SignalSubZone.yellowHigh => a.protein.green,
     SignalSubZone.redLow => a.protein.redLow(meal_action: meal),
-    SignalSubZone.redHigh ||
-    SignalSubZone.redOver => a.protein.redHigh(meal_action: meal),
+    SignalSubZone.redHigh || SignalSubZone.redOver => a.protein.redHigh,
   };
 }
 
@@ -81,10 +79,9 @@ String _carb(
   return switch (z) {
     SignalSubZone.green => a.carb.green,
     SignalSubZone.yellowLow => a.carb.yellowLow(meal_action: meal),
-    SignalSubZone.yellowHigh => a.carb.yellowHigh(meal_action: meal),
+    SignalSubZone.yellowHigh => a.carb.yellowHigh,
     SignalSubZone.redLow => a.carb.redLow(meal_action: meal),
-    SignalSubZone.redHigh ||
-    SignalSubZone.redOver => a.carb.redHigh(meal_action: meal),
+    SignalSubZone.redHigh || SignalSubZone.redOver => a.carb.redHigh,
   };
 }
 
@@ -98,9 +95,8 @@ String _fat(
   return switch (z) {
     SignalSubZone.green => a.fat.green,
     SignalSubZone.yellowLow => a.fat.yellowLow(meal_action: meal),
-    SignalSubZone.yellowHigh => a.fat.yellowHigh(meal_action: meal),
+    SignalSubZone.yellowHigh => a.fat.yellowHigh,
     SignalSubZone.redLow => a.fat.redLow(meal_action: meal),
-    SignalSubZone.redHigh ||
-    SignalSubZone.redOver => a.fat.redHigh(meal_action: meal),
+    SignalSubZone.redHigh || SignalSubZone.redOver => a.fat.redHigh,
   };
 }

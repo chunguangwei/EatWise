@@ -23,10 +23,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 ///（跨端下行数据无本地 mealType，见 displayMealType）。
 /// 在记录页搜索框为空且有今日记录时，替代搜索空态展示（对标薄荷记录页）。
 class TodayMealList extends ConsumerWidget {
-  const TodayMealList({required this.entries, super.key});
+  const TodayMealList({
+    required this.entries,
+    required this.onChanged,
+    super.key,
+  });
 
   /// 今日有效记录（已按就餐时间升序）。
   final List<FoodEntry> entries;
+  final void Function(String id, double? grams) onChanged;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -92,7 +97,7 @@ class TodayMealList extends ConsumerWidget {
                         endIndent: AppSpacing.s4,
                         color: colors.divider,
                       ),
-                    _EntryRow(entry: group.items[i]),
+                    _EntryRow(entry: group.items[i], onChanged: onChanged),
                   ],
                 ],
               ),
@@ -106,7 +111,8 @@ class TodayMealList extends ConsumerWidget {
 
 /// 单条记录行：食物名 + 份量/热量摘要 + 删除（走查修复：入账后无法删除）。
 class _EntryRow extends ConsumerWidget {
-  const _EntryRow({required this.entry});
+  const _EntryRow({required this.entry, required this.onChanged});
+  final void Function(String id, double? grams) onChanged;
 
   final FoodEntry entry;
 
@@ -131,11 +137,10 @@ class _EntryRow extends ConsumerWidget {
       ),
     );
     if (yes != true || !context.mounted) return;
-    await ref.read(recordRepositoryProvider).deleteEntry(entry.localId);
-    if (!context.mounted) return;
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text(t.record.today.deleted)));
+    final removed = await ref
+        .read(recordRepositoryProvider)
+        .deleteEntry(entry.localId);
+    if (removed) onChanged(entry.localId, null);
   }
 
   @override
@@ -184,7 +189,7 @@ class _EntryRow extends ConsumerWidget {
             ),
           ),
         Text(
-          '${entry.amountG.round()} ${t.record.nutrition.gramUnit}',
+          '${formatEntryGrams(entry.amountG)} ${t.record.nutrition.gramUnit}',
           style: textStyles.textSm.copyWith(color: colors.textSecondary),
         ),
       ],
@@ -204,11 +209,18 @@ class _EntryRow extends ConsumerWidget {
           constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
           color: colors.textSecondary,
           tooltip: t.record.today.editEntry,
-          onPressed: () => unawaited(
-            showFoodEntryEditSheet(context, entry).whenComplete(
-              () => ref.read(recordMealTypeProvider.notifier).state = null,
-            ),
-          ),
+          onPressed: () {
+            final meal = ref.read(recordMealTypeProvider.notifier);
+            unawaited(
+              showFoodEntryEditSheet(
+                context,
+                entry,
+                onSaved: (row) => onChanged(row.localId, row.amountG),
+              ).whenComplete(() {
+                if (meal.mounted) meal.state = null;
+              }),
+            );
+          },
         ),
       IconButton(
         icon: const Icon(Icons.delete_outline_rounded),

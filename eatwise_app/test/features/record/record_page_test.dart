@@ -137,6 +137,7 @@ void main() {
 
   Future<void> pumpPage(
     WidgetTester tester, {
+    bool allowed = true,
     VoidCallback? onRemote,
     AnalyticsService? analytics,
     ThemeData? theme,
@@ -153,7 +154,7 @@ void main() {
               onRemote();
               throw StateError('offline');
             }),
-          healthAllowedProvider.overrideWithValue(true),
+          healthAllowedProvider.overrideWithValue(allowed),
           recordRepositoryProvider.overrideWithValue(repository),
           if (manualSync != null)
             recordManualSyncProvider.overrideWithValue(manualSync),
@@ -231,6 +232,98 @@ void main() {
     });
   }
 
+  testWidgets('记录页授权弹窗横转与放大字体后同意按钮无需滚动可点击', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(390, 844);
+    addTearDown(tester.view.reset);
+    remote.mode = FakeRemoteMode.offline;
+    await repository.addEntry(
+      RecordDraft(
+        foodId: 'f-rice',
+        amountG: 100,
+        mealUtc: DateTime.now().toUtc(),
+        source: EntrySource.manual,
+      ),
+    );
+    await pumpPage(tester, allowed: false, textScale: 1.6);
+    await tester.tap(find.textContaining('已保存在本机'));
+    await tester.pumpAndSettle();
+    tester.view.physicalSize = const Size(844, 390);
+    tester.view.padding = const FakeViewPadding(bottom: 21);
+    await tester.pumpAndSettle();
+    final button = find.widgetWithText(FilledButton, '同意使用健康数据');
+    expect(button.hitTestable(), findsOneWidget);
+    expect(tester.getRect(button).bottom, lessThanOrEqualTo(369));
+    await settleUi(tester);
+  });
+
+  testWidgets('刚添加即删除同步清理撤销入口和计时器', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(390, 844);
+    addTearDown(tester.view.reset);
+    await pumpPage(tester);
+    await tester.tap(find.widgetWithText(ListTile, '白米饭'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).last, '150');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('确认记录'));
+    await tester.pumpAndSettle();
+    expect(find.text('撤销'), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.delete_outline_rounded).first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(TextButton, '删除'));
+    await tester.pumpAndSettle();
+    expect(find.text('撤销'), findsNothing);
+    expect(find.text('已删除'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 11));
+    expect(remote.pushCount, 0);
+    await settleUi(tester);
+  });
+
+  testWidgets('小数克数列表与热量保留小数', (tester) async {
+    remote.mode = FakeRemoteMode.offline;
+    await repository.addEntry(
+      RecordDraft(
+        foodId: 'f-rice',
+        amountG: .1,
+        mealUtc: DateTime.now().toUtc(),
+        source: EntrySource.manual,
+      ),
+    );
+    await pumpPage(tester);
+    expect(find.text('0.1 克'), findsOneWidget);
+    expect(find.text('0.1 千卡'), findsWidgets);
+    await settleUi(tester);
+  });
+
+  testWidgets('横屏继续添加保留可用撤销，不清空第二次搜索', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(390, 844);
+    addTearDown(tester.view.reset);
+    await pumpPage(tester);
+    await tester.tap(find.widgetWithText(ListTile, '白米饭'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).last, '150');
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('记录并继续添加'));
+    await tester.pumpAndSettle();
+    tester.view.physicalSize = const Size(844, 390);
+    tester.view.viewInsets = const FakeViewPadding(bottom: 250);
+    await tester.pumpAndSettle();
+    tester.testTextInput.enterText('鸡蛋');
+    await tester.pumpAndSettle();
+    final editor = tester.state<EditableTextState>(
+      find.byType(EditableText).first,
+    );
+    await tester.tap(find.byTooltip('撤销').hitTestable());
+    await tester.pumpAndSettle();
+    expect(editor.widget.controller.text, '鸡蛋');
+    expect(editor.widget.focusNode.hasFocus, isTrue);
+    expect(find.byType(SnackBar), findsNothing);
+    expect(await db.foodEntryDao.pendingUploads('anonymous'), isEmpty);
+    await settleUi(tester);
+  });
+
   testWidgets('重试旧记录不计入或提前上传撤销期内的新记录', (tester) async {
     final food = (await db.select(db.foods).get()).first;
     final draft = RecordDraft(
@@ -307,6 +400,15 @@ void main() {
     done.complete(PendingSyncResult.network);
     await tester.pump();
     expect(find.text('网络连接失败，请检查网络后重试'), findsOneWidget);
+    expect(find.byType(SnackBar), findsNothing);
+    await tester.tap(find.byType(TextField).first);
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(844, 390);
+    tester.view.viewInsets = const FakeViewPadding(bottom: 250);
+    addTearDown(tester.view.reset);
+    await tester.pumpAndSettle();
+    expect(find.text('网络连接失败，请检查网络后重试'), findsNothing);
+    expect(find.byType(TextField).first.hitTestable(), findsOneWidget);
     await settleUi(tester);
   });
 

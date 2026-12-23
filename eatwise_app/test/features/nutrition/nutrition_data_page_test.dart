@@ -141,6 +141,33 @@ void main() {
     await unmount(tester);
   });
 
+  testWidgets('超过两倍目标显示实际差额与分项核对建议，整卡可点', (tester) async {
+    await seedToday(kcal: 4060, proteinG: 91, carbG: 907, fatG: 11);
+    await pumpPage(tester);
+    expect(find.text('按已记录的食物和份量估算'), findsOneWidget);
+    for (final entry in {'kcal': '每份和每百克', 'carb': '生熟重量'}.entries) {
+      final zone = find.byKey(
+        ValueKey<String>('signal.zone.NutrientType.${entry.key}'),
+      );
+      await tester.ensureVisible(zone);
+      await tester.pumpAndSettle();
+      final title = find.text(entry.key == 'kcal' ? '热量' : '碳水').first;
+      await tester.ensureVisible(title);
+      await tester.pumpAndSettle();
+      await tester.tap(title);
+      await tester.pumpAndSettle();
+      expect(find.textContaining(entry.value), findsOneWidget);
+      expect(find.textContaining('两倍或以上'), findsOneWidget);
+      if (entry.key == 'kcal') {
+        expect(find.textContaining('203%，超出目标 2060 千卡'), findsOneWidget);
+      }
+      expect(find.textContaining('午餐来份'), findsNothing);
+      await tester.tap(find.text('确定'));
+      await tester.pumpAndSettle();
+    }
+    await unmount(tester);
+  });
+
   testWidgets('切换历史日期不混入今天的活动汇总', (tester) async {
     manualKcal = 300;
     await pumpPage(tester);

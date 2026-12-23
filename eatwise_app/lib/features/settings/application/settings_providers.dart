@@ -241,6 +241,11 @@ final accountIdentityStoreProvider = Provider<AccountIdentityStore?>((ref) {
 });
 
 /// Reset on session changes. Offline failures never invalidate an identity.
+final identityOfflineProvider = StateProvider<bool>((ref) {
+  ref.watch(authControllerProvider);
+  return false;
+});
+
 final accountMissingProvider = StateProvider<bool>((ref) {
   ref.watch(authControllerProvider);
   return false;
@@ -268,23 +273,22 @@ final userMeProvider = FutureProvider<UserMeView?>((ref) async {
         (userId != 'anonymous' && me.id != userId)) {
       return null;
     }
-    if (userId != 'anonymous') {
-      ref.read(accountMissingProvider.notifier).state = false;
-    }
+    ref.read(accountMissingProvider.notifier).state = false;
+    ref.read(identityOfflineProvider.notifier).state = false;
     final identity = me.username.isNotEmpty ? me.username : me.maskedPhone;
     if (identity.isNotEmpty) await identityStore?.save(identity);
     return me;
   } on Object catch (error) {
     if (!disposed &&
-        userId != 'anonymous' &&
         userId == _readAuthUserId(ref) &&
-        error is BusinessApiException &&
-        error.httpStatus == 404 &&
-        error.code == 'NOT_FOUND') {
+        error is MissingAccountException &&
+        ref.read(authGateProvider).loggedIn) {
       ref.read(accountMissingProvider.notifier).state = true;
       return null;
     }
-    if (!disposed) {
+    if (!disposed && userId == _readAuthUserId(ref)) {
+      ref.read(identityOfflineProvider.notifier).state =
+          error is NetworkApiException || error is TimeoutApiException;
       timer = Timer(const Duration(seconds: 30), ref.invalidateSelf);
     }
     return null;

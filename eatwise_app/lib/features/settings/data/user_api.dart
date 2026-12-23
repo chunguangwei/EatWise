@@ -30,6 +30,12 @@ final class NutritionTargetsView {
   }
 }
 
+/// Only an explicit API error envelope can identify a missing account.
+/// A reverse proxy can also return a 404 for an unavailable route.
+final class MissingAccountException implements Exception {
+  const MissingAccountException();
+}
+
 /// 当前用户视图（U1 GET /users/me 子集：账号标识 username（D-13 v2
 /// 主路径）+ 脱敏手机号，合规 §6）。
 final class UserMeView {
@@ -187,7 +193,16 @@ final class UserApi {
         nutritionTargets: targets is Map<String, dynamic> ? targets : null,
       );
     } on DioException catch (e) {
-      throw toApiException(e);
+      final body = e.response?.data;
+      final error = body is Map<String, dynamic> ? body['error'] : null;
+      final mapped = toApiException(e);
+      if (mapped is BusinessApiException &&
+          mapped.httpStatus == 404 &&
+          error is Map<String, dynamic> &&
+          error['code'] == 'NOT_FOUND') {
+        throw const MissingAccountException();
+      }
+      throw mapped;
     }
   }
 
