@@ -1167,7 +1167,7 @@ class _Translations$nutrition$data$en extends Translations$nutrition$data$zh_CN 
 	// Translations
 	@override late final _Translations$nutrition$data$dateSwitcher$en dateSwitcher = _Translations$nutrition$data$dateSwitcher$en._(_root);
 	@override late final _Translations$nutrition$data$summary$en summary = _Translations$nutrition$data$summary$en._(_root);
-	@override String get localEstimate => 'Local estimate — the cloud fine-tunes it once you\'re online';
+	@override String get localEstimate => 'Estimated from logged foods and portions';
 	@override late final _Translations$nutrition$data$proDetails$en proDetails = _Translations$nutrition$data$proDetails$en._(_root);
 	@override late final _Translations$nutrition$data$trend$en trend = _Translations$nutrition$data$trend$en._(_root);
 	@override late final _Translations$nutrition$data$burn$en burn = _Translations$nutrition$data$burn$en._(_root);
@@ -1433,6 +1433,9 @@ class _Translations$settings$account$en extends Translations$settings$account$zh
 	@override String get notLoggedIn => 'Not signed in';
 	@override String get login => 'Sign in';
 	@override String get signInAgain => 'Account unavailable. Sign in again';
+	@override String get checkingIdentity => 'Checking account…';
+	@override String get identityOffline => 'Offline. Tap to retry';
+	@override String get identityFailed => 'Could not load account. Tap to retry';
 	@override String get retryIdentity => 'Tap to retry';
 	@override late final _Translations$settings$account$avatar$en avatar = _Translations$settings$account$avatar$en._(_root);
 }
@@ -2291,6 +2294,8 @@ class _Translations$nutrition$data$summary$en extends Translations$nutrition$dat
 	@override String get hasYellow => 'Some logged amounts are outside the reference range. Tap for details.';
 	@override String get inProgress => 'Today’s totals so far';
 	@override String get progressLabel => 'So far';
+	@override String excess({required Object percent, required Object amount, required Object unit}) => 'Logged ${percent}% of the target, ${amount} ${unit} above it.';
+	@override String get unusual => 'The log is at least twice the target. Check units and duplicate entries first.';
 	@override String get progressAdvice => 'Only logged food is included. A partial day cannot show whether your full-day intake is low.';
 	@override String get historyAdvice => 'The logged amount was below the current reference range. Check for missing entries.';
 	@override String get hasRed => 'Check the logged foods and portions outside the reference range.';
@@ -2605,9 +2610,9 @@ class _Translations$nutrition$signalCard$advice$kcal$en extends Translations$nut
 	// Translations
 	@override String get green => 'Your calories are right on track today — nice and steady, keep it up! 🌱';
 	@override String yellowLow({required Object meal_action}) => 'You\'re a bit under on calories — ${meal_action}. Your body will thank you.';
-	@override String yellowHigh({required Object meal_action}) => 'Calories are a touch high — ${meal_action} and you\'re right back on track.';
+	@override String get yellowHigh => 'Slightly above the reference range. Check portions of calorie-dense foods and whether labels are per serving or per 100 g.';
 	@override String redLow({required Object meal_action}) => 'You\'re well under today — outside your fasting window, do eat well: ${meal_action}.';
-	@override String redHigh({required Object meal_action}) => 'A bit over on calories — no stress! ${meal_action}. Tomorrow\'s a fresh day.';
+	@override String get redHigh => 'Well above the reference range. Check portions of calorie-dense foods and whether labels are per serving or per 100 g.';
 	@override String get zero => 'No calories logged yet — did a meal slip by?';
 }
 
@@ -2621,7 +2626,7 @@ class _Translations$nutrition$signalCard$advice$protein$en extends Translations$
 	@override String get green => 'Protein nailed it! Your muscles are sending you a heart 💪';
 	@override String yellowLow({required Object meal_action}) => 'Protein is almost there — ${meal_action} and you\'ve got it.';
 	@override String redLow({required Object meal_action}) => 'Protein\'s on the low side today — ${meal_action} to give your body a boost.';
-	@override String redHigh({required Object meal_action}) => 'A little much protein today — ${meal_action} for a comfier balance.';
+	@override String get redHigh => 'Well above the reference range. Check logged servings of protein foods and supplements.';
 	@override String get zero => 'No protein logged yet — did a meal slip by?';
 }
 
@@ -2634,9 +2639,9 @@ class _Translations$nutrition$signalCard$advice$carb$en extends Translations$nut
 	// Translations
 	@override String get green => 'Carbs are just right — steady energy all the way.';
 	@override String yellowLow({required Object meal_action}) => 'Carbs are a bit low — ${meal_action} to keep the afternoon slump away.';
-	@override String yellowHigh({required Object meal_action}) => 'Carbs are a touch high — ${meal_action} to keep your blood sugar steady.';
+	@override String get yellowHigh => 'Slightly above the reference range. Check raw versus cooked weights of staple foods and portions of sweetened drinks.';
 	@override String redLow({required Object meal_action}) => 'Carbs are well under today — ${meal_action}. Don\'t shortchange your body.';
-	@override String redHigh({required Object meal_action}) => 'Carbs ran quite high — ${meal_action} to keep your blood sugar steadier.';
+	@override String get redHigh => 'Well above the reference range. Check raw versus cooked weights of staple foods and portions of sweetened drinks.';
 	@override String get zero => 'No carbs logged yet — did a meal slip by?';
 }
 
@@ -2649,9 +2654,9 @@ class _Translations$nutrition$signalCard$advice$fat$en extends Translations$nutr
 	// Translations
 	@override String get green => 'Healthy fat intake — your skin and glow will love it.';
 	@override String yellowLow({required Object meal_action}) => 'Good fats are a bit low — ${meal_action}; they help absorb vitamins.';
-	@override String yellowHigh({required Object meal_action}) => 'Fat\'s a touch high — ${meal_action} for a lighter feel.';
+	@override String get yellowHigh => 'Slightly above the reference range. Check for duplicate entries for cooking oils, sauces and nuts.';
 	@override String redLow({required Object meal_action}) => 'Good fats are well under today — ${meal_action}; your body needs them to absorb vitamins.';
-	@override String redHigh({required Object meal_action}) => 'Fat\'s on the high side — ${meal_action} for a lighter feel.';
+	@override String get redHigh => 'Well above the reference range. Check for duplicate entries for cooking oils, sauces and nuts.';
 	@override String get zero => 'No fat logged yet — did a meal slip by?';
 }
 
@@ -3253,12 +3258,14 @@ extension on TranslationsEn {
 			'nutrition.data.summary.hasYellow' => 'Some logged amounts are outside the reference range. Tap for details.',
 			'nutrition.data.summary.inProgress' => 'Today’s totals so far',
 			'nutrition.data.summary.progressLabel' => 'So far',
+			'nutrition.data.summary.excess' => ({required Object percent, required Object amount, required Object unit}) => 'Logged ${percent}% of the target, ${amount} ${unit} above it.',
+			'nutrition.data.summary.unusual' => 'The log is at least twice the target. Check units and duplicate entries first.',
 			'nutrition.data.summary.progressAdvice' => 'Only logged food is included. A partial day cannot show whether your full-day intake is low.',
 			'nutrition.data.summary.historyAdvice' => 'The logged amount was below the current reference range. Check for missing entries.',
 			'nutrition.data.summary.hasRed' => 'Check the logged foods and portions outside the reference range.',
 			'nutrition.data.summary.empty' => 'Nothing logged this day — log a meal and the signal lights come on',
 			'nutrition.data.summary.fallbackGoal' => 'Using default goals for now — complete your profile for sharper targets',
-			'nutrition.data.localEstimate' => 'Local estimate — the cloud fine-tunes it once you\'re online',
+			'nutrition.data.localEstimate' => 'Estimated from logged foods and portions',
 			'nutrition.data.proDetails.title' => 'Pro data',
 			'nutrition.data.proDetails.expand' => 'View details',
 			'nutrition.data.proDetails.collapse' => 'Collapse',
@@ -3302,26 +3309,26 @@ extension on TranslationsEn {
 			'nutrition.signalCard.zone.red' => 'Warning',
 			'nutrition.signalCard.advice.kcal.green' => 'Your calories are right on track today — nice and steady, keep it up! 🌱',
 			'nutrition.signalCard.advice.kcal.yellowLow' => ({required Object meal_action}) => 'You\'re a bit under on calories — ${meal_action}. Your body will thank you.',
-			'nutrition.signalCard.advice.kcal.yellowHigh' => ({required Object meal_action}) => 'Calories are a touch high — ${meal_action} and you\'re right back on track.',
+			'nutrition.signalCard.advice.kcal.yellowHigh' => 'Slightly above the reference range. Check portions of calorie-dense foods and whether labels are per serving or per 100 g.',
 			'nutrition.signalCard.advice.kcal.redLow' => ({required Object meal_action}) => 'You\'re well under today — outside your fasting window, do eat well: ${meal_action}.',
-			'nutrition.signalCard.advice.kcal.redHigh' => ({required Object meal_action}) => 'A bit over on calories — no stress! ${meal_action}. Tomorrow\'s a fresh day.',
+			'nutrition.signalCard.advice.kcal.redHigh' => 'Well above the reference range. Check portions of calorie-dense foods and whether labels are per serving or per 100 g.',
 			'nutrition.signalCard.advice.kcal.zero' => 'No calories logged yet — did a meal slip by?',
 			'nutrition.signalCard.advice.protein.green' => 'Protein nailed it! Your muscles are sending you a heart 💪',
 			'nutrition.signalCard.advice.protein.yellowLow' => ({required Object meal_action}) => 'Protein is almost there — ${meal_action} and you\'ve got it.',
 			'nutrition.signalCard.advice.protein.redLow' => ({required Object meal_action}) => 'Protein\'s on the low side today — ${meal_action} to give your body a boost.',
-			'nutrition.signalCard.advice.protein.redHigh' => ({required Object meal_action}) => 'A little much protein today — ${meal_action} for a comfier balance.',
+			'nutrition.signalCard.advice.protein.redHigh' => 'Well above the reference range. Check logged servings of protein foods and supplements.',
 			'nutrition.signalCard.advice.protein.zero' => 'No protein logged yet — did a meal slip by?',
 			'nutrition.signalCard.advice.carb.green' => 'Carbs are just right — steady energy all the way.',
 			'nutrition.signalCard.advice.carb.yellowLow' => ({required Object meal_action}) => 'Carbs are a bit low — ${meal_action} to keep the afternoon slump away.',
-			'nutrition.signalCard.advice.carb.yellowHigh' => ({required Object meal_action}) => 'Carbs are a touch high — ${meal_action} to keep your blood sugar steady.',
+			'nutrition.signalCard.advice.carb.yellowHigh' => 'Slightly above the reference range. Check raw versus cooked weights of staple foods and portions of sweetened drinks.',
 			'nutrition.signalCard.advice.carb.redLow' => ({required Object meal_action}) => 'Carbs are well under today — ${meal_action}. Don\'t shortchange your body.',
-			'nutrition.signalCard.advice.carb.redHigh' => ({required Object meal_action}) => 'Carbs ran quite high — ${meal_action} to keep your blood sugar steadier.',
+			'nutrition.signalCard.advice.carb.redHigh' => 'Well above the reference range. Check raw versus cooked weights of staple foods and portions of sweetened drinks.',
 			'nutrition.signalCard.advice.carb.zero' => 'No carbs logged yet — did a meal slip by?',
 			'nutrition.signalCard.advice.fat.green' => 'Healthy fat intake — your skin and glow will love it.',
 			'nutrition.signalCard.advice.fat.yellowLow' => ({required Object meal_action}) => 'Good fats are a bit low — ${meal_action}; they help absorb vitamins.',
-			'nutrition.signalCard.advice.fat.yellowHigh' => ({required Object meal_action}) => 'Fat\'s a touch high — ${meal_action} for a lighter feel.',
+			'nutrition.signalCard.advice.fat.yellowHigh' => 'Slightly above the reference range. Check for duplicate entries for cooking oils, sauces and nuts.',
 			'nutrition.signalCard.advice.fat.redLow' => ({required Object meal_action}) => 'Good fats are well under today — ${meal_action}; your body needs them to absorb vitamins.',
-			'nutrition.signalCard.advice.fat.redHigh' => ({required Object meal_action}) => 'Fat\'s on the high side — ${meal_action} for a lighter feel.',
+			'nutrition.signalCard.advice.fat.redHigh' => 'Well above the reference range. Check for duplicate entries for cooking oils, sauces and nuts.',
 			'nutrition.signalCard.advice.fat.zero' => 'No fat logged yet — did a meal slip by?',
 			'nutrition.signalCard.advice.meal.breakfast' => 'add an egg or a glass of soy milk at breakfast',
 			'nutrition.signalCard.advice.meal.lunch' => 'go for a palm-size portion of lean meat or tofu at lunch',
@@ -3482,6 +3489,9 @@ extension on TranslationsEn {
 			'settings.account.notLoggedIn' => 'Not signed in',
 			'settings.account.login' => 'Sign in',
 			'settings.account.signInAgain' => 'Account unavailable. Sign in again',
+			'settings.account.checkingIdentity' => 'Checking account…',
+			'settings.account.identityOffline' => 'Offline. Tap to retry',
+			'settings.account.identityFailed' => 'Could not load account. Tap to retry',
 			'settings.account.retryIdentity' => 'Tap to retry',
 			'settings.account.avatar.edit' => 'Change avatar',
 			'settings.account.avatar.takePhoto' => 'Take photo',
@@ -3697,13 +3707,13 @@ extension on TranslationsEn {
 			'social.feed.anonymousPoster' => 'Anonymous buddy',
 			'social.feed.block' => 'Block this user',
 			'social.feed.blockConfirm' => 'You won\'t see their posts anymore. You can unblock them anytime in Settings - Blocked users.',
+			_ => null,
+		} ?? switch (path) {
 			'social.feed.blocked' => 'Blocked. Their posts are now hidden.',
 			'social.feed.blockFailed' => 'Couldn\'t block. Please try again later.',
 			'social.feed.notPublicBadge' => 'Not public. Only you can see this post.',
 			'social.feed.reviewReasonUnavailable' => 'No review explanation was provided.',
 			'social.blockedUsers.title' => 'Blocked users',
-			_ => null,
-		} ?? switch (path) {
 			'social.blockedUsers.empty' => 'No blocked users. Posts from people you block won\'t show up in your feed.',
 			'social.blockedUsers.unknownUser' => 'EatWise buddy',
 			'social.blockedUsers.unblock' => 'Unblock',

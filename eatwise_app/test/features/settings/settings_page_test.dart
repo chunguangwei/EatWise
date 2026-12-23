@@ -397,6 +397,28 @@ void main() {
     await unmount(tester);
   });
 
+  testWidgets('代理返回普通 404 不要求登出，重试可恢复账号', (tester) async {
+    adapter.stub(
+      '/users/me',
+      StubResponse.json(404, {'message': 'missing route'}),
+    );
+    await pumpSettings(tester);
+    await tester.pumpAndSettle();
+    expect(find.text('账号不可用，请重新登录'), findsNothing);
+    adapter.stub(
+      '/users/me',
+      StubResponse.json(200, {
+        'data': {
+          'user': {'id': 'u', 'username': 'resolved'},
+        },
+      }),
+    );
+    await tester.tap(find.text('账号信息加载失败，点击重试'));
+    await tester.pumpAndSettle();
+    expect(find.text('resolved'), findsOneWidget);
+    await unmount(tester);
+  });
+
   testWidgets('明确的账号不存在才引导重新登录，取消保留会话', (tester) async {
     await tokenStore.saveTokens(
       accessToken: 'a',
@@ -452,11 +474,14 @@ void main() {
     // U1 接口失败（断网）→ userMeProvider 回落 null。
     adapter.stub('/users/me', StubResponse.networkError('offline'));
     final container = await pumpSettings(tester);
+    adapter.stub('/users/me', StubResponse.networkError('offline'));
     // 恢复会话：authState.userId 有值（旧逻辑会把它当手机号行兜底上屏）。
     await container.read(authControllerProvider.notifier).restore();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 10));
     await tester.pumpAndSettle();
 
-    expect(find.text('点击重试'), findsOneWidget);
+    expect(find.text('网络不可用，点击重试'), findsOneWidget);
     expect(find.text('未登录'), findsNothing);
     expect(find.text(uuid), findsNothing);
 

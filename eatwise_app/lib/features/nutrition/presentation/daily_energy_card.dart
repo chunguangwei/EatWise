@@ -4,6 +4,7 @@ import 'package:eatwise/core/theme/app_shadows.dart';
 import 'package:eatwise/core/theme/app_spacing.dart';
 import 'package:eatwise/core/theme/app_text_styles.dart';
 import 'package:eatwise/core/widgets/glass.dart';
+import 'package:eatwise/features/fasting/domain/nutrient_value.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
@@ -25,7 +26,7 @@ class DailyEnergyCard extends StatelessWidget {
     final colors = Theme.of(context).extension<AppColors>()!;
     final styles = Theme.of(context).extension<AppTextStyles>()!;
     final intake = intakeKcal;
-    final difference = intake == null ? null : targetKcal - intake.round();
+    final difference = intake == null ? null : targetKcal - intake;
     return Container(
       padding: const EdgeInsets.all(AppSpacing.s4),
       decoration: AppSurfaces.card(
@@ -43,7 +44,9 @@ class DailyEnergyCard extends StatelessWidget {
             children: [
               _Value(
                 label: t.intake,
-                value: intake == null ? '—' : '${intake.round()} kcal',
+                value: intake == null
+                    ? '—'
+                    : '${formatNutrientValue(intake)} kcal',
               ),
               _Value(label: t.target, value: '$targetKcal kcal'),
             ],
@@ -53,8 +56,8 @@ class DailyEnergyCard extends StatelessWidget {
             difference == null
                 ? t.empty
                 : difference >= 0
-                ? t.remaining(kcal: difference.toString())
-                : t.over(kcal: (-difference).toString()),
+                ? t.remaining(kcal: formatNutrientValue(difference))
+                : t.over(kcal: formatNutrientValue(-difference)),
             style: styles.textBase,
           ),
           const SizedBox(height: AppSpacing.s2),

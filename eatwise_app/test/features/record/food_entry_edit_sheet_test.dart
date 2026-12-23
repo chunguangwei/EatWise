@@ -53,8 +53,9 @@ void main() {
 
   Future<RecordRepository> pumpSheet(
     WidgetTester tester,
-    FoodEntry entry,
-  ) async {
+    FoodEntry entry, {
+    TargetPlatform platform = TargetPlatform.android,
+  }) async {
     final repository = RecordRepository(
       db: db,
       remote: remote,
@@ -68,7 +69,7 @@ void main() {
         ],
         child: TranslationProvider(
           child: MaterialApp(
-            theme: AppTheme.light(),
+            theme: AppTheme.light().copyWith(platform: platform),
             home: Scaffold(
               body: Builder(
                 builder: (context) => Center(
@@ -86,6 +87,60 @@ void main() {
     await tester.tap(find.text('open'));
     await tester.pumpAndSettle();
     return repository;
+  }
+
+  for (final platform in [TargetPlatform.iOS, TargetPlatform.android]) {
+    testWidgets('横转保留编辑器和小数份量，输入与保存均在键盘上方 $platform', (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(390, 844);
+      addTearDown(tester.view.reset);
+      final writer = RecordRepository(
+        db: db,
+        remote: remote,
+        location: location,
+      );
+      final entry = await addEntry(writer, amountG: .1);
+      await writer.dispose();
+      final repo = await pumpSheet(tester, entry, platform: platform);
+      expect(find.text('0.1 千卡'), findsOneWidget);
+      final field = find.byType(TextField);
+      await tester.tap(field);
+      await tester.pump();
+      final original = tester.state<EditableTextState>(
+        find.byType(EditableText),
+      );
+      tester.view.viewInsets = const FakeViewPadding(bottom: 320);
+      await tester.pumpAndSettle();
+      tester.view.physicalSize = const Size(844, 390);
+      tester.view.viewInsets = const FakeViewPadding(bottom: 250);
+      await tester.pumpAndSettle();
+      expect(
+        tester.state<EditableTextState>(find.byType(EditableText)),
+        same(original),
+      );
+      expect(original.widget.focusNode.hasFocus, isTrue);
+      expect(tester.getRect(field).top, greaterThanOrEqualTo(0));
+      final save = find.widgetWithText(FilledButton, '保存');
+      expect(
+        tester.getRect(field).bottom,
+        lessThanOrEqualTo(tester.getRect(save).top),
+      );
+      expect(tester.getRect(save).bottom, lessThanOrEqualTo(140));
+      expect(save.hitTestable(), findsOneWidget);
+      tester.testTextInput.enterText('12.5');
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('收起键盘'));
+      tester.view.viewInsets = FakeViewPadding.zero;
+      await tester.pumpAndSettle();
+      expect(find.text('14.5 千卡'), findsOneWidget);
+      await tester.tap(save);
+      await tester.pumpAndSettle();
+      expect(
+        (await db.foodEntryDao.getByLocalId(entry.localId))!.amountG,
+        12.5,
+      );
+      await repo.dispose();
+    });
   }
 
   testWidgets('打开预填份量与餐次；保存后快照重算、餐次落库、弹层关闭并提示', (tester) async {

@@ -37,13 +37,13 @@ void main() {
             ),
           ),
         );
-        expect(find.text('258 kcal'), findsOneWidget);
+        expect(find.text('257.5 kcal'), findsOneWidget);
         expect(find.text('2000 kcal'), findsOneWidget);
         expect(
           find.text(
             locale == AppLocale.zhCn
-                ? '距目标还差 1742 kcal'
-                : '1742 kcal below target',
+                ? '距目标还差 1742.5 kcal'
+                : '1742.5 kcal below target',
           ),
           findsOneWidget,
         );

@@ -60,7 +60,8 @@ class SettingsPage extends ConsumerWidget {
     final t = Translations.of(context);
     final colors = Theme.of(context).extension<AppColors>()!;
     final textStyles = Theme.of(context).extension<AppTextStyles>()!;
-    final userMe = ref.watch(userMeProvider).asData?.value;
+    final account = ref.watch(userMeProvider);
+    final userMe = account.asData?.value;
     // 账号标识（D-13 v2）：username 主路径优先，其次脱敏手机号。
     final identity = userMe == null
         ? ''
@@ -99,11 +100,20 @@ class SettingsPage extends ConsumerWidget {
               )
             else
               _ProfileHeaderCard(
+                fallback: account.isLoading
+                    ? t.settings.account.checkingIdentity
+                    : ref.watch(identityOfflineProvider)
+                    ? t.settings.account.identityOffline
+                    : t.settings.account.identityFailed,
                 identity: identity,
                 cachedIdentity: cachedIdentity,
                 loggedIn: loggedIn,
                 avatarUrl: userMe?.avatarUrl,
-                onRetry: loggedIn && identity.isEmpty && cachedIdentity.isEmpty
+                onRetry:
+                    loggedIn &&
+                        !account.isLoading &&
+                        identity.isEmpty &&
+                        cachedIdentity.isEmpty
                     ? () => ref.invalidate(userMeProvider)
                     : null,
               ),
@@ -767,6 +777,7 @@ class SettingsPage extends ConsumerWidget {
 /// 提示可点，上传在途禁用入口并显进度。
 class _ProfileHeaderCard extends ConsumerWidget {
   const _ProfileHeaderCard({
+    required this.fallback,
     required this.identity,
     required this.cachedIdentity,
     required this.loggedIn,
@@ -774,6 +785,7 @@ class _ProfileHeaderCard extends ConsumerWidget {
     this.onRetry,
   });
 
+  final String fallback;
   final String identity;
   final String cachedIdentity;
   final bool loggedIn;
@@ -883,7 +895,7 @@ class _ProfileHeaderCard extends ConsumerWidget {
         : cachedIdentity.isNotEmpty
         ? cachedIdentity
         : loggedIn
-        ? t.settings.account.retryIdentity
+        ? fallback
         : t.settings.account.notLoggedIn;
     // 服务端回相对路径（/v1/uploads/<id>），渲染前补 origin；加载走
     // 带证书锁定的 dio（PinnedPostImage），生产自签证书下裸 Image.network
@@ -977,7 +989,7 @@ class _ProfileHeaderCard extends ConsumerWidget {
                         color: colors.textPrimary,
                         fontWeight: FontWeight.w600,
                       ),
-                      maxLines: 1,
+                      maxLines: identity.isEmpty ? 3 : 1,
                       overflow: TextOverflow.ellipsis,
                     ),
                     Text(

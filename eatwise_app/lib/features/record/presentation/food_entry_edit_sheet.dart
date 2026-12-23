@@ -23,20 +23,25 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 /// 复用 AppBottomSheet 骨架（按钮常驻/键盘避让）+ portionInputDecoration
 /// （可见描边+克单位）+ MealTypeChips（全局 [recordMealTypeProvider]，
 /// 打开时以记录现值播种、关闭复位 null——与记录页结果卡同一复位纪律）。
-Future<void> showFoodEntryEditSheet(BuildContext context, FoodEntry entry) {
+Future<void> showFoodEntryEditSheet(
+  BuildContext context,
+  FoodEntry entry, {
+  ValueChanged<FoodEntry>? onSaved,
+}) {
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
     useRootNavigator: true,
-    builder: (_) => FoodEntryEditSheet(entry: entry),
+    builder: (_) => FoodEntryEditSheet(entry: entry, onSaved: onSaved),
   );
 }
 
 class FoodEntryEditSheet extends ConsumerStatefulWidget {
-  const FoodEntryEditSheet({required this.entry, super.key});
+  const FoodEntryEditSheet({required this.entry, this.onSaved, super.key});
 
   final FoodEntry entry;
+  final ValueChanged<FoodEntry>? onSaved;
 
   @override
   ConsumerState<FoodEntryEditSheet> createState() => _FoodEntryEditSheetState();
@@ -45,6 +50,7 @@ class FoodEntryEditSheet extends ConsumerStatefulWidget {
 class _FoodEntryEditSheetState extends ConsumerState<FoodEntryEditSheet> {
   final TextEditingController _amountController = TextEditingController();
   bool _saving = false;
+  bool _failed = false;
   // initState 捕获控制器：播种经 postFrameCallback 写值（dispose 期禁改 provider）。
   late final StateController<MealType?> _mealType;
 
@@ -52,9 +58,7 @@ class _FoodEntryEditSheetState extends ConsumerState<FoodEntryEditSheet> {
   void initState() {
     super.initState();
     final amount = widget.entry.amountG;
-    _amountController.text = amount == amount.truncateToDouble()
-        ? amount.toInt().toString()
-        : amount.toString();
+    _amountController.text = formatEntryGrams(amount);
     _mealType = ref.read(recordMealTypeProvider.notifier);
     // 餐次 chips 走全局 provider：以记录现值播种；无显式餐次按**入账时刻**
     // 推导（与展示层 displayMealType 同口径）——chips 高亮即实际分组，
@@ -85,14 +89,17 @@ class _FoodEntryEditSheetState extends ConsumerState<FoodEntryEditSheet> {
   Future<void> _save() async {
     final amountG = _amountG;
     if (!_amountValid || _saving) return;
-    setState(() => _saving = true);
+    setState(() {
+      _saving = true;
+      _failed = false;
+    });
     final t = Translations.of(context);
     final messenger = ScaffoldMessenger.of(context);
     final navigator = Navigator.of(context);
     final route = ModalRoute.of(context);
     final localId = widget.entry.localId;
     try {
-      await ref
+      final saved = await ref
           .read(recordRepositoryProvider)
           .updateEntry(
             localId,
@@ -103,14 +110,19 @@ class _FoodEntryEditSheetState extends ConsumerState<FoodEntryEditSheet> {
       // 必须同时检查路由，避免再次 pop 掉底下的页面。
       if (!mounted || route?.isCurrent == false) return;
       navigator.pop();
-      messenger.showSnackBar(SnackBar(content: Text(t.record.today.edited)));
+      if (widget.onSaved != null) {
+        widget.onSaved!(saved);
+      } else {
+        messenger.showSnackBar(SnackBar(content: Text(t.record.today.edited)));
+      }
     } on Object {
       // 食物行缺失（StateError）等异常 → 弹层不关，用户可改回后重试。
       if (!mounted || route?.isCurrent == false) return;
-      setState(() => _saving = false);
-      messenger.showSnackBar(
-        SnackBar(content: Text(t.record.today.editSaveFailed)),
-      );
+      FocusScope.of(context).unfocus();
+      setState(() {
+        _saving = false;
+        _failed = true;
+      });
     }
   }
 
@@ -127,39 +139,73 @@ class _FoodEntryEditSheetState extends ConsumerState<FoodEntryEditSheet> {
         : displayFoodName(t, food, isEn: isEn);
     // 份量改动实时预览新热量（与入账同口径纯函数；食物行缺失不显示）。
     final previewKcal = _amountValid && food != null
-        ? NutritionSnapshot.forAmount(food, _amountG!).kcal.round()
+        ? formatEntryKcal(NutritionSnapshot.forAmount(food, _amountG!).kcal)
         : null;
 
+    final media = MediaQuery.of(context);
+    final available = media.size.height - media.viewInsets.bottom;
+    final compact =
+        media.viewInsets.bottom > 0 &&
+        (available < 200 || (media.size.width >= 480 && available < 320));
     return AppBottomSheet(
+      maxHeightFactor: compact ? 1 : .9,
+      contentPadding: compact
+          ? const EdgeInsets.fromLTRB(12, 8, 12, 4)
+          : const EdgeInsets.all(16),
+      bottomBarPadding: compact
+          ? const EdgeInsets.fromLTRB(12, 0, 12, 4)
+          : const EdgeInsets.fromLTRB(16, 8, 16, 16),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          Text(
-            t.record.today.editTitle,
-            style: textStyles.textXl.copyWith(color: colors.textPrimary),
-          ),
-          const SizedBox(height: AppSpacing.s3),
-          Text(
-            name,
-            style: textStyles.textBase.copyWith(color: colors.textPrimary),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-          ),
-          const SizedBox(height: AppSpacing.s3),
+          if (!compact) ...[
+            Text(
+              t.record.today.editTitle,
+              style: textStyles.textXl.copyWith(color: colors.textPrimary),
+            ),
+            const SizedBox(height: AppSpacing.s3),
+            Text(
+              name,
+              style: textStyles.textBase.copyWith(color: colors.textPrimary),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+            const SizedBox(height: AppSpacing.s3),
+          ],
           TextField(
+            key: const ValueKey('edit-portion'),
+            readOnly: _saving,
             controller: _amountController,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             autofocus: false,
             onChanged: (_) => setState(() {}),
-            decoration: portionInputDecoration(
-              t: t,
-              colors: colors,
-              radii: radii,
-              fillColor: colors.bgPrimary,
-              helperText: _amountValid ? null : t.record.amount.invalid,
-            ),
+            decoration:
+                portionInputDecoration(
+                  t: t,
+                  colors: colors,
+                  radii: radii,
+                  fillColor: colors.bgPrimary,
+                  dense: compact,
+                  helperText: _amountValid ? null : t.record.amount.invalid,
+                ).copyWith(
+                  suffixIcon: compact
+                      ? IconButton(
+                          tooltip: t.record.weight.hideKeys,
+                          onPressed: () => FocusScope.of(context).unfocus(),
+                          icon: const Icon(Icons.keyboard_hide_outlined),
+                        )
+                      : null,
+                ),
           ),
+          if (_failed)
+            Semantics(
+              liveRegion: true,
+              child: Text(
+                t.record.today.editSaveFailed,
+                style: textStyles.textSm.copyWith(color: colors.textPrimary),
+              ),
+            ),
           if (previewKcal != null) ...[
             const SizedBox(height: AppSpacing.s2),
             Text(
@@ -168,14 +214,29 @@ class _FoodEntryEditSheetState extends ConsumerState<FoodEntryEditSheet> {
             ),
           ],
           const SizedBox(height: AppSpacing.s3),
-          const MealTypeChips(),
+          IgnorePointer(ignoring: _saving, child: const MealTypeChips()),
         ],
       ),
       bottomBar: SizedBox(
         width: double.infinity,
         child: FilledButton(
           onPressed: _amountValid && !_saving ? _save : null,
-          child: Text(t.common.action.save),
+          child: compact
+              ? Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Flexible(
+                      child: Text(
+                        name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Text(t.common.action.save),
+                  ],
+                )
+              : Text(t.common.action.save),
         ),
       ),
     );

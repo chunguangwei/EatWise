@@ -737,13 +737,15 @@
         "hasYellow": "部分记录超出或低于参考范围，点开查看",
         "inProgress": "今天还在记录中，以下是目前的进度",
         "progressLabel": "记录中",
+        "excess": "已记录目标的 ${percent}%，超出目标 ${amount} ${unit}。",
+        "unusual": "记录已达到目标的两倍或以上，请先检查单位和重复记录。",
         "progressAdvice": "这里只统计已记录的食物。今天尚未结束，当前进度不能说明全天摄入不足。",
         "historyAdvice": "该日记录低于当前参考范围。请先核对是否有漏记。",
         "hasRed": "部分记录偏离参考范围，请核对已记食物和份量",
         "empty": "这一天还没有记录，记一笔信号灯就会亮起来",
         "fallbackGoal": "当前按默认目标估算，补全身体资料后会更准哦"
       },
-      "localEstimate": "本地预估，联网后云端自动校准",
+      "localEstimate": "按已记录的食物和份量估算",
       "proDetails": {
         "title": "专业数据",
         "expand": "查看详情",
@@ -801,32 +803,32 @@
         "kcal": {
           "green": "今天热量刚刚好，节奏很稳，继续保持～ 🌱",
           "yellowLow": "今天吃得有点少，${meal_action}，身体会感谢你的。",
-          "yellowHigh": "热量有一点点高，${meal_action}，就回来啦。",
+          "yellowHigh": "略高于参考范围。核对高热量食物的份量，注意区分每份和每百克。",
           "redLow": "今天摄入太少了，断食之外也要好好吃饭哦，${meal_action}。",
-          "redHigh": "热量小超啦，别焦虑，${meal_action}，明天又是新的一天。",
+          "redHigh": "明显高于参考范围。核对高热量食物的份量，注意区分每份和每百克。",
           "zero": "好像还没记到今天的热量哦，是不是漏了一餐？"
         },
         "protein": {
           "green": "蛋白质满分！肌肉群给你比心 💪",
           "yellowLow": "蛋白质还差一点，${meal_action}，就够啦。",
           "redLow": "今天蛋白质有点少 🟡 ${meal_action}，给身体加点料。",
-          "redHigh": "蛋白质有点多啦，${meal_action}，均衡一点更舒服。",
+          "redHigh": "明显高于参考范围。核对肉蛋奶和蛋白补充品的份量。",
           "zero": "好像还没记到蛋白质哦，是不是漏了一餐？"
         },
         "carb": {
           "green": "碳水刚刚好，能量供应稳稳的。",
           "yellowLow": "碳水略少，${meal_action}，下午不容易犯困哦。",
-          "yellowHigh": "碳水略高，${meal_action}，让血糖稳一点。",
+          "yellowHigh": "略高于参考范围。核对主食的生熟重量和含糖饮料的份量。",
           "redLow": "今天碳水太少了，${meal_action}，别亏待身体。",
-          "redHigh": "碳水超得有点多，${meal_action}，让血糖稳一点。",
+          "redHigh": "明显高于参考范围。核对主食的生熟重量和含糖饮料的份量。",
           "zero": "好像还没记到碳水哦，是不是漏了一餐？"
         },
         "fat": {
           "green": "脂肪摄入很健康，皮肤和气色都会喜欢。",
           "yellowLow": "好脂肪有点少，${meal_action}，帮助吸收维生素。",
-          "yellowHigh": "脂肪略高，${meal_action}，清淡一点更轻盈。",
+          "yellowHigh": "略高于参考范围。核对烹调油、酱料和坚果是否重复计算。",
           "redLow": "好脂肪太少了，${meal_action}，身体需要它们帮忙吸收维生素。",
-          "redHigh": "脂肪有点高了，${meal_action}，清淡一点更轻盈。",
+          "redHigh": "明显高于参考范围。核对烹调油、酱料和坚果是否重复计算。",
           "zero": "好像还没记到脂肪哦，是不是漏了一餐？"
         },
         "meal": {
@@ -1041,6 +1043,9 @@
       "notLoggedIn": "未登录",
       "login": "登录",
       "signInAgain": "账号不可用，请重新登录",
+      "checkingIdentity": "正在核对账号…",
+      "identityOffline": "网络不可用，点击重试",
+      "identityFailed": "账号信息加载失败，点击重试",
       "retryIdentity": "点击重试",
       "avatar": {
         "edit": "更换头像",

@@ -26,7 +26,7 @@ final class RecordStrings {
   String loggedToday(int count) => _t.record.page.loggedToday(count: count);
 
   /// record.page.todayKcal
-  String todayKcal(int kcal) => _t.record.page.todayKcal(kcal: kcal);
+  String todayKcal(String kcal) => _t.record.page.todayKcal(kcal: kcal);
 
   /// record.entries.photo
   String get entryPhoto => _t.record.entries.photo;

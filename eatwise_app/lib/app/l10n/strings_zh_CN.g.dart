@@ -2129,8 +2129,8 @@ class Translations$nutrition$data$zh_CN {
 	late final Translations$nutrition$data$dateSwitcher$zh_CN dateSwitcher = Translations$nutrition$data$dateSwitcher$zh_CN.internal(_root);
 	late final Translations$nutrition$data$summary$zh_CN summary = Translations$nutrition$data$summary$zh_CN.internal(_root);
 
-	/// zh-CN: '本地预估，联网后云端自动校准'
-	String get localEstimate => '本地预估，联网后云端自动校准';
+	/// zh-CN: '按已记录的食物和份量估算'
+	String get localEstimate => '按已记录的食物和份量估算';
 
 	late final Translations$nutrition$data$proDetails$zh_CN proDetails = Translations$nutrition$data$proDetails$zh_CN.internal(_root);
 	late final Translations$nutrition$data$trend$zh_CN trend = Translations$nutrition$data$trend$zh_CN.internal(_root);
@@ -2644,6 +2644,15 @@ class Translations$settings$account$zh_CN {
 
 	/// zh-CN: '账号不可用，请重新登录'
 	String get signInAgain => '账号不可用，请重新登录';
+
+	/// zh-CN: '正在核对账号…'
+	String get checkingIdentity => '正在核对账号…';
+
+	/// zh-CN: '网络不可用，点击重试'
+	String get identityOffline => '网络不可用，点击重试';
+
+	/// zh-CN: '账号信息加载失败，点击重试'
+	String get identityFailed => '账号信息加载失败，点击重试';
 
 	/// zh-CN: '点击重试'
 	String get retryIdentity => '点击重试';
@@ -4366,6 +4375,12 @@ class Translations$nutrition$data$summary$zh_CN {
 	/// zh-CN: '记录中'
 	String get progressLabel => '记录中';
 
+	/// zh-CN: '已记录目标的 ${percent}%，超出目标 ${amount} ${unit}。'
+	String excess({required Object percent, required Object amount, required Object unit}) => '已记录目标的 ${percent}%，超出目标 ${amount} ${unit}。';
+
+	/// zh-CN: '记录已达到目标的两倍或以上，请先检查单位和重复记录。'
+	String get unusual => '记录已达到目标的两倍或以上，请先检查单位和重复记录。';
+
 	/// zh-CN: '这里只统计已记录的食物。今天尚未结束，当前进度不能说明全天摄入不足。'
 	String get progressAdvice => '这里只统计已记录的食物。今天尚未结束，当前进度不能说明全天摄入不足。';
 
@@ -4902,14 +4917,14 @@ class Translations$nutrition$signalCard$advice$kcal$zh_CN {
 	/// zh-CN: '今天吃得有点少，${meal_action}，身体会感谢你的。'
 	String yellowLow({required Object meal_action}) => '今天吃得有点少，${meal_action}，身体会感谢你的。';
 
-	/// zh-CN: '热量有一点点高，${meal_action}，就回来啦。'
-	String yellowHigh({required Object meal_action}) => '热量有一点点高，${meal_action}，就回来啦。';
+	/// zh-CN: '略高于参考范围。核对高热量食物的份量，注意区分每份和每百克。'
+	String get yellowHigh => '略高于参考范围。核对高热量食物的份量，注意区分每份和每百克。';
 
 	/// zh-CN: '今天摄入太少了，断食之外也要好好吃饭哦，${meal_action}。'
 	String redLow({required Object meal_action}) => '今天摄入太少了，断食之外也要好好吃饭哦，${meal_action}。';
 
-	/// zh-CN: '热量小超啦，别焦虑，${meal_action}，明天又是新的一天。'
-	String redHigh({required Object meal_action}) => '热量小超啦，别焦虑，${meal_action}，明天又是新的一天。';
+	/// zh-CN: '明显高于参考范围。核对高热量食物的份量，注意区分每份和每百克。'
+	String get redHigh => '明显高于参考范围。核对高热量食物的份量，注意区分每份和每百克。';
 
 	/// zh-CN: '好像还没记到今天的热量哦，是不是漏了一餐？'
 	String get zero => '好像还没记到今天的热量哦，是不是漏了一餐？';
@@ -4932,8 +4947,8 @@ class Translations$nutrition$signalCard$advice$protein$zh_CN {
 	/// zh-CN: '今天蛋白质有点少 🟡 ${meal_action}，给身体加点料。'
 	String redLow({required Object meal_action}) => '今天蛋白质有点少 🟡 ${meal_action}，给身体加点料。';
 
-	/// zh-CN: '蛋白质有点多啦，${meal_action}，均衡一点更舒服。'
-	String redHigh({required Object meal_action}) => '蛋白质有点多啦，${meal_action}，均衡一点更舒服。';
+	/// zh-CN: '明显高于参考范围。核对肉蛋奶和蛋白补充品的份量。'
+	String get redHigh => '明显高于参考范围。核对肉蛋奶和蛋白补充品的份量。';
 
 	/// zh-CN: '好像还没记到蛋白质哦，是不是漏了一餐？'
 	String get zero => '好像还没记到蛋白质哦，是不是漏了一餐？';
@@ -4953,14 +4968,14 @@ class Translations$nutrition$signalCard$advice$carb$zh_CN {
 	/// zh-CN: '碳水略少，${meal_action}，下午不容易犯困哦。'
 	String yellowLow({required Object meal_action}) => '碳水略少，${meal_action}，下午不容易犯困哦。';
 
-	/// zh-CN: '碳水略高，${meal_action}，让血糖稳一点。'
-	String yellowHigh({required Object meal_action}) => '碳水略高，${meal_action}，让血糖稳一点。';
+	/// zh-CN: '略高于参考范围。核对主食的生熟重量和含糖饮料的份量。'
+	String get yellowHigh => '略高于参考范围。核对主食的生熟重量和含糖饮料的份量。';
 
 	/// zh-CN: '今天碳水太少了，${meal_action}，别亏待身体。'
 	String redLow({required Object meal_action}) => '今天碳水太少了，${meal_action}，别亏待身体。';
 
-	/// zh-CN: '碳水超得有点多，${meal_action}，让血糖稳一点。'
-	String redHigh({required Object meal_action}) => '碳水超得有点多，${meal_action}，让血糖稳一点。';
+	/// zh-CN: '明显高于参考范围。核对主食的生熟重量和含糖饮料的份量。'
+	String get redHigh => '明显高于参考范围。核对主食的生熟重量和含糖饮料的份量。';
 
 	/// zh-CN: '好像还没记到碳水哦，是不是漏了一餐？'
 	String get zero => '好像还没记到碳水哦，是不是漏了一餐？';
@@ -4980,14 +4995,14 @@ class Translations$nutrition$signalCard$advice$fat$zh_CN {
 	/// zh-CN: '好脂肪有点少，${meal_action}，帮助吸收维生素。'
 	String yellowLow({required Object meal_action}) => '好脂肪有点少，${meal_action}，帮助吸收维生素。';
 
-	/// zh-CN: '脂肪略高，${meal_action}，清淡一点更轻盈。'
-	String yellowHigh({required Object meal_action}) => '脂肪略高，${meal_action}，清淡一点更轻盈。';
+	/// zh-CN: '略高于参考范围。核对烹调油、酱料和坚果是否重复计算。'
+	String get yellowHigh => '略高于参考范围。核对烹调油、酱料和坚果是否重复计算。';
 
 	/// zh-CN: '好脂肪太少了，${meal_action}，身体需要它们帮忙吸收维生素。'
 	String redLow({required Object meal_action}) => '好脂肪太少了，${meal_action}，身体需要它们帮忙吸收维生素。';
 
-	/// zh-CN: '脂肪有点高了，${meal_action}，清淡一点更轻盈。'
-	String redHigh({required Object meal_action}) => '脂肪有点高了，${meal_action}，清淡一点更轻盈。';
+	/// zh-CN: '明显高于参考范围。核对烹调油、酱料和坚果是否重复计算。'
+	String get redHigh => '明显高于参考范围。核对烹调油、酱料和坚果是否重复计算。';
 
 	/// zh-CN: '好像还没记到脂肪哦，是不是漏了一餐？'
 	String get zero => '好像还没记到脂肪哦，是不是漏了一餐？';
@@ -5599,12 +5614,14 @@ extension on Translations {
 			'nutrition.data.summary.hasYellow' => '部分记录超出或低于参考范围，点开查看',
 			'nutrition.data.summary.inProgress' => '今天还在记录中，以下是目前的进度',
 			'nutrition.data.summary.progressLabel' => '记录中',
+			'nutrition.data.summary.excess' => ({required Object percent, required Object amount, required Object unit}) => '已记录目标的 ${percent}%，超出目标 ${amount} ${unit}。',
+			'nutrition.data.summary.unusual' => '记录已达到目标的两倍或以上，请先检查单位和重复记录。',
 			'nutrition.data.summary.progressAdvice' => '这里只统计已记录的食物。今天尚未结束，当前进度不能说明全天摄入不足。',
 			'nutrition.data.summary.historyAdvice' => '该日记录低于当前参考范围。请先核对是否有漏记。',
 			'nutrition.data.summary.hasRed' => '部分记录偏离参考范围，请核对已记食物和份量',
 			'nutrition.data.summary.empty' => '这一天还没有记录，记一笔信号灯就会亮起来',
 			'nutrition.data.summary.fallbackGoal' => '当前按默认目标估算，补全身体资料后会更准哦',
-			'nutrition.data.localEstimate' => '本地预估，联网后云端自动校准',
+			'nutrition.data.localEstimate' => '按已记录的食物和份量估算',
 			'nutrition.data.proDetails.title' => '专业数据',
 			'nutrition.data.proDetails.expand' => '查看详情',
 			'nutrition.data.proDetails.collapse' => '收起',
@@ -5648,26 +5665,26 @@ extension on Translations {
 			'nutrition.signalCard.zone.red' => '警示',
 			'nutrition.signalCard.advice.kcal.green' => '今天热量刚刚好，节奏很稳，继续保持～ 🌱',
 			'nutrition.signalCard.advice.kcal.yellowLow' => ({required Object meal_action}) => '今天吃得有点少，${meal_action}，身体会感谢你的。',
-			'nutrition.signalCard.advice.kcal.yellowHigh' => ({required Object meal_action}) => '热量有一点点高，${meal_action}，就回来啦。',
+			'nutrition.signalCard.advice.kcal.yellowHigh' => '略高于参考范围。核对高热量食物的份量，注意区分每份和每百克。',
 			'nutrition.signalCard.advice.kcal.redLow' => ({required Object meal_action}) => '今天摄入太少了，断食之外也要好好吃饭哦，${meal_action}。',
-			'nutrition.signalCard.advice.kcal.redHigh' => ({required Object meal_action}) => '热量小超啦，别焦虑，${meal_action}，明天又是新的一天。',
+			'nutrition.signalCard.advice.kcal.redHigh' => '明显高于参考范围。核对高热量食物的份量，注意区分每份和每百克。',
 			'nutrition.signalCard.advice.kcal.zero' => '好像还没记到今天的热量哦，是不是漏了一餐？',
 			'nutrition.signalCard.advice.protein.green' => '蛋白质满分！肌肉群给你比心 💪',
 			'nutrition.signalCard.advice.protein.yellowLow' => ({required Object meal_action}) => '蛋白质还差一点，${meal_action}，就够啦。',
 			'nutrition.signalCard.advice.protein.redLow' => ({required Object meal_action}) => '今天蛋白质有点少 🟡 ${meal_action}，给身体加点料。',
-			'nutrition.signalCard.advice.protein.redHigh' => ({required Object meal_action}) => '蛋白质有点多啦，${meal_action}，均衡一点更舒服。',
+			'nutrition.signalCard.advice.protein.redHigh' => '明显高于参考范围。核对肉蛋奶和蛋白补充品的份量。',
 			'nutrition.signalCard.advice.protein.zero' => '好像还没记到蛋白质哦，是不是漏了一餐？',
 			'nutrition.signalCard.advice.carb.green' => '碳水刚刚好，能量供应稳稳的。',
 			'nutrition.signalCard.advice.carb.yellowLow' => ({required Object meal_action}) => '碳水略少，${meal_action}，下午不容易犯困哦。',
-			'nutrition.signalCard.advice.carb.yellowHigh' => ({required Object meal_action}) => '碳水略高，${meal_action}，让血糖稳一点。',
+			'nutrition.signalCard.advice.carb.yellowHigh' => '略高于参考范围。核对主食的生熟重量和含糖饮料的份量。',
 			'nutrition.signalCard.advice.carb.redLow' => ({required Object meal_action}) => '今天碳水太少了，${meal_action}，别亏待身体。',
-			'nutrition.signalCard.advice.carb.redHigh' => ({required Object meal_action}) => '碳水超得有点多，${meal_action}，让血糖稳一点。',
+			'nutrition.signalCard.advice.carb.redHigh' => '明显高于参考范围。核对主食的生熟重量和含糖饮料的份量。',
 			'nutrition.signalCard.advice.carb.zero' => '好像还没记到碳水哦，是不是漏了一餐？',
 			'nutrition.signalCard.advice.fat.green' => '脂肪摄入很健康，皮肤和气色都会喜欢。',
 			'nutrition.signalCard.advice.fat.yellowLow' => ({required Object meal_action}) => '好脂肪有点少，${meal_action}，帮助吸收维生素。',
-			'nutrition.signalCard.advice.fat.yellowHigh' => ({required Object meal_action}) => '脂肪略高，${meal_action}，清淡一点更轻盈。',
+			'nutrition.signalCard.advice.fat.yellowHigh' => '略高于参考范围。核对烹调油、酱料和坚果是否重复计算。',
 			'nutrition.signalCard.advice.fat.redLow' => ({required Object meal_action}) => '好脂肪太少了，${meal_action}，身体需要它们帮忙吸收维生素。',
-			'nutrition.signalCard.advice.fat.redHigh' => ({required Object meal_action}) => '脂肪有点高了，${meal_action}，清淡一点更轻盈。',
+			'nutrition.signalCard.advice.fat.redHigh' => '明显高于参考范围。核对烹调油、酱料和坚果是否重复计算。',
 			'nutrition.signalCard.advice.fat.zero' => '好像还没记到脂肪哦，是不是漏了一餐？',
 			'nutrition.signalCard.advice.meal.breakfast' => '早餐加个鸡蛋或一杯豆浆',
 			'nutrition.signalCard.advice.meal.lunch' => '午餐来份掌心大的瘦肉或豆腐',
@@ -5828,6 +5845,9 @@ extension on Translations {
 			'settings.account.notLoggedIn' => '未登录',
 			'settings.account.login' => '登录',
 			'settings.account.signInAgain' => '账号不可用，请重新登录',
+			'settings.account.checkingIdentity' => '正在核对账号…',
+			'settings.account.identityOffline' => '网络不可用，点击重试',
+			'settings.account.identityFailed' => '账号信息加载失败，点击重试',
 			'settings.account.retryIdentity' => '点击重试',
 			'settings.account.avatar.edit' => '更换头像',
 			'settings.account.avatar.takePhoto' => '拍照',
@@ -6043,13 +6063,13 @@ extension on Translations {
 			'social.feed.anonymousPoster' => '匿名伙伴',
 			'social.feed.block' => '屏蔽该用户',
 			'social.feed.blockConfirm' => '屏蔽后将不再看到 TA 发布的内容。可随时在「设置 - 已屏蔽用户」中解除。',
+			_ => null,
+		} ?? switch (path) {
 			'social.feed.blocked' => '已屏蔽，不再显示 TA 的内容',
 			'social.feed.blockFailed' => '屏蔽失败，请稍后重试',
 			'social.feed.notPublicBadge' => '内容未公开，仅自己可见',
 			'social.feed.reviewReasonUnavailable' => '暂未提供审核说明。',
 			'social.blockedUsers.title' => '已屏蔽用户',
-			_ => null,
-		} ?? switch (path) {
 			'social.blockedUsers.empty' => '暂无屏蔽的用户。屏蔽后对方发布的内容不会出现在你的打卡流中。',
 			'social.blockedUsers.unknownUser' => 'EatWise 伙伴',
 			'social.blockedUsers.unblock' => '解除屏蔽',

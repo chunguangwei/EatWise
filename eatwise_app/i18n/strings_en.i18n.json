@@ -737,13 +737,15 @@
         "hasYellow": "Some logged amounts are outside the reference range. Tap for details.",
         "inProgress": "Today’s totals so far",
         "progressLabel": "So far",
+        "excess": "Logged ${percent}% of the target, ${amount} ${unit} above it.",
+        "unusual": "The log is at least twice the target. Check units and duplicate entries first.",
         "progressAdvice": "Only logged food is included. A partial day cannot show whether your full-day intake is low.",
         "historyAdvice": "The logged amount was below the current reference range. Check for missing entries.",
         "hasRed": "Check the logged foods and portions outside the reference range.",
         "empty": "Nothing logged this day — log a meal and the signal lights come on",
         "fallbackGoal": "Using default goals for now — complete your profile for sharper targets"
       },
-      "localEstimate": "Local estimate — the cloud fine-tunes it once you're online",
+      "localEstimate": "Estimated from logged foods and portions",
       "proDetails": {
         "title": "Pro data",
         "expand": "View details",
@@ -801,32 +803,32 @@
         "kcal": {
           "green": "Your calories are right on track today — nice and steady, keep it up! 🌱",
           "yellowLow": "You're a bit under on calories — ${meal_action}. Your body will thank you.",
-          "yellowHigh": "Calories are a touch high — ${meal_action} and you're right back on track.",
+          "yellowHigh": "Slightly above the reference range. Check portions of calorie-dense foods and whether labels are per serving or per 100 g.",
           "redLow": "You're well under today — outside your fasting window, do eat well: ${meal_action}.",
-          "redHigh": "A bit over on calories — no stress! ${meal_action}. Tomorrow's a fresh day.",
+          "redHigh": "Well above the reference range. Check portions of calorie-dense foods and whether labels are per serving or per 100 g.",
           "zero": "No calories logged yet — did a meal slip by?"
         },
         "protein": {
           "green": "Protein nailed it! Your muscles are sending you a heart 💪",
           "yellowLow": "Protein is almost there — ${meal_action} and you've got it.",
           "redLow": "Protein's on the low side today — ${meal_action} to give your body a boost.",
-          "redHigh": "A little much protein today — ${meal_action} for a comfier balance.",
+          "redHigh": "Well above the reference range. Check logged servings of protein foods and supplements.",
           "zero": "No protein logged yet — did a meal slip by?"
         },
         "carb": {
           "green": "Carbs are just right — steady energy all the way.",
           "yellowLow": "Carbs are a bit low — ${meal_action} to keep the afternoon slump away.",
-          "yellowHigh": "Carbs are a touch high — ${meal_action} to keep your blood sugar steady.",
+          "yellowHigh": "Slightly above the reference range. Check raw versus cooked weights of staple foods and portions of sweetened drinks.",
           "redLow": "Carbs are well under today — ${meal_action}. Don't shortchange your body.",
-          "redHigh": "Carbs ran quite high — ${meal_action} to keep your blood sugar steadier.",
+          "redHigh": "Well above the reference range. Check raw versus cooked weights of staple foods and portions of sweetened drinks.",
           "zero": "No carbs logged yet — did a meal slip by?"
         },
         "fat": {
           "green": "Healthy fat intake — your skin and glow will love it.",
           "yellowLow": "Good fats are a bit low — ${meal_action}; they help absorb vitamins.",
-          "yellowHigh": "Fat's a touch high — ${meal_action} for a lighter feel.",
+          "yellowHigh": "Slightly above the reference range. Check for duplicate entries for cooking oils, sauces and nuts.",
           "redLow": "Good fats are well under today — ${meal_action}; your body needs them to absorb vitamins.",
-          "redHigh": "Fat's on the high side — ${meal_action} for a lighter feel.",
+          "redHigh": "Well above the reference range. Check for duplicate entries for cooking oils, sauces and nuts.",
           "zero": "No fat logged yet — did a meal slip by?"
         },
         "meal": {
@@ -1042,6 +1044,9 @@
       "notLoggedIn": "Not signed in",
       "login": "Sign in",
       "signInAgain": "Account unavailable. Sign in again",
+      "checkingIdentity": "Checking account…",
+      "identityOffline": "Offline. Tap to retry",
+      "identityFailed": "Could not load account. Tap to retry",
       "retryIdentity": "Tap to retry",
       "avatar": {
         "edit": "Change avatar",
