@@ -59,6 +59,13 @@ final class WeightLogEntry {
   /// deleted measurements just to discover whether the server accepted them.
   final List<String> sentKeys;
 
+  /// Compare at the precision used by the editor and health imports.
+  /// A deleted row must still be recreated, even with the same measurements.
+  bool matchesMeasurement(double weight, double? fat) =>
+      !deleted &&
+      kg.toStringAsFixed(1) == weight.toStringAsFixed(1) &&
+      bodyFatPct?.toStringAsFixed(1) == fat?.toStringAsFixed(1);
+
   WeightLogEntry copyWith({
     bool? synced,
     String? serverId,
@@ -352,6 +359,7 @@ class WeightLogStore {
   Future<void> save(String localDate, double kg, {double? bodyFatPct}) async {
     final all = _loadAll();
     final previous = all[localDate];
+    if (previous?.matchesMeasurement(kg, bodyFatPct) == true) return;
     all[localDate] = WeightLogEntry(
       serverId: previous?.serverId,
       version: previous?.version,

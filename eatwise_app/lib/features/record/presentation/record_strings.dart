@@ -288,6 +288,9 @@ final class RecordStrings {
   String get useCloud => _t.record.weight.useCloud;
   String get useDevice => _t.record.weight.useDevice;
   String get removeCloud => _t.record.weight.removeCloud;
+  String get fatTitle => _t.record.weight.fatTitle;
+  String get missingFat => _t.record.weight.missingFat;
+  String get replaceBoth => _t.record.weight.replaceBoth;
   String get weightConflict => _t.record.weight.weightConflict;
   String get checkFailed => _t.record.weight.checkFailed;
   String get nextField => _t.record.weight.nextField;

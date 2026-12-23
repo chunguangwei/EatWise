@@ -850,6 +850,9 @@ class _Translations$record$weight$en extends Translations$record$weight$zh_CN {
 	@override String get invalidJin => 'Enter a value between 40 and 600 jin';
 	@override String get unitKg => 'kg';
 	@override String get unitJin => 'jin';
+	@override String get fatTitle => 'Body fat';
+	@override String get missingFat => 'Not recorded';
+	@override String get replaceBoth => 'The chosen entry replaces both values. Missing body fat will clear the previous value.';
 	@override String get bodyFatLabel => 'Body fat (%, optional)';
 	@override String get bodyFatInvalid => 'Enter a body fat between 1% and 70%';
 	@override String get localWeight => 'On device';
@@ -3014,6 +3017,9 @@ extension on TranslationsEn {
 			'record.weight.invalidJin' => 'Enter a value between 40 and 600 jin',
 			'record.weight.unitKg' => 'kg',
 			'record.weight.unitJin' => 'jin',
+			'record.weight.fatTitle' => 'Body fat',
+			'record.weight.missingFat' => 'Not recorded',
+			'record.weight.replaceBoth' => 'The chosen entry replaces both values. Missing body fat will clear the previous value.',
 			'record.weight.bodyFatLabel' => 'Body fat (%, optional)',
 			'record.weight.bodyFatInvalid' => 'Enter a body fat between 1% and 70%',
 			'record.weight.localWeight' => 'On device',
@@ -3174,11 +3180,11 @@ extension on TranslationsEn {
 			'fasting.home.metricSteps' => 'Steps today',
 			'fasting.home.metricLeft' => ({required Object kcal}) => '${kcal} kcal left',
 			'fasting.home.metricOver' => ({required Object kcal}) => '${kcal} kcal over',
+			_ => null,
+		} ?? switch (path) {
 			'fasting.home.metricBurnHint' => 'System activity + manual logs',
 			'fasting.home.metricWaterGoal' => ({required Object ml}) => 'Goal ${ml} ml',
 			'fasting.home.planProgress' => ({required Object week, required Object lost, required Object goal}) => 'Week ${week} · Lost ${lost} kg / Goal ${goal} kg',
-			_ => null,
-		} ?? switch (path) {
 			'fasting.home.planProgressBehind' => ({required Object week, required Object gap}) => 'Week ${week} · ${gap} kg to go',
 			'fasting.home.greeting.morning' => 'Good morning',
 			'fasting.home.greeting.noon' => 'Good noon',
@@ -3688,11 +3694,11 @@ extension on TranslationsEn {
 			'social.blockedUsers.unblockFailed' => 'Something went wrong. Please try again later.',
 			'social.blockedUsers.loadError' => 'Couldn\'t load the list. Please try again.',
 			'social.compose.title' => 'New check-in',
+			_ => null,
+		} ?? switch (path) {
 			'social.compose.hint' => 'Capture this moment of persistence…',
 			'social.compose.charCount' => ({required Object n}) => '${n}/500',
 			'social.compose.addPhoto' => 'Add photo',
-			_ => null,
-		} ?? switch (path) {
 			'social.compose.removePhoto' => 'Remove photo',
 			'social.compose.photoUploading' => 'Uploading photo…',
 			'social.compose.photoUploadFailed' => 'Photo upload failed',

@@ -93,6 +93,35 @@ void main() {
     await tester.pump(const Duration(milliseconds: 1));
   }
 
+  testWidgets('横屏拼音组合不中断且收键盘后保留草稿', (tester) async {
+    addTearDown(tester.view.reset);
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(390, 844);
+    await pumpCompose(tester);
+    await tester.tap(find.byType(TextField));
+    await tester.pump();
+    final editor = find.byType(EditableText);
+    final state = tester.state<EditableTextState>(editor);
+    const draft = TextEditingValue(
+      text: 'pin',
+      selection: TextSelection.collapsed(offset: 3),
+      composing: TextRange(start: 0, end: 3),
+    );
+    tester.testTextInput.updateEditingValue(draft);
+    tester.view.physicalSize = const Size(844, 390);
+    tester.view.viewInsets = const FakeViewPadding(bottom: 240);
+    await tester.pumpAndSettle();
+    expect(tester.state<EditableTextState>(editor), same(state));
+    expect(state.widget.controller.value, draft);
+    expect(state.widget.focusNode.hasFocus, isTrue);
+    tester.testTextInput.enterText('拼');
+    await tester.tap(find.byIcon(Icons.keyboard_hide_outlined));
+    tester.view.viewInsets = FakeViewPadding.zero;
+    await tester.pumpAndSettle();
+    expect(state.widget.focusNode.hasFocus, isFalse);
+    expect(state.widget.controller.text, '拼');
+    await unmount(tester);
+  });
   testWidgets('字数计数：输入后实时更新 x/500', (tester) async {
     await pumpCompose(tester);
     expect(find.text('0/500'), findsOneWidget);

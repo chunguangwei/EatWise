@@ -555,183 +555,203 @@ class _ComposePageState extends ConsumerState<_AccountDraft> {
                 title: Text(t.social.compose.title, style: textStyles.textXl),
               ),
         body: SafeArea(
-          child: ListView(
-            padding: EdgeInsets.all(compact ? 4 : AppSpacing.s4),
-            children: <Widget>[
-              if (!compact)
-                // streak 徽章（D-12：打卡带连续天数；0 不显示数字徽章，改引导文案 4.2）。
-                Container(
-                  padding: const EdgeInsets.all(AppSpacing.s3),
-                  decoration: BoxDecoration(
-                    color: colors.brandAccent.withValues(alpha: 0.12),
-                    borderRadius: radii.rMd,
-                  ),
-                  child: Row(
-                    children: <Widget>[
-                      Icon(
-                        Icons.local_fire_department,
-                        color: colors.brandAccent,
-                      ),
-                      const SizedBox(width: AppSpacing.s2),
-                      Expanded(
-                        child: Text(
-                          streak.currentStreak > 0
-                              ? t.social.compose.streakBadge(
-                                  days: streak.currentStreak,
-                                )
-                              : t.social.compose.noStreak,
-                          style: textStyles.textSm,
+          child: Row(
+            children: [
+              Expanded(
+                child: ListView(
+                  padding: EdgeInsets.all(compact ? 4 : AppSpacing.s4),
+                  children: <Widget>[
+                    if (!compact)
+                      // streak 徽章（D-12：打卡带连续天数；0 不显示数字徽章，改引导文案 4.2）。
+                      Container(
+                        padding: const EdgeInsets.all(AppSpacing.s3),
+                        decoration: BoxDecoration(
+                          color: colors.brandAccent.withValues(alpha: 0.12),
+                          borderRadius: radii.rMd,
                         ),
-                      ),
-                    ],
-                  ),
-                ),
-              if (!compact) const SizedBox(height: AppSpacing.s4),
-              // 输入卡（白卡承载：正文输入 + AI 润色 + 配图 + 匿名开关；
-              // 输入框装饰由主题 inputDecorationTheme 统一 rMd 填充描边）。
-              // Material 在外（ListTile 水波纹/背景需要 Material 祖先，与
-              // _ProfileHeaderCard 同构），阴影走内层 Container 装饰。
-              Material(
-                key: const ValueKey('compose-editor'),
-                color: colors.bgSecondary,
-                borderRadius: radii.rLg,
-                child: Container(
-                  padding: const EdgeInsets.all(AppSpacing.s4),
-                  decoration: AppSurfaces.card(
-                    colors,
-                    shadows,
-                    onMaterial: true,
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: <Widget>[
-                      // 文字输入（≤500 字计数，契约 §3.9 C1）。
-                      TextField(
-                        controller: _controller,
-                        readOnly: _submitting,
-                        maxLines: 6,
-                        maxLength: maxChars,
-                        buildCounter:
-                            (
-                              context, {
-                              required currentLength,
-                              required isFocused,
-                              maxLength,
-                            }) => Text(
-                              t.social.compose.charCount(n: currentLength),
-                              style: textStyles.textXs.copyWith(
-                                color: colors.textSecondary,
+                        child: Row(
+                          children: <Widget>[
+                            Icon(
+                              Icons.local_fire_department,
+                              color: colors.brandAccent,
+                            ),
+                            const SizedBox(width: AppSpacing.s2),
+                            Expanded(
+                              child: Text(
+                                streak.currentStreak > 0
+                                    ? t.social.compose.streakBadge(
+                                        days: streak.currentStreak,
+                                      )
+                                    : t.social.compose.noStreak,
+                                style: textStyles.textSm,
                               ),
                             ),
-                        // 点输入框外任意处收键盘（iOS 无返回手势收起，缺它键盘关不掉）。
-                        onTapOutside: (_) =>
-                            FocusManager.instance.primaryFocus?.unfocus(),
-                        // 任何编辑作废润色前快照（撤销入口随之消失，不会覆盖新文字）。
-                        onChanged: (_) {
-                          _failure = null;
-                          _textRevision++;
-                          if (_prePolishText != null) _prePolishText = null;
-                          setState(() {});
-                        },
-                        decoration: InputDecoration(
-                          hintText: t.social.compose.hint,
+                          ],
                         ),
                       ),
-                      // AI 润色（端侧视觉模型；服务为 null = 开关关/模型未就绪 →
-                      // 隐藏入口）；润色成功后出现常驻「撤销润色」，继续编辑即消失。
-                      if (ref.watch(postPolishServiceProvider) !=
-                          null) ...<Widget>[
-                        Align(
-                          alignment: Alignment.centerRight,
-                          child: TextButton.icon(
-                            onPressed:
-                                _polishing ||
-                                    _submitting ||
-                                    _controller.text.trim().isEmpty
-                                ? null
-                                : _polish,
-                            icon: _polishing
-                                ? const SizedBox(
-                                    height: 14,
-                                    width: 14,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2,
+                    if (!compact) const SizedBox(height: AppSpacing.s4),
+                    // 输入卡（白卡承载：正文输入 + AI 润色 + 配图 + 匿名开关；
+                    // 输入框装饰由主题 inputDecorationTheme 统一 rMd 填充描边）。
+                    // Material 在外（ListTile 水波纹/背景需要 Material 祖先，与
+                    // _ProfileHeaderCard 同构），阴影走内层 Container 装饰。
+                    Material(
+                      key: const ValueKey('compose-editor'),
+                      color: colors.bgSecondary,
+                      borderRadius: radii.rLg,
+                      child: Container(
+                        padding: const EdgeInsets.all(AppSpacing.s4),
+                        decoration: AppSurfaces.card(
+                          colors,
+                          shadows,
+                          onMaterial: true,
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: <Widget>[
+                            // 文字输入（≤500 字计数，契约 §3.9 C1）。
+                            TextField(
+                              controller: _controller,
+                              readOnly: _submitting,
+                              maxLines: 6,
+                              maxLength: maxChars,
+                              buildCounter:
+                                  (
+                                    context, {
+                                    required currentLength,
+                                    required isFocused,
+                                    maxLength,
+                                  }) => Text(
+                                    t.social.compose.charCount(
+                                      n: currentLength,
                                     ),
-                                  )
-                                : const Icon(
-                                    Icons.auto_fix_high_rounded,
-                                    size: 18,
+                                    style: textStyles.textXs.copyWith(
+                                      color: colors.textSecondary,
+                                    ),
                                   ),
-                            label: Text(switch ((_polishing, _polishPhase)) {
-                              (true, PostPolishPhase.loadingModel) =>
-                                t.social.compose.polishLoadingModel,
-                              (true, _) => t.social.compose.polishInferring,
-                              (false, _) => t.social.compose.polish,
-                            }),
-                          ),
-                        ),
-                        if (_prePolishText != null)
-                          Align(
-                            alignment: Alignment.centerRight,
-                            child: TextButton.icon(
-                              onPressed: _submitting ? null : _undoPolish,
-                              icon: const Icon(Icons.undo, size: 18),
-                              label: Text(t.social.compose.polishUndo),
+                              // 点输入框外任意处收键盘（iOS 无返回手势收起，缺它键盘关不掉）。
+                              onTapOutside: (_) =>
+                                  FocusManager.instance.primaryFocus?.unfocus(),
+                              // 任何编辑作废润色前快照（撤销入口随之消失，不会覆盖新文字）。
+                              onChanged: (_) {
+                                _failure = null;
+                                _textRevision++;
+                                _prePolishText = null;
+                                setState(() {});
+                              },
+                              decoration: InputDecoration(
+                                hintText: t.social.compose.hint,
+                              ),
                             ),
-                          ),
-                      ],
-                      const SizedBox(height: AppSpacing.s2),
-                      // 配图：选图即上传，上传中禁用发布；失败可重试或不带图发布。
-                      _buildPhotoSection(t),
-                      if (_photo != null)
-                        Padding(
-                          padding: const EdgeInsets.only(top: AppSpacing.s2),
-                          child: Text(
-                            t.social.compose.photoReviewHint,
-                            style: textStyles.textSm.copyWith(
-                              color: colors.textSecondary,
-                            ),
-                          ),
+                            // AI 润色（端侧视觉模型；服务为 null = 开关关/模型未就绪 →
+                            // 隐藏入口）；润色成功后出现常驻「撤销润色」，继续编辑即消失。
+                            if (ref.watch(postPolishServiceProvider) !=
+                                null) ...<Widget>[
+                              Align(
+                                alignment: Alignment.centerRight,
+                                child: TextButton.icon(
+                                  onPressed:
+                                      _polishing ||
+                                          _submitting ||
+                                          _controller.text.trim().isEmpty
+                                      ? null
+                                      : _polish,
+                                  icon: _polishing
+                                      ? const SizedBox(
+                                          height: 14,
+                                          width: 14,
+                                          child: CircularProgressIndicator(
+                                            strokeWidth: 2,
+                                          ),
+                                        )
+                                      : const Icon(
+                                          Icons.auto_fix_high_rounded,
+                                          size: 18,
+                                        ),
+                                  label: Text(switch ((
+                                    _polishing,
+                                    _polishPhase,
+                                  )) {
+                                    (true, PostPolishPhase.loadingModel) =>
+                                      t.social.compose.polishLoadingModel,
+                                    (true, _) =>
+                                      t.social.compose.polishInferring,
+                                    (false, _) => t.social.compose.polish,
+                                  }),
+                                ),
+                              ),
+                              if (_prePolishText != null)
+                                Align(
+                                  alignment: Alignment.centerRight,
+                                  child: TextButton.icon(
+                                    onPressed: _submitting ? null : _undoPolish,
+                                    icon: const Icon(Icons.undo, size: 18),
+                                    label: Text(t.social.compose.polishUndo),
+                                  ),
+                                ),
+                            ],
+                            const SizedBox(height: AppSpacing.s2),
+                            // 配图：选图即上传，上传中禁用发布；失败可重试或不带图发布。
+                            _buildPhotoSection(t),
+                            if (_photo != null)
+                              Padding(
+                                padding: const EdgeInsets.only(
+                                  top: AppSpacing.s2,
+                                ),
+                                child: Text(
+                                  t.social.compose.photoReviewHint,
+                                  style: textStyles.textSm.copyWith(
+                                    color: colors.textSecondary,
+                                  ),
+                                ),
+                              ),
+                            const SizedBox(height: AppSpacing.s2),
+                            // 匿名发布 + 默认头像选择。
+                            _buildAnonymousSection(t, colors, textStyles),
+                          ],
                         ),
-                      const SizedBox(height: AppSpacing.s2),
-                      // 匿名发布 + 默认头像选择。
-                      _buildAnonymousSection(t, colors, textStyles),
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(height: AppSpacing.s6),
-              BusyFilledButton(
-                label: _unconfirmed
-                    ? t.social.compose.retryDraft
-                    : _photo != null
-                    ? t.social.compose.submitForReview
-                    : t.social.compose.publish,
-                busyLabel: _photo != null
-                    ? t.social.compose.submitForReview
-                    : t.social.compose.publish,
-                busy: _submitting || _uploading || _polishing,
-                onPressed: _publish,
-              ),
-              if (_failure != null)
-                Semantics(
-                  liveRegion: true,
-                  child: Padding(
-                    padding: const EdgeInsets.only(top: AppSpacing.s3),
-                    child: Text(
-                      _failure!,
-                      style: textStyles.textSm.copyWith(
-                        color: Theme.of(context).colorScheme.error,
                       ),
                     ),
-                  ),
+                    const SizedBox(height: AppSpacing.s6),
+                    BusyFilledButton(
+                      label: _unconfirmed
+                          ? t.social.compose.retryDraft
+                          : _photo != null
+                          ? t.social.compose.submitForReview
+                          : t.social.compose.publish,
+                      busyLabel: _photo != null
+                          ? t.social.compose.submitForReview
+                          : t.social.compose.publish,
+                      busy: _submitting || _uploading || _polishing,
+                      onPressed: _publish,
+                    ),
+                    if (_failure != null)
+                      Semantics(
+                        liveRegion: true,
+                        child: Padding(
+                          padding: const EdgeInsets.only(top: AppSpacing.s3),
+                          child: Text(
+                            _failure!,
+                            style: textStyles.textSm.copyWith(
+                              color: Theme.of(context).colorScheme.error,
+                            ),
+                          ),
+                        ),
+                      ),
+                    if (_unconfirmed)
+                      Text(
+                        t.social.compose.leaveDraft,
+                        style: textStyles.textSm.copyWith(
+                          color: colors.textSecondary,
+                        ),
+                      ),
+                  ],
                 ),
-              if (_unconfirmed)
-                Text(
-                  t.social.compose.leaveDraft,
-                  style: textStyles.textSm.copyWith(
-                    color: colors.textSecondary,
-                  ),
+              ),
+              if (compact)
+                IconButton.filledTonal(
+                  tooltip: t.record.weight.hideKeys,
+                  icon: const Icon(Icons.keyboard_hide_outlined),
+                  onPressed: () => FocusScope.of(context).unfocus(),
                 ),
             ],
           ),

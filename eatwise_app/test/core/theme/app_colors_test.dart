@@ -11,6 +11,14 @@ void main() {
           : AppTheme.dark();
       for (final background in [colors.bgPrimary, colors.bgSecondary]) {
         expect(
+          contrastRatio(theme.colorScheme.error, background),
+          greaterThanOrEqualTo(4.5),
+        );
+        expect(
+          contrastRatio(theme.colorScheme.error, theme.colorScheme.onError),
+          greaterThanOrEqualTo(4.5),
+        );
+        expect(
           contrastRatio(theme.colorScheme.primary, background),
           greaterThanOrEqualTo(4.5),
         );

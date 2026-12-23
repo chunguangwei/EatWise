@@ -269,13 +269,27 @@ class _WeightCardState extends ConsumerState<_WeightCard> {
       if (!mounted || !active() || !TickerMode.valuesOf(context).enabled) {
         return;
       }
-      String describe(WeightLogEntry? row) {
-        if (row == null || row.deleted) return s.noWeight;
-        final fat = row.bodyFatPct;
-        return [
-          s.weightCurrent(row.kg.toStringAsFixed(1)),
-          if (fat != null) '${s.bodyFatLabel} ${fat.toStringAsFixed(1)}%',
-        ].join(' · ');
+      Widget comparison(String source, WeightLogEntry? row) {
+        final fat = row?.bodyFatPct;
+        return Padding(
+          padding: const EdgeInsets.only(top: 12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(source, style: Theme.of(context).textTheme.titleSmall),
+              if (row == null || row.deleted)
+                Text(s.noWeight)
+              else ...[
+                Text(
+                  '${s.weightTitle}  ${s.weightCurrent(row.kg.toStringAsFixed(1))}',
+                ),
+                Text(
+                  '${s.fatTitle}  ${fat == null ? s.missingFat : "${fat.toStringAsFixed(1)}%"}',
+                ),
+              ],
+            ],
+          ),
+        );
       }
 
       final local = await showDialog<bool>(
@@ -293,29 +307,48 @@ class _WeightCardState extends ConsumerState<_WeightCard> {
               });
               return const SizedBox.shrink();
             }
+            final actions = <Widget>[
+              TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: Text(s.cancelAction),
+              ),
+              if (!item.value.deleted || cloud != null)
+                TextButton(
+                  onPressed: () => Navigator.pop(ctx, true),
+                  child: Text(item.value.deleted ? s.removeCloud : s.useDevice),
+                ),
+              FilledButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: Text(s.useCloud),
+              ),
+            ];
+            final scrollActions =
+                MediaQuery.sizeOf(ctx).height < 440 ||
+                MediaQuery.textScalerOf(ctx).scale(16) > 22;
             return AlertDialog(
               scrollable: true,
               title: Text('${s.reviewWeight} · ${item.key}'),
-              content: Text(
-                '${s.weightConflict}\n\n${s.deviceValue}  ${describe(item.value)}\n${s.cloudValue}  ${describe(cloud)}',
-              ),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.pop(ctx),
-                  child: Text(s.cancelAction),
-                ),
-                if (!item.value.deleted || cloud != null)
-                  TextButton(
-                    onPressed: () => Navigator.pop(ctx, true),
-                    child: Text(
-                      item.value.deleted ? s.removeCloud : s.useDevice,
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(s.weightConflict),
+                  comparison(s.deviceValue, item.value),
+                  comparison(s.cloudValue, cloud),
+                  if (!item.value.deleted &&
+                      cloud != null &&
+                      !cloud.deleted &&
+                      (item.value.bodyFatPct == null) !=
+                          (cloud.bodyFatPct == null))
+                    Padding(
+                      padding: const EdgeInsets.only(top: 12),
+                      child: Text(s.replaceBoth),
                     ),
-                  ),
-                FilledButton(
-                  onPressed: () => Navigator.pop(ctx, false),
-                  child: Text(s.useCloud),
-                ),
-              ],
+                  if (scrollActions)
+                    Wrap(alignment: WrapAlignment.end, children: actions),
+                ],
+              ),
+              actions: scrollActions ? null : actions,
             );
           },
         ),
@@ -465,7 +498,8 @@ class _WeightCardState extends ConsumerState<_WeightCard> {
     final shadows = Theme.of(context).extension<AppShadows>()!;
     ref.watch(weightLogRevisionProvider);
     final store = ref.watch(weightLogStoreProvider);
-    final row = store.entryForDay(localDayKey(ref.watch(localDayProvider)));
+    final day = localDayKey(ref.watch(localDayProvider));
+    final row = store.entryForDay(day);
     final weight = row?.deleted == true ? null : row;
     final allowed =
         store.userId != 'anonymous' && ref.watch(healthAllowedProvider);
@@ -540,7 +574,11 @@ class _WeightCardState extends ConsumerState<_WeightCard> {
                     onPressed: _retrying
                         ? null
                         : () => unawaited(_review(conflict)),
-                    child: Text(s.reviewWeight),
+                    child: Text(
+                      conflict.key == day
+                          ? s.reviewWeight
+                          : '${s.reviewWeight} · ${conflict.key}',
+                    ),
                   ),
                 if (pending)
                   TextButton(
@@ -803,6 +841,19 @@ class _WeightDialogState extends ConsumerState<_WeightDialog> {
     }
     // 统一一位小数存储（i18n 规格：存储层统一 kg，展示保留 1 位小数）。
     final kg = (kgValue * 10).round() / 10;
+    // Compare the opened snapshot, never manufacture a new mutation for a
+    // read-only visit. Null fat and an explicitly cleared value differ.
+    final original = widget.current;
+    if (original != null && original.matchesMeasurement(kg, bodyFatPct)) {
+      if (!_active || _busy) return;
+      Navigator.of(context).pop(false);
+      if (original.synced &&
+          widget.store.userId != 'anonymous' &&
+          ref.read(healthAllowedProvider)) {
+        unawaited(ref.read(recordSyncEngineProvider).syncNow());
+      }
+      return;
+    }
     await _commit(
       s,
       () => widget.store.save(widget.day, kg, bodyFatPct: bodyFatPct),
@@ -838,6 +889,33 @@ class _WeightDialogState extends ConsumerState<_WeightDialog> {
         MediaQuery.viewInsetsOf(context).bottom > 0 &&
         MediaQuery.sizeOf(context).width >= 400 &&
         MediaQuery.textScalerOf(context).scale(16) <= 22;
+    final confirm = FilledButton(
+      onPressed: () => unawaited(_save(s)),
+      style: FilledButton.styleFrom(
+        backgroundColor: colors.actionPrimary,
+        minimumSize: const Size(88, 48),
+      ),
+      child: _busy
+          ? const SizedBox.square(
+              dimension: 18,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            )
+          : Text(
+              s.confirm,
+              style: textStyles.textBase.copyWith(
+                color: colors.onActionPrimary,
+              ),
+            ),
+    );
+    final sideActions =
+        compact &&
+        MediaQuery.viewInsetsOf(context).bottom > 0 &&
+        MediaQuery.sizeOf(context).width >= 480;
+    final hide = IconButton(
+      tooltip: s.hideKeys,
+      icon: const Icon(Icons.keyboard_hide_outlined),
+      onPressed: () => FocusScope.of(context).unfocus(),
+    );
     return PopScope(
       canPop: !_busy,
       child: Dialog(
@@ -849,218 +927,228 @@ class _WeightDialogState extends ConsumerState<_WeightDialog> {
         ),
         backgroundColor: colors.bgPrimary,
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 440),
+          constraints: BoxConstraints(maxWidth: sideActions ? 560 : 440),
           child: AbsorbPointer(
             absorbing: _busy,
-            child: SingleChildScrollView(
-              padding: EdgeInsets.all(compact ? 12 : 20),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: <Widget>[
-                  if (!inlineUnits)
-                    Text(s.weightDialogTitle, style: textStyles.textLg),
-                  // 公斤/斤切换（真机走查防呆：国内用户常按斤填写；存储统一 kg）。
-                  if (!inlineUnits)
-                    Align(
-                      alignment: Alignment.centerRight,
-                      child: SegmentedButton<WeightUnit>(
-                        key: const ValueKey<String>('record.weight.unit'),
-                        segments: <ButtonSegment<WeightUnit>>[
-                          ButtonSegment<WeightUnit>(
-                            value: WeightUnit.kg,
-                            label: Text(s.weightUnitKg),
-                          ),
-                          ButtonSegment<WeightUnit>(
-                            value: WeightUnit.jin,
-                            label: Text(s.weightUnitJin),
-                          ),
-                        ],
-                        selected: <WeightUnit>{_unit},
-                        onSelectionChanged: (selection) =>
-                            _onUnitChanged(selection.first),
-                      ),
-                    ),
-                  const SizedBox(height: AppSpacing.s2),
-                  TextField(
-                    key: _kgKey,
-                    focusNode: _kgFocus,
-                    controller: _controller,
-                    autofocus: true,
-                    textInputAction: TextInputAction.next,
-                    onChanged: (_) {
-                      if (_error != null) setState(() => _error = null);
-                    },
-                    keyboardType: const TextInputType.numberWithOptions(
-                      decimal: true,
-                    ),
-                    style: textStyles.textBase,
-                    onEditingComplete: () {
-                      _fatFocus.requestFocus();
-                      _reveal(_fatKey);
-                    },
-                    decoration: InputDecoration(
-                      labelText: _unit == WeightUnit.jin
-                          ? s.weightInputLabelJin
-                          : s.weightInputLabel,
-                      suffixIcon: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          if (inlineUnits)
-                            PopupMenuButton<WeightUnit>(
-                              key: const ValueKey('weight.compactUnit'),
-                              initialValue: _unit,
-                              onSelected: _onUnitChanged,
-                              itemBuilder: (_) => [
-                                PopupMenuItem(
+            child: Row(
+              children: [
+                Expanded(
+                  child: SingleChildScrollView(
+                    padding: EdgeInsets.all(compact ? 12 : 20),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: <Widget>[
+                        if (!inlineUnits)
+                          Text(s.weightDialogTitle, style: textStyles.textLg),
+                        // 公斤/斤切换（真机走查防呆：国内用户常按斤填写；存储统一 kg）。
+                        if (!inlineUnits)
+                          Align(
+                            alignment: Alignment.centerRight,
+                            child: SegmentedButton<WeightUnit>(
+                              key: const ValueKey<String>('record.weight.unit'),
+                              segments: <ButtonSegment<WeightUnit>>[
+                                ButtonSegment<WeightUnit>(
                                   value: WeightUnit.kg,
-                                  child: Text(s.weightUnitKg),
+                                  label: Text(s.weightUnitKg),
                                 ),
-                                PopupMenuItem(
+                                ButtonSegment<WeightUnit>(
                                   value: WeightUnit.jin,
-                                  child: Text(s.weightUnitJin),
+                                  label: Text(s.weightUnitJin),
                                 ),
                               ],
-                              child: ConstrainedBox(
-                                constraints: const BoxConstraints(
-                                  minHeight: 48,
-                                  minWidth: 48,
-                                ),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Text(
-                                      _unit == WeightUnit.kg
-                                          ? s.weightUnitKg
-                                          : s.weightUnitJin,
+                              selected: <WeightUnit>{_unit},
+                              onSelectionChanged: (selection) =>
+                                  _onUnitChanged(selection.first),
+                            ),
+                          ),
+                        const SizedBox(height: AppSpacing.s2),
+                        TextField(
+                          key: _kgKey,
+                          focusNode: _kgFocus,
+                          controller: _controller,
+                          autofocus: true,
+                          textInputAction: TextInputAction.next,
+                          onChanged: (_) {
+                            if (_error != null) setState(() => _error = null);
+                          },
+                          keyboardType: const TextInputType.numberWithOptions(
+                            decimal: true,
+                          ),
+                          style: textStyles.textBase,
+                          onEditingComplete: () {
+                            _fatFocus.requestFocus();
+                            _reveal(_fatKey);
+                          },
+                          decoration: InputDecoration(
+                            labelText: _unit == WeightUnit.jin
+                                ? s.weightInputLabelJin
+                                : s.weightInputLabel,
+                            suffixIcon: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                if (inlineUnits)
+                                  PopupMenuButton<WeightUnit>(
+                                    key: const ValueKey('weight.compactUnit'),
+                                    initialValue: _unit,
+                                    onSelected: _onUnitChanged,
+                                    itemBuilder: (_) => [
+                                      PopupMenuItem(
+                                        value: WeightUnit.kg,
+                                        child: Text(s.weightUnitKg),
+                                      ),
+                                      PopupMenuItem(
+                                        value: WeightUnit.jin,
+                                        child: Text(s.weightUnitJin),
+                                      ),
+                                    ],
+                                    child: ConstrainedBox(
+                                      constraints: const BoxConstraints(
+                                        minHeight: 48,
+                                        minWidth: 48,
+                                      ),
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Text(
+                                            _unit == WeightUnit.kg
+                                                ? s.weightUnitKg
+                                                : s.weightUnitJin,
+                                          ),
+                                          const Icon(Icons.arrow_drop_down),
+                                        ],
+                                      ),
                                     ),
-                                    const Icon(Icons.arrow_drop_down),
-                                  ],
+                                  ),
+                                IconButton(
+                                  tooltip: s.nextField,
+                                  icon: const Icon(Icons.arrow_forward_rounded),
+                                  onPressed: () {
+                                    _fatFocus.requestFocus();
+                                    _reveal(_fatKey);
+                                  },
                                 ),
+                              ],
+                            ),
+                            errorText: _error,
+                            errorMaxLines: 4,
+                            filled: true,
+                            fillColor: colors.bgSecondary,
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: AppSpacing.s4,
+                              vertical: AppSpacing.s3,
+                            ),
+                            constraints: const BoxConstraints(minHeight: 48),
+                            border: OutlineInputBorder(
+                              borderRadius: radii.rMd,
+                              borderSide: BorderSide.none,
+                            ),
+                            focusedBorder: OutlineInputBorder(
+                              borderRadius: radii.rMd,
+                              borderSide: BorderSide(
+                                color: colors.brandPrimary,
+                                width: 2,
                               ),
                             ),
-                          IconButton(
-                            tooltip: s.nextField,
-                            icon: const Icon(Icons.arrow_forward_rounded),
-                            onPressed: () {
-                              _fatFocus.requestFocus();
-                              _reveal(_fatKey);
-                            },
                           ),
+                        ),
+                        const SizedBox(height: AppSpacing.s2),
+                        // 体脂率（%，可空；阶段 C 体重管理闭环同步采集）。
+                        TextField(
+                          key: _fatKey,
+                          focusNode: _fatFocus,
+                          controller: _bodyFatController,
+                          textInputAction: TextInputAction.done,
+                          onChanged: (_) {
+                            if (_fatError != null) {
+                              setState(() => _fatError = null);
+                            }
+                          },
+                          keyboardType: const TextInputType.numberWithOptions(
+                            decimal: true,
+                          ),
+                          style: textStyles.textBase,
+                          onSubmitted: (_) => unawaited(_save(s)),
+                          decoration: InputDecoration(
+                            labelText: s.bodyFatLabel,
+                            errorText: _fatError,
+                            errorMaxLines: 4,
+                            suffixIcon: sideActions ? null : hide,
+                            filled: true,
+                            fillColor: colors.bgSecondary,
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: AppSpacing.s4,
+                              vertical: AppSpacing.s3,
+                            ),
+                            constraints: const BoxConstraints(minHeight: 48),
+                            border: OutlineInputBorder(
+                              borderRadius: radii.rMd,
+                              borderSide: BorderSide.none,
+                            ),
+                            focusedBorder: OutlineInputBorder(
+                              borderRadius: radii.rMd,
+                              borderSide: BorderSide(
+                                color: colors.brandPrimary,
+                                width: 2,
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        Wrap(
+                          alignment: WrapAlignment.end,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          spacing: 4,
+                          runSpacing: 4,
+                          children: [
+                            // 删除入口仅在已有当日记录时出现（编辑态）。
+                            if (widget.current != null)
+                              TextButton(
+                                key: const ValueKey<String>(
+                                  'record.weight.delete',
+                                ),
+                                onPressed: () => unawaited(_delete(s)),
+                                child: Text(
+                                  s.weightDeleteAction,
+                                  style: textStyles.textBase.copyWith(
+                                    color: Theme.of(context).colorScheme.error,
+                                  ),
+                                ),
+                              ),
+                            TextButton(
+                              onPressed: () => Navigator.of(context).pop(false),
+                              child: Text(
+                                s.cancelAction,
+                                style: textStyles.textBase,
+                              ),
+                            ),
+                            if (!sideActions) confirm,
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                if (sideActions)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: SingleChildScrollView(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          hide,
+                          if (inlineUnits)
+                            confirm
+                          else
+                            IconButton.filled(
+                              tooltip: s.confirm,
+                              onPressed: () => unawaited(_save(s)),
+                              icon: const Icon(Icons.check_rounded),
+                            ),
                         ],
                       ),
-                      errorText: _error,
-                      errorMaxLines: 4,
-                      filled: true,
-                      fillColor: colors.bgSecondary,
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: AppSpacing.s4,
-                        vertical: AppSpacing.s3,
-                      ),
-                      constraints: const BoxConstraints(minHeight: 48),
-                      border: OutlineInputBorder(
-                        borderRadius: radii.rMd,
-                        borderSide: BorderSide.none,
-                      ),
-                      focusedBorder: OutlineInputBorder(
-                        borderRadius: radii.rMd,
-                        borderSide: BorderSide(
-                          color: colors.brandPrimary,
-                          width: 2,
-                        ),
-                      ),
                     ),
                   ),
-                  const SizedBox(height: AppSpacing.s2),
-                  // 体脂率（%，可空；阶段 C 体重管理闭环同步采集）。
-                  TextField(
-                    key: _fatKey,
-                    focusNode: _fatFocus,
-                    controller: _bodyFatController,
-                    textInputAction: TextInputAction.done,
-                    onChanged: (_) {
-                      if (_fatError != null) setState(() => _fatError = null);
-                    },
-                    keyboardType: const TextInputType.numberWithOptions(
-                      decimal: true,
-                    ),
-                    style: textStyles.textBase,
-                    onSubmitted: (_) => unawaited(_save(s)),
-                    decoration: InputDecoration(
-                      labelText: s.bodyFatLabel,
-                      errorText: _fatError,
-                      errorMaxLines: 4,
-                      suffixIcon: IconButton(
-                        tooltip: s.hideKeys,
-                        icon: const Icon(Icons.keyboard_hide_outlined),
-                        onPressed: () => FocusScope.of(context).unfocus(),
-                      ),
-                      filled: true,
-                      fillColor: colors.bgSecondary,
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: AppSpacing.s4,
-                        vertical: AppSpacing.s3,
-                      ),
-                      constraints: const BoxConstraints(minHeight: 48),
-                      border: OutlineInputBorder(
-                        borderRadius: radii.rMd,
-                        borderSide: BorderSide.none,
-                      ),
-                      focusedBorder: OutlineInputBorder(
-                        borderRadius: radii.rMd,
-                        borderSide: BorderSide(
-                          color: colors.brandPrimary,
-                          width: 2,
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  Wrap(
-                    alignment: WrapAlignment.end,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    spacing: 4,
-                    runSpacing: 4,
-                    children: [
-                      // 删除入口仅在已有当日记录时出现（编辑态）。
-                      if (widget.current != null)
-                        TextButton(
-                          key: const ValueKey<String>('record.weight.delete'),
-                          onPressed: () => unawaited(_delete(s)),
-                          child: Text(
-                            s.weightDeleteAction,
-                            style: textStyles.textBase.copyWith(
-                              color: colors.signalRed,
-                            ),
-                          ),
-                        ),
-                      TextButton(
-                        onPressed: () => Navigator.of(context).pop(false),
-                        child: Text(s.cancelAction, style: textStyles.textBase),
-                      ),
-                      FilledButton(
-                        onPressed: () => unawaited(_save(s)),
-                        style: FilledButton.styleFrom(
-                          backgroundColor: colors.actionPrimary,
-                          minimumSize: const Size(88, 48),
-                        ),
-                        child: _busy
-                            ? const SizedBox.square(
-                                dimension: 18,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                ),
-                              )
-                            : Text(
-                                s.confirm,
-                                style: textStyles.textBase.copyWith(
-                                  color: colors.onActionPrimary,
-                                ),
-                              ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
+              ],
             ),
           ),
         ),
