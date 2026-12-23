@@ -72,6 +72,7 @@ class _RecordPageState extends ConsumerState<RecordPage> {
   final TextEditingController _amountController = TextEditingController();
 
   /// 搜索框焦点（识别降级对话框「手动搜索」出口对焦用）。
+  final _controlsScroll = ScrollController(keepScrollOffset: false);
   final FocusNode _searchFocusNode = FocusNode();
 
   /// 埋点服务（dispose 阶段不可再用 ref，提前持有）。
@@ -296,6 +297,7 @@ class _RecordPageState extends ConsumerState<RecordPage> {
     }
     _searchController.dispose();
     _amountController.dispose();
+    _controlsScroll.dispose();
     _searchFocusNode.dispose();
     super.dispose();
   }
@@ -677,6 +679,15 @@ class _RecordPageState extends ConsumerState<RecordPage> {
       return;
     }
     if (_feedbackTimer != null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted &&
+          _feedback != null &&
+          _controlsScroll.hasClients &&
+          _controlsScroll.offset > 0 &&
+          MediaQuery.viewInsetsOf(context).bottom == 0) {
+        _controlsScroll.jumpTo(0);
+      }
+    });
     _feedbackTimer = Timer(const Duration(seconds: 5), () {
       if (mounted) setState(() => _feedback = null);
     });
@@ -831,8 +842,14 @@ class _RecordPageState extends ConsumerState<RecordPage> {
                 selected != null &&
                 constraints.maxHeight < 260 &&
                 constraints.maxWidth >= 480;
+            final splitLog =
+                !keyboardVisible &&
+                selected == null &&
+                constraints.maxWidth >= 480 &&
+                constraints.maxHeight < 450;
             final latest = _recent.lastOrNull;
             final undoVisible =
+                !splitLog &&
                 latest != null &&
                 (!keyboardVisible ||
                     constraints.maxHeight >= 250 &&
@@ -860,11 +877,12 @@ class _RecordPageState extends ConsumerState<RecordPage> {
                 MediaQuery.sizeOf(context).height >= 640 &&
                 !_confirming;
             final showLightSection =
-                constraints.maxHeight >= 560 &&
+                constraints.maxHeight >=
+                    (pendingCount > 0 || showFeedback ? 620 : 560) &&
                 MediaQuery.textScalerOf(context).scale(14) <= 18;
             // Keep the same scroll ancestor across rotation so the active
             // TextField retains its IME connection even in tabletop mode.
-            final minimumHeight = tight
+            final minimumHeight = tight || splitLog
                 ? 0.0
                 : keyboardVisible
                 ? (compactInput
@@ -885,325 +903,372 @@ class _RecordPageState extends ConsumerState<RecordPage> {
                   double.infinity,
                 ),
                 child: Flex(
-                  direction: compactInput ? Axis.horizontal : Axis.vertical,
+                  direction: compactInput || splitLog
+                      ? Axis.horizontal
+                      : Axis.vertical,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: <Widget>[
-                    // Keep the entire search subtree stable when keyboard avoidance
-                    // removes entry cards or sync updates insert another Padding.
-                    // A key on TextField alone cannot preserve its editing connection
-                    // if its unkeyed parent is matched to a different sibling.
-                    Offstage(
-                      offstage: tight,
-                      child: SizedBox(
-                        key: const ValueKey('record-search-slot'),
-                        width: compactInput ? constraints.maxWidth * .45 : null,
-                        child: Align(
-                          alignment: Alignment.topCenter,
-                          heightFactor: 1,
-                          child: Padding(
-                            key: const ValueKey('record-search'),
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: AppSpacing.s4,
-                            ),
-                            child: TextField(
-                              controller: _searchController,
-                              focusNode: _searchFocusNode,
-                              style: textStyles.textBase,
-                              decoration: InputDecoration(
-                                hintText:
-                                    compactInput ||
-                                        constraints.maxWidth < 420 ||
-                                        MediaQuery.textScalerOf(
-                                              context,
-                                            ).scale(16) >
-                                            20
-                                    ? t.record.search.shortHint
-                                    : s.searchHint,
-                                prefixIcon: keyboardVisible
-                                    ? IconButton(
-                                        icon: const Icon(
-                                          Icons.keyboard_hide_outlined,
-                                        ),
-                                        tooltip: MaterialLocalizations.of(
-                                          context,
-                                        ).closeButtonTooltip,
-                                        onPressed: () =>
-                                            FocusScope.of(context).unfocus(),
-                                      )
-                                    : const Icon(Icons.search),
-                                // 一键清空（走查 B-4）：输入非空时出现。
-                                suffixIcon:
-                                    !compactUndo &&
-                                        _searchController.text.isEmpty
-                                    ? null
-                                    : Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          if (compactUndo)
-                                            IconButton(
-                                              tooltip: s.toastUndo,
-                                              icon: const Icon(
-                                                Icons.undo_rounded,
+                    // Keep the input mounted while only the axis and pane width
+                    // change. Editing a meal must never scroll the status pane.
+                    SizedBox(
+                      width: splitLog || compactInput
+                          ? constraints.maxWidth * .45
+                          : null,
+                      child: SingleChildScrollView(
+                        controller: _controlsScroll,
+                        primary: false,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            // Keep the entire search subtree stable when keyboard avoidance
+                            // removes entry cards or sync updates insert another Padding.
+                            // A key on TextField alone cannot preserve its editing connection
+                            // if its unkeyed parent is matched to a different sibling.
+                            Offstage(
+                              offstage: tight,
+                              child: SizedBox(
+                                key: const ValueKey('record-search-slot'),
+
+                                child: Align(
+                                  alignment: Alignment.topCenter,
+                                  heightFactor: 1,
+                                  child: Padding(
+                                    key: const ValueKey('record-search'),
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: AppSpacing.s4,
+                                    ),
+                                    child: TextField(
+                                      controller: _searchController,
+                                      focusNode: _searchFocusNode,
+                                      style: textStyles.textBase,
+                                      decoration: InputDecoration(
+                                        hintText:
+                                            compactInput ||
+                                                splitLog ||
+                                                constraints.maxWidth < 420 ||
+                                                MediaQuery.textScalerOf(
+                                                      context,
+                                                    ).scale(16) >
+                                                    20
+                                            ? t.record.search.shortHint
+                                            : s.searchHint,
+                                        prefixIcon: keyboardVisible
+                                            ? IconButton(
+                                                icon: const Icon(
+                                                  Icons.keyboard_hide_outlined,
+                                                ),
+                                                tooltip:
+                                                    MaterialLocalizations.of(
+                                                      context,
+                                                    ).closeButtonTooltip,
+                                                onPressed: () => FocusScope.of(
+                                                  context,
+                                                ).unfocus(),
+                                              )
+                                            : const Icon(Icons.search),
+                                        // 一键清空（走查 B-4）：输入非空时出现。
+                                        suffixIcon:
+                                            !compactUndo &&
+                                                _searchController.text.isEmpty
+                                            ? null
+                                            : Row(
+                                                mainAxisSize: MainAxisSize.min,
+                                                children: [
+                                                  if (compactUndo)
+                                                    IconButton(
+                                                      tooltip: s.toastUndo,
+                                                      icon: const Icon(
+                                                        Icons.undo_rounded,
+                                                      ),
+                                                      onPressed: () =>
+                                                          _recent.length > 1
+                                                          ? _pickUndo()
+                                                          : _undo(latest!),
+                                                    ),
+                                                  if (_searchController
+                                                      .text
+                                                      .isNotEmpty)
+                                                    IconButton(
+                                                      icon: const Icon(
+                                                        Icons.close,
+                                                      ),
+                                                      tooltip: s.searchClear,
+                                                      onPressed: () {
+                                                        _searchController
+                                                            .clear();
+                                                        ref
+                                                                .read(
+                                                                  recordSearchQueryProvider
+                                                                      .notifier,
+                                                                )
+                                                                .state =
+                                                            '';
+                                                      },
+                                                    ),
+                                                ],
                                               ),
-                                              onPressed: () =>
-                                                  _recent.length > 1
-                                                  ? _pickUndo()
-                                                  : _undo(latest!),
-                                            ),
-                                          if (_searchController.text.isNotEmpty)
-                                            IconButton(
-                                              icon: const Icon(Icons.close),
-                                              tooltip: s.searchClear,
-                                              onPressed: () {
-                                                _searchController.clear();
-                                                ref
-                                                        .read(
-                                                          recordSearchQueryProvider
-                                                              .notifier,
-                                                        )
-                                                        .state =
-                                                    '';
-                                              },
-                                            ),
-                                        ],
+                                        filled: true,
+                                        fillColor: colors.bgSecondary,
+                                        border: OutlineInputBorder(
+                                          borderRadius: radii.rMd,
+                                          borderSide: BorderSide.none,
+                                        ),
                                       ),
-                                filled: true,
-                                fillColor: colors.bgSecondary,
-                                border: OutlineInputBorder(
-                                  borderRadius: radii.rMd,
-                                  borderSide: BorderSide.none,
+                                      onChanged: (value) =>
+                                          ref
+                                                  .read(
+                                                    recordSearchQueryProvider
+                                                        .notifier,
+                                                  )
+                                                  .state =
+                                              value,
+                                    ),
+                                  ),
                                 ),
                               ),
-                              onChanged: (value) =>
-                                  ref
-                                          .read(
-                                            recordSearchQueryProvider.notifier,
-                                          )
-                                          .state =
-                                      value,
                             ),
-                          ),
+                            SizedBox(height: tight ? 0 : AppSpacing.s2),
+                            if (showFeedback)
+                              Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 16,
+                                  vertical: 4,
+                                ),
+                                child: Semantics(
+                                  liveRegion: true,
+                                  child: Text(
+                                    _feedback!,
+                                    style: textStyles.textSm.copyWith(
+                                      color: colors.textPrimary,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            if (undoVisible)
+                              Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 16,
+                                ),
+                                child: Row(
+                                  children: [
+                                    Icon(
+                                      Icons.check_circle_outline,
+                                      color: colors.actionPrimary,
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Expanded(
+                                      child: Semantics(
+                                        liveRegion: true,
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              s.toastRecorded,
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                            ),
+                                            Text(
+                                              _label(latest),
+                                              style: textStyles.textXs,
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                    if (_recent.length > 1)
+                                      IconButton(
+                                        tooltip: t.record.page.recent,
+                                        onPressed: _pickUndo,
+                                        icon: const Icon(Icons.history),
+                                      ),
+                                    TextButton(
+                                      onPressed: () => _undo(latest),
+                                      child: Text(s.toastUndo),
+                                    ),
+                                    CloseButton(
+                                      onPressed: () => _dismissUndo(latest),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            // 「待同步 N 条」可见入口：点击等待真实同步结果。
+                            if (pendingCount > 0 && !keyboardVisible)
+                              Padding(
+                                padding: const EdgeInsets.fromLTRB(
+                                  AppSpacing.s4,
+                                  AppSpacing.s2,
+                                  AppSpacing.s4,
+                                  0,
+                                ),
+                                child: Semantics(
+                                  button: !syncing,
+                                  label: bannerText,
+                                  child: Material(
+                                    color: colors.bgSecondary,
+                                    borderRadius: radii.rMd,
+                                    child: InkWell(
+                                      borderRadius: radii.rMd,
+                                      onTap: !allowed
+                                          ? () => showModalBottomSheet<void>(
+                                              useRootNavigator: true,
+                                              isScrollControlled: true,
+                                              useSafeArea: true,
+                                              context: context,
+                                              builder: (context) => Consumer(
+                                                builder: (context, ref, _) {
+                                                  ref.listen(
+                                                    healthAllowedProvider,
+                                                    (_, ok) {
+                                                      if (ok &&
+                                                          ModalRoute.of(
+                                                                context,
+                                                              )?.isCurrent ==
+                                                              true) {
+                                                        Navigator.pop(context);
+                                                      }
+                                                    },
+                                                  );
+                                                  return const FractionallySizedBox(
+                                                    heightFactor: .88,
+                                                    child: SafeArea(
+                                                      child: HealthPermission(),
+                                                    ),
+                                                  );
+                                                },
+                                              ),
+                                            )
+                                          : syncing
+                                          ? null
+                                          : _retryPending,
+                                      child: Container(
+                                        constraints: const BoxConstraints(
+                                          minHeight: 48,
+                                        ),
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: AppSpacing.s4,
+                                          vertical: AppSpacing.s3,
+                                        ),
+                                        child: Row(
+                                          children: <Widget>[
+                                            if (syncing)
+                                              SizedBox(
+                                                width: 24,
+                                                height: 24,
+                                                child:
+                                                    CircularProgressIndicator(
+                                                      strokeWidth: 2,
+                                                      color: colors.brandAccent,
+                                                    ),
+                                              )
+                                            else
+                                              Icon(
+                                                allowed
+                                                    ? Icons.cloud_upload_rounded
+                                                    : Icons.lock_outline,
+                                                color: colors.brandAccent,
+                                              ),
+                                            const SizedBox(
+                                              width: AppSpacing.s2,
+                                            ),
+                                            Expanded(
+                                              child: Text(
+                                                bannerText,
+                                                style: textStyles.textSm
+                                                    .copyWith(
+                                                      color: colors.textPrimary,
+                                                    ),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            // 五入口（D-16 + 扫码扩充 + 记运动）：拍照识别 / 语音录入 /
+                            // 常吃复用 / 扫码记 / 记运动（无 GMS 设备手动兜底，设备级纯本地）。
+                            // 优先五项同排，宽度不够时按三项、两项换行，
+                            // 故不放搜索框右侧图标（与三入口同排样式，层级一致）。
+                            // 薄荷走查 P2：拍照记为最高频 AI 入口，主色描边 + 浅主色底
+                            // 提升视觉权重，其余三格保持原样。
+                            // 键盘弹起时整行让位结果卡主流程（小屏 + 键盘下非 flex 兄弟
+                            // 会挤压结果卡把确认按钮顶出屏，真机走查）。
+                            if (!keyboardVisible && !shortLog && !narrowEditor)
+                              Padding(
+                                padding: splitLog
+                                    ? const EdgeInsets.fromLTRB(8, 4, 8, 4)
+                                    : const EdgeInsets.fromLTRB(16, 8, 16, 12),
+                                child: _EntryActions(
+                                  compact: splitLog,
+                                  children: <_EntryCard>[
+                                    _EntryCard(
+                                      icon: Icons.photo_camera_rounded,
+                                      label: s.entryPhoto,
+                                      highlighted: true,
+                                      onTap: () => _onEntryTap(
+                                        'camera',
+                                        () => unawaited(
+                                          startPhotoRecognition(context, ref),
+                                        ),
+                                      ),
+                                    ),
+                                    _EntryCard(
+                                      icon: Icons.mic_none_rounded,
+                                      label: s.entryVoice,
+                                      onTap: () => _onEntryTap(
+                                        'voice',
+                                        () => unawaited(
+                                          startVoiceInput(context, ref),
+                                        ),
+                                      ),
+                                    ),
+                                    _EntryCard(
+                                      icon: Icons.favorite_border_rounded,
+                                      label: s.entryFrequent,
+                                      onTap: () => _onEntryTap(
+                                        'frequent',
+                                        () => unawaited(
+                                          startFrequentPick(context),
+                                        ),
+                                      ),
+                                    ),
+                                    _EntryCard(
+                                      icon: Icons.qr_code_scanner_rounded,
+                                      label: BarcodeStrings.of(context).entry,
+                                      onTap: () => _onEntryTap(
+                                        'barcode',
+                                        () => unawaited(
+                                          startBarcodeScan(context, ref),
+                                        ),
+                                      ),
+                                    ),
+                                    // 记运动（无 GMS 设备手动兜底；设备级纯本地不上行）。
+                                    _EntryCard(
+                                      icon: Icons.directions_run_rounded,
+                                      label: s.entryExercise,
+                                      onTap: () => _onEntryTap(
+                                        'exercise',
+                                        () => unawaited(
+                                          startExerciseLog(context, ref),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            if (showLightSection &&
+                                !keyboardVisible &&
+                                !undoVisible &&
+                                selected == null)
+                              const LightRecordSection(),
+                          ],
                         ),
                       ),
                     ),
-                    SizedBox(height: tight ? 0 : AppSpacing.s2),
-                    if (showFeedback)
-                      Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 4,
-                        ),
-                        child: Semantics(
-                          liveRegion: true,
-                          child: Text(
-                            _feedback!,
-                            style: textStyles.textSm.copyWith(
-                              color: colors.textPrimary,
-                            ),
-                          ),
-                        ),
-                      ),
-                    if (undoVisible)
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 16),
-                        child: Row(
-                          children: [
-                            Icon(
-                              Icons.check_circle_outline,
-                              color: colors.actionPrimary,
-                            ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: Semantics(
-                                liveRegion: true,
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      s.toastRecorded,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                    Text(
-                                      _label(latest),
-                                      style: textStyles.textXs,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                            if (_recent.length > 1)
-                              IconButton(
-                                tooltip: t.record.page.recent,
-                                onPressed: _pickUndo,
-                                icon: const Icon(Icons.history),
-                              ),
-                            TextButton(
-                              onPressed: () => _undo(latest),
-                              child: Text(s.toastUndo),
-                            ),
-                            CloseButton(onPressed: () => _dismissUndo(latest)),
-                          ],
-                        ),
-                      ),
-                    // 「待同步 N 条」可见入口：点击等待真实同步结果。
-                    if (pendingCount > 0 && !keyboardVisible)
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(
-                          AppSpacing.s4,
-                          AppSpacing.s2,
-                          AppSpacing.s4,
-                          0,
-                        ),
-                        child: Semantics(
-                          button: !syncing,
-                          label: bannerText,
-                          child: Material(
-                            color: colors.bgSecondary,
-                            borderRadius: radii.rMd,
-                            child: InkWell(
-                              borderRadius: radii.rMd,
-                              onTap: !allowed
-                                  ? () => showModalBottomSheet<void>(
-                                      useRootNavigator: true,
-                                      isScrollControlled: true,
-                                      useSafeArea: true,
-                                      context: context,
-                                      builder: (context) => Consumer(
-                                        builder: (context, ref, _) {
-                                          ref.listen(healthAllowedProvider, (
-                                            _,
-                                            ok,
-                                          ) {
-                                            if (ok &&
-                                                ModalRoute.of(
-                                                      context,
-                                                    )?.isCurrent ==
-                                                    true) {
-                                              Navigator.pop(context);
-                                            }
-                                          });
-                                          return const FractionallySizedBox(
-                                            heightFactor: .88,
-                                            child: SafeArea(
-                                              child: HealthPermission(),
-                                            ),
-                                          );
-                                        },
-                                      ),
-                                    )
-                                  : syncing
-                                  ? null
-                                  : _retryPending,
-                              child: Container(
-                                constraints: const BoxConstraints(
-                                  minHeight: 48,
-                                ),
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: AppSpacing.s4,
-                                  vertical: AppSpacing.s3,
-                                ),
-                                child: Row(
-                                  children: <Widget>[
-                                    if (syncing)
-                                      SizedBox(
-                                        width: 24,
-                                        height: 24,
-                                        child: CircularProgressIndicator(
-                                          strokeWidth: 2,
-                                          color: colors.brandAccent,
-                                        ),
-                                      )
-                                    else
-                                      Icon(
-                                        allowed
-                                            ? Icons.cloud_upload_rounded
-                                            : Icons.lock_outline,
-                                        color: colors.brandAccent,
-                                      ),
-                                    const SizedBox(width: AppSpacing.s2),
-                                    Expanded(
-                                      child: Text(
-                                        bannerText,
-                                        style: textStyles.textSm.copyWith(
-                                          color: colors.textPrimary,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    // 五入口（D-16 + 扫码扩充 + 记运动）：拍照识别 / 语音录入 /
-                    // 常吃复用 / 扫码记 / 记运动（无 GMS 设备手动兜底，设备级纯本地）。
-                    // 优先五项同排，宽度不够时按三项、两项换行，
-                    // 故不放搜索框右侧图标（与三入口同排样式，层级一致）。
-                    // 薄荷走查 P2：拍照记为最高频 AI 入口，主色描边 + 浅主色底
-                    // 提升视觉权重，其余三格保持原样。
-                    // 键盘弹起时整行让位结果卡主流程（小屏 + 键盘下非 flex 兄弟
-                    // 会挤压结果卡把确认按钮顶出屏，真机走查）。
-                    if (!keyboardVisible && !shortLog && !narrowEditor)
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-                        child: _EntryActions(
-                          children: <Widget>[
-                            _EntryCard(
-                              icon: Icons.photo_camera_rounded,
-                              label: s.entryPhoto,
-                              highlighted: true,
-                              onTap: () => _onEntryTap(
-                                'camera',
-                                () => unawaited(
-                                  startPhotoRecognition(context, ref),
-                                ),
-                              ),
-                            ),
-                            _EntryCard(
-                              icon: Icons.mic_none_rounded,
-                              label: s.entryVoice,
-                              onTap: () => _onEntryTap(
-                                'voice',
-                                () => unawaited(startVoiceInput(context, ref)),
-                              ),
-                            ),
-                            _EntryCard(
-                              icon: Icons.favorite_border_rounded,
-                              label: s.entryFrequent,
-                              onTap: () => _onEntryTap(
-                                'frequent',
-                                () => unawaited(startFrequentPick(context)),
-                              ),
-                            ),
-                            _EntryCard(
-                              icon: Icons.qr_code_scanner_rounded,
-                              label: BarcodeStrings.of(context).entry,
-                              onTap: () => _onEntryTap(
-                                'barcode',
-                                () => unawaited(startBarcodeScan(context, ref)),
-                              ),
-                            ),
-                            // 记运动（无 GMS 设备手动兜底；设备级纯本地不上行）。
-                            _EntryCard(
-                              icon: Icons.directions_run_rounded,
-                              label: s.entryExercise,
-                              onTap: () => _onEntryTap(
-                                'exercise',
-                                () => unawaited(startExerciseLog(context, ref)),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    if (showLightSection &&
-                        !keyboardVisible &&
-                        !undoVisible &&
-                        selected == null)
-                      const LightRecordSection(),
                     Expanded(
                       child: Flex(
                         direction: sideBySide ? Axis.horizontal : Axis.vertical,
@@ -1250,7 +1315,10 @@ class _RecordPageState extends ConsumerState<RecordPage> {
                                           onChanged: (id, grams) =>
                                               _entryChanged(owner, id, grams),
                                           entries: todayEntries,
-                                          revealAfterEdit: _editedEntry != null,
+                                          highlightId:
+                                              _feedback == t.record.today.edited
+                                              ? _editedEntry
+                                              : null,
                                           revealId:
                                               _editedEntry ??
                                               (keyboardVisible &&
@@ -1502,7 +1570,8 @@ class _RecordPageState extends ConsumerState<RecordPage> {
                     // 今日聚合（本地预估，§2.6 注明待云端校准；键盘顶起时
                     // 收起此行给主流程让位，走查 Y1；结果卡展开时同样让位——
                     // 优化点 2 餐次 chips 行加高结果卡后，小屏二者并存会溢出）。
-                    if ((MediaQuery.textScalerOf(context).scale(14) <= 18 ||
+                    if (!splitLog &&
+                        (MediaQuery.textScalerOf(context).scale(14) <= 18 ||
                             constraints.maxHeight >= 680) &&
                         constraints.maxHeight >= 360 &&
                         today != null &&
@@ -1586,8 +1655,9 @@ class _RecordPageState extends ConsumerState<RecordPage> {
 
 /// Keep actions readable instead of squeezing five translated labels into one row.
 class _EntryActions extends StatelessWidget {
-  const _EntryActions({required this.children});
-  final List<Widget> children;
+  const _EntryActions({required this.children, required this.compact});
+  final bool compact;
+  final List<_EntryCard> children;
 
   @override
   Widget build(BuildContext context) {
@@ -1599,6 +1669,26 @@ class _EntryActions extends StatelessWidget {
         (LocaleSettings.currentLocale == AppLocale.en ? 74 : 56) * scale;
     return LayoutBuilder(
       builder: (context, constraints) {
+        if (compact) {
+          return Wrap(
+            alignment: WrapAlignment.spaceEvenly,
+            children: [
+              for (final item in children)
+                IconButton(
+                  tooltip: item.label,
+                  icon: Icon(item.icon),
+                  onPressed: item.onTap,
+                  color: Theme.of(
+                    context,
+                  ).extension<AppColors>()!.actionPrimary,
+                  constraints: const BoxConstraints(
+                    minWidth: 48,
+                    minHeight: 48,
+                  ),
+                ),
+            ],
+          );
+        }
         final capacity = ((constraints.maxWidth + 8) / (minWidth + 8))
             .floor()
             .clamp(2, children.length);

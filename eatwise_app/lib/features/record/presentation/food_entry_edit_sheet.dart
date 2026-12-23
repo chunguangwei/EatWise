@@ -54,6 +54,10 @@ class _FoodEntryEditSheetState extends ConsumerState<FoodEntryEditSheet> {
   // initState 捕获控制器：播种经 postFrameCallback 写值（dispose 期禁改 provider）。
   late final StateController<MealType?> _mealType;
 
+  late final _originalMeal =
+      widget.entry.mealType ??
+      suggestMealType(DateTime.parse(widget.entry.datetimeUtc).toLocal().hour);
+
   @override
   void initState() {
     super.initState();
@@ -65,11 +69,7 @@ class _FoodEntryEditSheetState extends ConsumerState<FoodEntryEditSheet> {
     // 用户不动直接保存=餐次不变（用当前小时会把早晨记录静默改成晚餐）。
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
-        _mealType.state =
-            widget.entry.mealType ??
-            suggestMealType(
-              DateTime.parse(widget.entry.datetimeUtc).toLocal().hour,
-            );
+        _mealType.state = _originalMeal;
       }
     });
   }
@@ -89,6 +89,11 @@ class _FoodEntryEditSheetState extends ConsumerState<FoodEntryEditSheet> {
   Future<void> _save() async {
     final amountG = _amountG;
     if (!_amountValid || _saving) return;
+    final meal = ref.read(recordMealTypeProvider) ?? _originalMeal;
+    if (amountG == widget.entry.amountG && meal == _originalMeal) {
+      Navigator.of(context).pop();
+      return;
+    }
     setState(() {
       _saving = true;
       _failed = false;
@@ -101,11 +106,7 @@ class _FoodEntryEditSheetState extends ConsumerState<FoodEntryEditSheet> {
     try {
       final saved = await ref
           .read(recordRepositoryProvider)
-          .updateEntry(
-            localId,
-            amountG: amountG!,
-            mealType: ref.read(recordMealTypeProvider),
-          );
+          .updateEntry(localId, amountG: amountG!, mealType: meal);
       // 用户可在写库期间下滑/返回关闭弹层；退场动画中 mounted 仍为 true，
       // 必须同时检查路由，避免再次 pop 掉底下的页面。
       if (!mounted || route?.isCurrent == false) return;

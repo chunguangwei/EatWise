@@ -39,11 +39,9 @@ final class AnalyticsContext {
     String? buildNumber,
     String? sessionId,
   }) : _localeTag = localeTag ?? (() => 'zh-CN'),
-       // 〔假设〕网络类型探测（connectivity_plus）留 TODO；缺省 'wifi'。
-       _networkType = networkType ?? (() => 'wifi'),
-       // 〔假设〕未引入 package_info_plus，缺省跟随 pubspec version。
-       _appVersion = appVersion ?? '1.0.0',
-       _buildNumber = buildNumber ?? '1',
+       _networkType = networkType ?? (() => 'none'),
+       _appVersion = appVersion ?? 'unknown',
+       _buildNumber = buildNumber ?? 'unknown',
        sessionId = sessionId ?? newSessionId();
 
   final DeviceIdentityStore deviceIdentityStore;

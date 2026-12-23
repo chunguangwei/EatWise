@@ -27,7 +27,7 @@ class TodayMealList extends StatefulWidget {
   const TodayMealList({
     required this.entries,
     this.revealId,
-    this.revealAfterEdit = false,
+    this.highlightId,
     required this.onChanged,
     super.key,
   });
@@ -37,7 +37,7 @@ class TodayMealList extends StatefulWidget {
   final void Function(String id, double? grams) onChanged;
 
   final String? revealId;
-  final bool revealAfterEdit;
+  final String? highlightId;
 
   @override
   State<TodayMealList> createState() => _TodayMealListState();
@@ -67,22 +67,6 @@ class _TodayMealListState extends State<TodayMealList> {
       if (!mounted || widget.revealId != id || target == null) return;
       final row = target.findRenderObject();
       if (row == null || !row.attached) return;
-      if (widget.revealAfterEdit) {
-        // In short landscape the outer page can also clip the meal viewport.
-        unawaited(
-          Scrollable.ensureVisible(
-            target,
-            alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
-          ),
-        );
-        unawaited(
-          Scrollable.ensureVisible(
-            target,
-            alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtStart,
-          ),
-        );
-        return;
-      }
       final position = Scrollable.of(target).position;
       final viewport = RenderAbstractViewport.of(row);
       final start = viewport.getOffsetToReveal(row, 0).offset;
@@ -178,6 +162,8 @@ class _TodayMealListState extends State<TodayMealList> {
                             key: group.items[i].localId == widget.revealId
                                 ? _target
                                 : null,
+                            highlighted:
+                                group.items[i].localId == widget.highlightId,
                             entry: group.items[i],
                             onChanged: widget.onChanged,
                           ),
@@ -197,13 +183,20 @@ class _TodayMealListState extends State<TodayMealList> {
 
 /// 单条记录行：食物名 + 份量/热量摘要 + 删除（走查修复：入账后无法删除）。
 class _EntryRow extends ConsumerWidget {
-  const _EntryRow({super.key, required this.entry, required this.onChanged});
+  final bool highlighted;
+  const _EntryRow({
+    super.key,
+    required this.highlighted,
+    required this.entry,
+    required this.onChanged,
+  });
   final void Function(String id, double? grams) onChanged;
 
   final FoodEntry entry;
 
   /// 删除确认弹窗（防误触）。
   Future<void> _confirmDelete(BuildContext context, WidgetRef ref) async {
+    FocusManager.instance.primaryFocus?.unfocus();
     final t = Translations.of(context);
     final s = RecordStrings.of(context);
     final yes = await showDialog<bool>(
@@ -296,6 +289,7 @@ class _EntryRow extends ConsumerWidget {
           color: colors.textSecondary,
           tooltip: t.record.today.editEntry,
           onPressed: () {
+            FocusManager.instance.primaryFocus?.unfocus();
             final meal = ref.read(recordMealTypeProvider.notifier);
             unawaited(
               showFoodEntryEditSheet(
@@ -317,7 +311,11 @@ class _EntryRow extends ConsumerWidget {
         onPressed: () => unawaited(_confirmDelete(context, ref)),
       ),
     ];
-    return Padding(
+    return AnimatedContainer(
+      duration: MediaQuery.disableAnimationsOf(context)
+          ? Duration.zero
+          : const Duration(milliseconds: 180),
+      color: highlighted ? colors.actionPrimary.withValues(alpha: .11) : null,
       padding: const EdgeInsets.symmetric(
         horizontal: AppSpacing.s4,
         vertical: AppSpacing.s1,

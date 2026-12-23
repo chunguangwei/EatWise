@@ -46,6 +46,14 @@ final localNotificationServiceProvider = Provider<NotificationService>((ref) {
 final notificationPermissionStatusProvider =
     StateProvider<NotificationPermissionStatus?>((ref) => null);
 
+// Notification authorization belongs to the installation, not an account.
+const _notificationDeclinedKey = 'notification_prompt_declined_v1';
+final notificationDeclinedProvider = StateProvider<bool>(
+  (ref) =>
+      ref.watch(sharedPreferencesProvider).getBool(_notificationDeclinedKey) ??
+      false,
+);
+
 /// 已登记待生效的换方案（T12，D-06）；无 pending 时为 null。
 ///
 /// watch [planVersionProvider]：一键启动/换方案登记/取消都会 +1，横幅
@@ -622,7 +630,7 @@ final class FastingTimerController extends Notifier<FastingTimerState> {
 
   /// 通知重排单入口（plan 可空 = NO_PLAN，调度器内清空断食侧、喝水侧
   /// 按兜底窗口照排）。回执写 [notificationPermissionStatusProvider] 供
-  /// 首页权限横幅消费；权限降级时走 [_retryPermissionOnce] 自愈。
+  /// 首页权限横幅消费。后台重排不申请权限，避免拒绝后冷启动再次弹窗。
   void _reschedule(
     FastingPlan? plan,
     int extensionMinutes,
@@ -643,40 +651,22 @@ final class FastingTimerController extends Notifier<FastingTimerState> {
             );
         ref.read(notificationPermissionStatusProvider.notifier).state =
             result.permissionStatus;
-        if (result.degraded) {
-          await _retryPermissionOnce(plan, extensionMinutes);
-        }
       } on Object {
         // 通知链路未装配（测试/预览）：计时不阻断。
       }
     }());
   }
 
-  /// 权限降级自愈（v1.13.28）：提醒类功能已开启（有断食方案或喝水开关开）
-  /// 即「用时申请」口径——重装/权限被系统回收后，首个降级重排自动补一次
-  /// 系统权限申请；授予则立刻补排，拒绝则不再本会话内重复打扰（首页横幅
-  /// 接力引导去系统设置）。每会话最多一次（控制器实例即会话生命周期）。
-  Future<void> _retryPermissionOnce(
-    FastingPlan? plan,
-    int extensionMinutes,
-  ) async {
-    if (_permissionRetryDone) return;
-    _permissionRetryDone = true;
-    final waterEnabled = ref.read(waterReminderStoreProvider).isEnabled;
-    if (plan == null && !waterEnabled) return; // 提醒功能全关：不申请
-    await requestNotificationPermissionAndReschedule(
-      openSettingsIfDenied: false,
-    );
-  }
-
-  bool _permissionRetryDone = false;
-
-  /// 首页权限横幅动作：申请通知权限；授予则立即补排（断食+喝水），仍拒绝
-  /// （系统不再弹窗）则引导去系统通知设置页。状态回写
-  /// [notificationPermissionStatusProvider] 驱动横幅显隐。
-  Future<void> requestNotificationPermissionAndReschedule({
-    bool openSettingsIfDenied = true,
-  }) async {
+  /// Only a separate, explicitly labelled settings action opens the OS page.
+  Future<void> requestNotificationPermissionAndReschedule() async {
+    if (ref.read(notificationDeclinedProvider)) {
+      try {
+        await AppSettings.openAppSettings(type: AppSettingsType.notification);
+      } on Object {
+        // No system settings handler on this platform.
+      }
+      return;
+    }
     NotificationPermissionStatus status;
     try {
       status = await ref
@@ -702,14 +692,11 @@ final class FastingTimerController extends Notifier<FastingTimerState> {
       } on Object {
         // 未装配：下一轮重排自然补齐。
       }
-    } else if (openSettingsIfDenied &&
-        status == NotificationPermissionStatus.denied) {
-      // 系统不再弹权限窗（此前已拒绝）：跳转系统通知设置页引导手动开启。
-      try {
-        await AppSettings.openAppSettings(type: AppSettingsType.notification);
-      } on Object {
-        // 防御：插件不可用。
-      }
+    } else if (status == NotificationPermissionStatus.denied) {
+      ref.read(notificationDeclinedProvider.notifier).state = true;
+      await ref
+          .read(sharedPreferencesProvider)
+          .setBool(_notificationDeclinedKey, true);
     }
   }
 }

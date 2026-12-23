@@ -420,6 +420,14 @@ void main() {
         tester,
         theme: AppTheme.light().copyWith(platform: platform),
       );
+      await tester.tap(find.byType(TextField).first);
+      await tester.pumpAndSettle();
+      final search = tester.state<EditableTextState>(
+        find.byType(EditableText).first,
+      );
+      tester.testTextInput.hide();
+      await tester.pumpAndSettle();
+      expect(search.widget.focusNode.hasFocus, isTrue);
       final edit = find.byIcon(Icons.edit_rounded).last;
       await tester.ensureVisible(edit);
       await tester.pumpAndSettle();
@@ -436,6 +444,10 @@ void main() {
       await tester.pumpAndSettle();
       tester.view.viewInsets = FakeViewPadding.zero;
       await tester.pumpAndSettle();
+      expect(search.widget.focusNode.hasFocus, isFalse);
+      expect(find.text('已更新记录').hitTestable(), findsOneWidget);
+      expect(find.textContaining('条待同步').hitTestable(), findsOneWidget);
+      expect(find.byTooltip('拍照记').hitTestable(), findsOneWidget);
       expect(find.text('12.59 克').hitTestable(), findsOneWidget);
       tester.view.physicalSize = const Size(390, 844);
       await tester.pumpAndSettle();
@@ -446,6 +458,54 @@ void main() {
       await settleUi(tester);
     });
   }
+
+  testWidgets('短横屏放大字和暗色下离线重试可见、恢复时不改变输入身份', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(740, 340);
+    addTearDown(tester.view.reset);
+    remote.mode = FakeRemoteMode.offline;
+    await repository.addEntry(
+      RecordDraft(
+        foodId: 'f-rice',
+        amountG: 12.5,
+        mealUtc: DateTime.now().toUtc(),
+        source: EntrySource.manual,
+      ),
+    );
+    await pumpPage(tester, theme: AppTheme.dark(), textScale: 1.6);
+    final search = tester.state<EditableTextState>(
+      find.byType(EditableText).first,
+    );
+    final retry = find.textContaining('条待同步');
+    expect(retry.hitTestable(), findsOneWidget);
+    expect(find.text('12.5 克').hitTestable(), findsOneWidget);
+    remote.mode = FakeRemoteMode.success;
+    await repository.retryPending();
+    await tester.pumpAndSettle();
+    expect(find.text('待同步记录已上传').hitTestable(), findsOneWidget);
+    expect(retry, findsNothing);
+    expect(
+      tester.state<EditableTextState>(find.byType(EditableText).first),
+      same(search),
+    );
+    await settleUi(tester);
+  });
+
+  testWidgets('横屏英文搜索按分栏可用宽度选择短提示', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(760, 360);
+    addTearDown(tester.view.reset);
+    await LocaleSettings.setLocale(AppLocale.en);
+    await pumpPage(tester);
+    expect(
+      tester
+          .widget<TextField>(find.byType(TextField).first)
+          .decoration
+          ?.hintText,
+      'Search foods',
+    );
+    await settleUi(tester);
+  });
 
   testWidgets('补传只有真实确认并清空队列后才短暂提示', (tester) async {
     remote.mode = FakeRemoteMode.offline;
