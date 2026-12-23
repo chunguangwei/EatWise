@@ -80,6 +80,51 @@ final class RecordRepository {
       StreamController<RecordSyncFailure>.broadcast();
 
   final Map<String, Future<void>> _activePushes = <String, Future<void>>{};
+  final _phaseChanges = StreamController<void>.broadcast();
+  bool _isScheduled(String id) => _pushTimers.containsKey(id);
+
+  /// The persistent queue drives background work. The banner only offers
+  /// retry for rows outside the undo window and outside an active request.
+  Stream<({int retry, int sending})> watchUploadFeedback() {
+    final output = StreamController<({int retry, int sending})>();
+    var ids = const <String>[];
+    void publish() {
+      if (_disposed || output.isClosed) return;
+      var retry = 0;
+      var sending = 0;
+      for (final id in ids) {
+        if (_isScheduled(id)) continue;
+        if (_activePushes.containsKey(id)) {
+          sending++;
+        } else {
+          retry++;
+        }
+      }
+      output.add((retry: retry, sending: sending));
+    }
+
+    final phase = _phaseChanges.stream.listen((_) => publish());
+    final rows = db.foodEntryDao
+        .watchPendingIds(userId)
+        .listen(
+          (value) {
+            ids = value;
+            publish();
+          },
+          onError: output.addError,
+          onDone: output.close,
+        );
+    output.onCancel = () {
+      unawaited(phase.cancel());
+      unawaited(rows.cancel());
+    };
+    return output.stream.distinct();
+  }
+
+  void _notifyPhase() {
+    if (!_disposed) _phaseChanges.add(null);
+  }
+
   bool _disposed = false;
 
   /// Provider 会话结束后不再发送请求或应用迟到回执。
@@ -362,6 +407,7 @@ final class RecordRepository {
     }
     _pushTimers.clear();
     _undoDeadlines.clear();
+    await _phaseChanges.close();
     await _failures.close();
   }
 
@@ -378,11 +424,15 @@ final class RecordRepository {
       _pushTimers.remove(localId);
       _undoDeadlines.remove(localId);
       unawaited(_push(localId));
+      _notifyPhase();
     });
+    _notifyPhase();
   }
 
   void _cancelPush(String localId) {
-    _pushTimers.remove(localId)?.cancel();
+    final timer = _pushTimers.remove(localId);
+    timer?.cancel();
+    if (timer != null) _notifyPhase();
     _undoDeadlines.remove(localId);
   }
 
@@ -414,10 +464,12 @@ final class RecordRepository {
             .onError<_RecordSessionClosed>((_, _) {})
             .onError<SessionChangedException>((_, _) {});
     _activePushes[localId] = pushing;
+    _notifyPhase();
     try {
       await pushing;
     } finally {
       unawaited(_activePushes.remove(localId));
+      _notifyPhase();
     }
   }
 

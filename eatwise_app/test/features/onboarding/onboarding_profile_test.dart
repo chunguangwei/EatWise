@@ -270,7 +270,7 @@ void main() {
       '700',
     );
     await pumpFrames(tester);
-    expect(find.text('请输入 50–600 之间的体重（斤）'), findsOneWidget);
+    expect(find.text('请输入 40–600 之间的体重（斤）'), findsOneWidget);
     await tester.scrollUntilVisible(
       find.byKey(const ValueKey<String>('onboarding.profile.save')),
       120,
@@ -292,7 +292,7 @@ void main() {
       '170',
     );
     await pumpFrames(tester);
-    expect(find.text('请输入 50–600 之间的体重（斤）'), findsNothing);
+    expect(find.text('请输入 40–600 之间的体重（斤）'), findsNothing);
     await tapVisible(tester, const ValueKey<String>('onboarding.profile.save'));
 
     // Q1=减脂且填了体重 → 目标页；跳过 → 推荐页。

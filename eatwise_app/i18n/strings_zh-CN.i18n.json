@@ -125,8 +125,8 @@
       "weightLabelJin": "体重（斤）",
       "weightHint": "如 60",
       "weightHintJin": "如 120",
-      "weightInvalid": "请输入 25–300 之间的体重",
-      "weightInvalidJin": "请输入 50–600 之间的体重（斤）",
+      "weightInvalid": "请输入 20–300 之间的体重",
+      "weightInvalidJin": "请输入 40–600 之间的体重（斤）",
       "weightUnitKg": "公斤",
       "weightUnitJin": "斤",
       "activityLabel": "日常活动量",
@@ -199,7 +199,7 @@
       "timeout": "同步请求超时，请稍后重试",
       "login": "请先登录后同步记录",
       "server": "同步服务暂不可用，请稍后重试",
-      "pending": "仍有记录待同步，请稍后重试",
+      "pending": "仍有记录待同步，稍后会自动尝试",
       "rejected": "部分记录未能通过服务器校验，请重新记录",
       "failed": "同步未完成，请稍后重试"
     },
@@ -222,7 +222,8 @@
       "comingSoon": "即将上线，先用手动搜索记一笔吧"
     },
     "pending": {
-      "banner": "还有 ${count} 条记录在路上，联网后自动同步"
+      "uploading": "正在同步记录…",
+      "banner": "有 ${count} 条待同步，点此重试"
     },
     "search": {
       "shortHint": "搜索食物",
@@ -562,6 +563,7 @@
     },
     "foodDetail": {
       "per100g": "每 100 克",
+      "portionEnergy": "千卡 · 本次 ${amount} 克",
       "kcalKj": "千卡 / ${kj} 千焦 · 每 100 克",
       "nutrientColumn": "营养素",
       "nrvColumn": "NRV%",
@@ -729,9 +731,15 @@
         "today": "今天"
       },
       "summary": {
-        "allGreen": "今天的营养节奏很稳，给你点个赞 🌱",
-        "hasYellow": "今天总体不错，个别营养素还差一点点",
-        "hasRed": "有几盏小红灯，别急，跟着下面的建议慢慢调",
+        "allGreen": "各项记录均在参考范围内",
+        "historyHigh": "该日记录高于当前参考范围。可核对份量和是否重复记录。",
+        "historyGreen": "该日记录在当前参考范围内。",
+        "hasYellow": "部分记录超出或低于参考范围，点开查看",
+        "inProgress": "今天还在记录中，以下是目前的进度",
+        "progressLabel": "记录中",
+        "progressAdvice": "这里只统计已记录的食物。今天尚未结束，当前进度不能说明全天摄入不足。",
+        "historyAdvice": "该日记录低于当前参考范围。请先核对是否有漏记。",
+        "hasRed": "部分记录偏离参考范围，请核对已记食物和份量",
         "empty": "这一天还没有记录，记一笔信号灯就会亮起来",
         "fallbackGoal": "当前按默认目标估算，补全身体资料后会更准哦"
       },

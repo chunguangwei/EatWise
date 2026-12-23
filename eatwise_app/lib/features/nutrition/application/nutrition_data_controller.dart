@@ -183,20 +183,28 @@ final Provider<MealSegment> mealSegmentProvider = Provider<MealSegment>((ref) {
 });
 
 /// 一句话总结语气（H2，温和品牌语气）。
-enum DaySummaryTone { empty, allGreen, hasYellow, hasRed }
+enum DaySummaryTone { empty, inProgress, allGreen, hasYellow, hasRed }
 
-/// 总结语气判定：无记录 → empty；任一红 → hasRed；任一黄 → hasYellow；
-/// 全绿 → allGreen。
+/// Today is an open log. Only high-side flags take priority over progress.
 final Provider<DaySummaryTone> daySummaryProvider = Provider<DaySummaryTone>((
   ref,
 ) {
   final signal = ref.watch(daySignalsProvider);
   if (!signal.hasData) return DaySummaryTone.empty;
+  final today =
+      dateOnly(ref.watch(selectedDateProvider)) ==
+      dateOnly(ref.watch(nutritionNowProvider));
+  var inProgress = false;
   var hasYellow = false;
   for (final verdict in signal.verdicts.values) {
+    if (today && verdict.belowRange) {
+      inProgress = true;
+      continue;
+    }
     if (verdict.zone == SignalZone.red) return DaySummaryTone.hasRed;
     if (verdict.zone == SignalZone.yellow) hasYellow = true;
   }
+  if (!hasYellow && inProgress) return DaySummaryTone.inProgress;
   return hasYellow ? DaySummaryTone.hasYellow : DaySummaryTone.allGreen;
 });
 

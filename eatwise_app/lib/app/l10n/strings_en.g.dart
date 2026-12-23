@@ -434,8 +434,8 @@ class _Translations$onboarding$profile$en extends Translations$onboarding$profil
 	@override String get weightLabelJin => 'Weight (jin)';
 	@override String get weightHint => 'e.g. 60';
 	@override String get weightHintJin => 'e.g. 120';
-	@override String get weightInvalid => 'Enter a weight between 25 and 300 kg';
-	@override String get weightInvalidJin => 'Enter a weight between 50 and 600 jin';
+	@override String get weightInvalid => 'Enter a weight between 20 and 300 kg';
+	@override String get weightInvalidJin => 'Enter a weight between 40 and 600 jin';
 	@override String get weightUnitKg => 'kg';
 	@override String get weightUnitJin => 'jin';
 	@override String get activityLabel => 'Daily activity level';
@@ -527,7 +527,7 @@ class _Translations$record$manualSync$en extends Translations$record$manualSync$
 	@override String get timeout => 'Sync timed out. Please try again later.';
 	@override String get login => 'Please sign in to sync your records.';
 	@override String get server => 'Sync service is temporarily unavailable. Please try again later.';
-	@override String get pending => 'Some records are still pending. Please try again later.';
+	@override String get pending => 'Some records are still pending. Sync will retry automatically.';
 	@override String get rejected => 'Some records were rejected by the server. Please record them again.';
 	@override String get failed => 'Sync could not complete. Please try again later.';
 }
@@ -570,7 +570,8 @@ class _Translations$record$pending$en extends Translations$record$pending$zh_CN 
 	final TranslationsEn _root; // ignore: unused_field
 
 	// Translations
-	@override String banner({required Object count}) => '${count} record(s) still on the way — will sync when online';
+	@override String get uploading => 'Syncing records…';
+	@override String banner({required Object count}) => '${count} pending · Tap to retry';
 }
 
 // Path: record.search
@@ -952,6 +953,7 @@ class _Translations$record$foodDetail$en extends Translations$record$foodDetail$
 
 	// Translations
 	@override String get per100g => 'per 100 g';
+	@override String portionEnergy({required Object amount}) => 'kcal · ${amount} g serving';
 	@override String kcalKj({required Object kj}) => 'kcal / ${kj} kJ · per 100 g';
 	@override String get nutrientColumn => 'Nutrient';
 	@override String get nrvColumn => 'NRV%';
@@ -2283,9 +2285,15 @@ class _Translations$nutrition$data$summary$en extends Translations$nutrition$dat
 	final TranslationsEn _root; // ignore: unused_field
 
 	// Translations
-	@override String get allGreen => 'Nice and steady today — give yourself a pat on the back 🌱';
-	@override String get hasYellow => 'Solid day overall — a nutrient or two needs a small top-up';
-	@override String get hasRed => 'A couple of red flags today — no stress, just follow the tips below';
+	@override String get allGreen => 'All logged amounts are within the reference ranges.';
+	@override String get historyHigh => 'The logged amount was above the current reference range. Check portions and duplicate entries.';
+	@override String get historyGreen => 'The logged amount was within the current reference range.';
+	@override String get hasYellow => 'Some logged amounts are outside the reference range. Tap for details.';
+	@override String get inProgress => 'Today’s totals so far';
+	@override String get progressLabel => 'So far';
+	@override String get progressAdvice => 'Only logged food is included. A partial day cannot show whether your full-day intake is low.';
+	@override String get historyAdvice => 'The logged amount was below the current reference range. Check for missing entries.';
+	@override String get hasRed => 'Check the logged foods and portions outside the reference range.';
 	@override String get empty => 'Nothing logged this day — log a meal and the signal lights come on';
 	@override String get fallbackGoal => 'Using default goals for now — complete your profile for sharper targets';
 }
@@ -2750,8 +2758,8 @@ extension on TranslationsEn {
 			'onboarding.profile.weightLabelJin' => 'Weight (jin)',
 			'onboarding.profile.weightHint' => 'e.g. 60',
 			'onboarding.profile.weightHintJin' => 'e.g. 120',
-			'onboarding.profile.weightInvalid' => 'Enter a weight between 25 and 300 kg',
-			'onboarding.profile.weightInvalidJin' => 'Enter a weight between 50 and 600 jin',
+			'onboarding.profile.weightInvalid' => 'Enter a weight between 20 and 300 kg',
+			'onboarding.profile.weightInvalidJin' => 'Enter a weight between 40 and 600 jin',
 			'onboarding.profile.weightUnitKg' => 'kg',
 			'onboarding.profile.weightUnitJin' => 'jin',
 			'onboarding.profile.activityLabel' => 'Daily activity level',
@@ -2806,7 +2814,7 @@ extension on TranslationsEn {
 			'record.manualSync.timeout' => 'Sync timed out. Please try again later.',
 			'record.manualSync.login' => 'Please sign in to sync your records.',
 			'record.manualSync.server' => 'Sync service is temporarily unavailable. Please try again later.',
-			'record.manualSync.pending' => 'Some records are still pending. Please try again later.',
+			'record.manualSync.pending' => 'Some records are still pending. Sync will retry automatically.',
 			'record.manualSync.rejected' => 'Some records were rejected by the server. Please record them again.',
 			'record.manualSync.failed' => 'Sync could not complete. Please try again later.',
 			'record.syncRejectedBatch' => ({required Object count}) => '${count} record(s) didn\'t pass server validation and were removed — please log them again',
@@ -2823,7 +2831,8 @@ extension on TranslationsEn {
 			'record.entries.frequent' => 'Usual',
 			'record.entries.exercise' => 'Exercise',
 			'record.entries.comingSoon' => 'Coming soon — search manually to log for now',
-			'record.pending.banner' => ({required Object count}) => '${count} record(s) still on the way — will sync when online',
+			'record.pending.uploading' => 'Syncing records…',
+			'record.pending.banner' => ({required Object count}) => '${count} pending · Tap to retry',
 			'record.search.shortHint' => 'Search foods',
 			'record.search.hint' => 'Search foods (Chinese or English)',
 			'record.search.empty' => 'No match? Try another keyword',
@@ -3111,6 +3120,7 @@ extension on TranslationsEn {
 			'record.empty.title' => 'No food stories yet — tap the orange button to log your first bite?',
 			'record.duringFast.badge' => 'During fast',
 			'record.foodDetail.per100g' => 'per 100 g',
+			'record.foodDetail.portionEnergy' => ({required Object amount}) => 'kcal · ${amount} g serving',
 			'record.foodDetail.kcalKj' => ({required Object kj}) => 'kcal / ${kj} kJ · per 100 g',
 			'record.foodDetail.nutrientColumn' => 'Nutrient',
 			'record.foodDetail.nrvColumn' => 'NRV%',
@@ -3178,10 +3188,10 @@ extension on TranslationsEn {
 			'fasting.home.metricExercise' => 'Exercise burn',
 			'fasting.home.metricWater' => 'Water today',
 			'fasting.home.metricSteps' => 'Steps today',
-			'fasting.home.metricLeft' => ({required Object kcal}) => '${kcal} kcal left',
-			'fasting.home.metricOver' => ({required Object kcal}) => '${kcal} kcal over',
 			_ => null,
 		} ?? switch (path) {
+			'fasting.home.metricLeft' => ({required Object kcal}) => '${kcal} kcal left',
+			'fasting.home.metricOver' => ({required Object kcal}) => '${kcal} kcal over',
 			'fasting.home.metricBurnHint' => 'System activity + manual logs',
 			'fasting.home.metricWaterGoal' => ({required Object ml}) => 'Goal ${ml} ml',
 			'fasting.home.planProgress' => ({required Object week, required Object lost, required Object goal}) => 'Week ${week} · Lost ${lost} kg / Goal ${goal} kg',
@@ -3237,9 +3247,15 @@ extension on TranslationsEn {
 			'nutrition.data.dateSwitcher.nextDay' => 'Next day',
 			'nutrition.data.dateSwitcher.backToToday' => 'Back to today',
 			'nutrition.data.dateSwitcher.today' => 'Today',
-			'nutrition.data.summary.allGreen' => 'Nice and steady today — give yourself a pat on the back 🌱',
-			'nutrition.data.summary.hasYellow' => 'Solid day overall — a nutrient or two needs a small top-up',
-			'nutrition.data.summary.hasRed' => 'A couple of red flags today — no stress, just follow the tips below',
+			'nutrition.data.summary.allGreen' => 'All logged amounts are within the reference ranges.',
+			'nutrition.data.summary.historyHigh' => 'The logged amount was above the current reference range. Check portions and duplicate entries.',
+			'nutrition.data.summary.historyGreen' => 'The logged amount was within the current reference range.',
+			'nutrition.data.summary.hasYellow' => 'Some logged amounts are outside the reference range. Tap for details.',
+			'nutrition.data.summary.inProgress' => 'Today’s totals so far',
+			'nutrition.data.summary.progressLabel' => 'So far',
+			'nutrition.data.summary.progressAdvice' => 'Only logged food is included. A partial day cannot show whether your full-day intake is low.',
+			'nutrition.data.summary.historyAdvice' => 'The logged amount was below the current reference range. Check for missing entries.',
+			'nutrition.data.summary.hasRed' => 'Check the logged foods and portions outside the reference range.',
 			'nutrition.data.summary.empty' => 'Nothing logged this day — log a meal and the signal lights come on',
 			'nutrition.data.summary.fallbackGoal' => 'Using default goals for now — complete your profile for sharper targets',
 			'nutrition.data.localEstimate' => 'Local estimate — the cloud fine-tunes it once you\'re online',
@@ -3686,6 +3702,8 @@ extension on TranslationsEn {
 			'social.feed.notPublicBadge' => 'Not public. Only you can see this post.',
 			'social.feed.reviewReasonUnavailable' => 'No review explanation was provided.',
 			'social.blockedUsers.title' => 'Blocked users',
+			_ => null,
+		} ?? switch (path) {
 			'social.blockedUsers.empty' => 'No blocked users. Posts from people you block won\'t show up in your feed.',
 			'social.blockedUsers.unknownUser' => 'EatWise buddy',
 			'social.blockedUsers.unblock' => 'Unblock',
@@ -3694,8 +3712,6 @@ extension on TranslationsEn {
 			'social.blockedUsers.unblockFailed' => 'Something went wrong. Please try again later.',
 			'social.blockedUsers.loadError' => 'Couldn\'t load the list. Please try again.',
 			'social.compose.title' => 'New check-in',
-			_ => null,
-		} ?? switch (path) {
 			'social.compose.hint' => 'Capture this moment of persistence…',
 			'social.compose.charCount' => ({required Object n}) => '${n}/500',
 			'social.compose.addPhoto' => 'Add photo',

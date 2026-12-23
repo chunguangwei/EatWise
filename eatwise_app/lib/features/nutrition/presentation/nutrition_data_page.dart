@@ -80,7 +80,11 @@ class _NutritionDataPageState extends ConsumerState<NutritionDataPage> {
       DateTime.now(),
     );
 
+    final today =
+        dateOnly(ref.watch(selectedDateProvider)) ==
+        dateOnly(ref.watch(nutritionNowProvider));
     final summaryText = switch (tone) {
+      DaySummaryTone.inProgress => t.nutrition.data.summary.inProgress,
       DaySummaryTone.empty => t.nutrition.data.summary.empty,
       DaySummaryTone.allGreen => t.nutrition.data.summary.allGreen,
       DaySummaryTone.hasYellow => t.nutrition.data.summary.hasYellow,
@@ -152,6 +156,7 @@ class _NutritionDataPageState extends ConsumerState<NutritionDataPage> {
                   signal: signal,
                   goal: goal,
                   mealSegment: mealSegment,
+                  today: today,
                   exposureDateKey: '$dateOffset',
                   onCardTap: (nutrient, verdict) {
                     // 信号灯卡点击（§3.4 signal_card_click）。
@@ -161,7 +166,7 @@ class _NutritionDataPageState extends ConsumerState<NutritionDataPage> {
                           'signal_card_click',
                           properties: <String, Object?>{
                             'nutrient': _nutrientEventValue(nutrient),
-                            'signal_level': verdict.zone.name,
+                            'signal_level': verdict.displayLevel(today),
                           },
                         );
                   },

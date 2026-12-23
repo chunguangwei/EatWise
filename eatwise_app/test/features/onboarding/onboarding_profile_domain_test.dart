@@ -24,7 +24,10 @@ void main() {
       expect(isValidHeightCm(99.9), isFalse);
       expect(isValidWeightKg(25), isTrue);
       expect(isValidWeightKg(300), isTrue);
-      expect(isValidWeightKg(24.9), isFalse);
+      expect(isValidWeightKg(20), isTrue);
+      expect(isValidWeightKg(19.9), isFalse);
+      expect(isValidTargetWeightKg(24.9), isFalse);
+      expect(isValidTargetWeightKg(25), isTrue);
     });
   });
 

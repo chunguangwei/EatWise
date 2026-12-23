@@ -125,8 +125,8 @@
       "weightLabelJin": "Weight (jin)",
       "weightHint": "e.g. 60",
       "weightHintJin": "e.g. 120",
-      "weightInvalid": "Enter a weight between 25 and 300 kg",
-      "weightInvalidJin": "Enter a weight between 50 and 600 jin",
+      "weightInvalid": "Enter a weight between 20 and 300 kg",
+      "weightInvalidJin": "Enter a weight between 40 and 600 jin",
       "weightUnitKg": "kg",
       "weightUnitJin": "jin",
       "activityLabel": "Daily activity level",
@@ -199,7 +199,7 @@
       "timeout": "Sync timed out. Please try again later.",
       "login": "Please sign in to sync your records.",
       "server": "Sync service is temporarily unavailable. Please try again later.",
-      "pending": "Some records are still pending. Please try again later.",
+      "pending": "Some records are still pending. Sync will retry automatically.",
       "rejected": "Some records were rejected by the server. Please record them again.",
       "failed": "Sync could not complete. Please try again later."
     },
@@ -222,7 +222,8 @@
       "comingSoon": "Coming soon — search manually to log for now"
     },
     "pending": {
-      "banner": "${count} record(s) still on the way — will sync when online"
+      "uploading": "Syncing records…",
+      "banner": "${count} pending · Tap to retry"
     },
     "search": {
       "shortHint": "Search foods",
@@ -562,6 +563,7 @@
     },
     "foodDetail": {
       "per100g": "per 100 g",
+      "portionEnergy": "kcal · ${amount} g serving",
       "kcalKj": "kcal / ${kj} kJ · per 100 g",
       "nutrientColumn": "Nutrient",
       "nrvColumn": "NRV%",
@@ -729,9 +731,15 @@
         "today": "Today"
       },
       "summary": {
-        "allGreen": "Nice and steady today — give yourself a pat on the back 🌱",
-        "hasYellow": "Solid day overall — a nutrient or two needs a small top-up",
-        "hasRed": "A couple of red flags today — no stress, just follow the tips below",
+        "allGreen": "All logged amounts are within the reference ranges.",
+        "historyHigh": "The logged amount was above the current reference range. Check portions and duplicate entries.",
+        "historyGreen": "The logged amount was within the current reference range.",
+        "hasYellow": "Some logged amounts are outside the reference range. Tap for details.",
+        "inProgress": "Today’s totals so far",
+        "progressLabel": "So far",
+        "progressAdvice": "Only logged food is included. A partial day cannot show whether your full-day intake is low.",
+        "historyAdvice": "The logged amount was below the current reference range. Check for missing entries.",
+        "hasRed": "Check the logged foods and portions outside the reference range.",
         "empty": "Nothing logged this day — log a meal and the signal lights come on",
         "fallbackGoal": "Using default goals for now — complete your profile for sharper targets"
       },

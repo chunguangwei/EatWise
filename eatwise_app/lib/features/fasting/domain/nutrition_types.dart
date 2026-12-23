@@ -33,6 +33,11 @@ final class SignalVerdict {
   /// 细分落区（方向），用于映射建议模板 key。
   final SignalSubZone subZone;
 
+  bool get belowRange =>
+      subZone == SignalSubZone.redLow || subZone == SignalSubZone.yellowLow;
+  String displayLevel(bool today) =>
+      today && belowRange ? 'progress' : zone.name;
+
   @override
   bool operator ==(Object other) =>
       other is SignalVerdict && other.zone == zone && other.subZone == subZone;

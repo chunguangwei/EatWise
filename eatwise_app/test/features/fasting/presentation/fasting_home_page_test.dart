@@ -427,7 +427,7 @@ void main() {
     await unmount(tester);
   });
 
-  testWidgets('mini signal-card 三态：色+图标+文字三重编码', (tester) async {
+  testWidgets('mini signal-card 今日偏低显示进度', (tester) async {
     // 目标：热量 2000 / 蛋白 100 / 碳水 200 / 脂肪 60（seedActivePlanPrefs）
     // 摄入：热量 2000（100% 绿）/ 蛋白 80（80% 黄）/ 碳水 100（50% 红）
     todayCache = const DailyNutritionCache(
@@ -446,8 +446,8 @@ void main() {
     // 指标网格加高后信号卡落在视口外，先滚到底部。
     await tester.scrollUntilVisible(find.text('达标'), 100);
     expect(find.text('达标'), findsOneWidget); // 绿：热量
-    expect(find.text('适量提醒'), findsOneWidget); // 黄：蛋白质
-    expect(find.text('警示'), findsOneWidget); // 红：碳水
+    expect(find.text('记录中'), findsNWidgets(2));
+    expect(find.text('警示'), findsNothing);
     expect(find.text('蛋白质'), findsOneWidget);
     expect(find.text('碳水'), findsOneWidget);
     // "热量" 文本现在在图例（GaugeLegendRow）和 MiniSignalCards 各一个，
@@ -460,8 +460,8 @@ void main() {
       findsOneWidget,
     );
     expect(find.byIcon(Icons.check_circle), findsOneWidget);
-    expect(find.byIcon(Icons.error), findsOneWidget);
-    expect(find.byIcon(Icons.cancel), findsOneWidget);
+    expect(find.byIcon(Icons.timelapse), findsNWidgets(2));
+    expect(find.byIcon(Icons.cancel), findsNothing);
 
     await unmount(tester);
   });

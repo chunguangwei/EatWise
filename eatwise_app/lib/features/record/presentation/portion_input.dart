@@ -58,14 +58,15 @@ class PortionActions extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (compact) return confirm;
     final label = Translations.of(context).record.page.addAnother;
     final colors = Theme.of(context).extension<AppColors>()!;
     return LayoutBuilder(
       builder: (context, bounds) {
         final scale = MediaQuery.textScalerOf(context).scale(16) / 16;
         final showLabel =
-            bounds.maxWidth >= 332 * scale.clamp(1.0, 2.0) && scale <= 1.4;
+            !compact &&
+            bounds.maxWidth >= 332 * scale.clamp(1.0, 2.0) &&
+            scale <= 1.4;
         return Row(
           children: [
             Expanded(child: confirm),

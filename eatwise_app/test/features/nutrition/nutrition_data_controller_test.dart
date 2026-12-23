@@ -135,6 +135,22 @@ void main() {
       expect(container.read(daySummaryProvider), DaySummaryTone.empty);
     });
 
+    for (final value in [200.0, 2400.0, 2700.0]) {
+      test('当天未完整记录仍保留超量提示 $value', () async {
+        await seedCache('2026-07-28', kcal: value);
+        final c = makeContainer();
+        addTearDown(c.dispose);
+        await c.read(dayCacheProvider.future);
+        expect(
+          c.read(daySummaryProvider),
+          value == 200
+              ? DaySummaryTone.inProgress
+              : value == 2400
+              ? DaySummaryTone.hasYellow
+              : DaySummaryTone.hasRed,
+        );
+      });
+    }
     test('阈值边界：热量 85% 绿 / 84.9% 黄 / >130% 红（闭区间，未取整判定）', () async {
       // 第一天四项全绿（kcal 85% 闭端点绿，其余 100% 绿）。
       await seedCache(

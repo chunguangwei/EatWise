@@ -25,6 +25,7 @@ class SignalCardsGrid extends StatelessWidget {
     required this.signal,
     required this.goal,
     required this.mealSegment,
+    this.today = true,
     this.onCardTap,
     this.exposureDateKey = '',
     super.key,
@@ -41,6 +42,7 @@ class SignalCardsGrid extends StatelessWidget {
 
   /// 当前餐段（建议模板 `{meal_action}` 插值）。
   final MealSegment mealSegment;
+  final bool today;
 
   /// 卡片点击回调（M4 埋点 signal_card_click 接线；可空）。
   final void Function(NutrientType nutrient, SignalVerdict verdict)? onCardTap;
@@ -53,6 +55,22 @@ class SignalCardsGrid extends StatelessWidget {
   /// 逻辑宽机型上 floor 出 1 列（走查实锤「每卡一行」，iOS ≥375 恰好 2
   /// 列没暴露）。136 = 150 的近似下限，保 320dp 机 2 列、iPad 4 列。
   static const double minCardWidth = 136;
+
+  String _template(NutrientType nutrient) {
+    final verdict = signal.verdicts[nutrient]!;
+    if (!today) {
+      if (verdict.belowRange) return 'nutrition.data.summary.historyAdvice';
+      return verdict.zone == SignalZone.green
+          ? 'nutrition.data.summary.historyGreen'
+          : 'nutrition.data.summary.historyHigh';
+    }
+    if (verdict.belowRange) return 'nutrition.data.summary.progressAdvice';
+    return adviceKeyFor(
+      nutrient,
+      verdict.subZone,
+      zeroIntake: _actualOf(nutrient) == 0,
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -89,15 +107,12 @@ class SignalCardsGrid extends StatelessWidget {
                       child: ExposureTracker(
                         eventName: 'signal_card_expose',
                         dedupeKey:
-                            'analytics:signal:${chunk[j].name}:${signal.verdicts[chunk[j]]!.zone.name}:$exposureDateKey',
+                            'analytics:signal:${chunk[j].name}:${signal.verdicts[chunk[j]]!.displayLevel(today)}:$exposureDateKey',
                         properties: <String, Object?>{
                           'nutrient': _nutrientEventValue(chunk[j]),
-                          'signal_level': signal.verdicts[chunk[j]]!.zone.name,
-                          'advice_template_id': adviceKeyFor(
-                            chunk[j],
-                            signal.verdicts[chunk[j]]!.subZone,
-                            zeroIntake: _actualOf(chunk[j]) == 0,
-                          ),
+                          'signal_level': signal.verdicts[chunk[j]]!
+                              .displayLevel(today),
+                          'advice_template_id': _template(chunk[j]),
                         },
                         child: GestureDetector(
                           behavior: HitTestBehavior.opaque,
@@ -108,6 +123,7 @@ class SignalCardsGrid extends StatelessWidget {
                                   signal.verdicts[chunk[j]]!,
                                 ),
                           child: SignalCard(
+                            today: today,
                             nutrient: chunk[j],
                             actual: _actualOf(chunk[j]),
                             target: _targetOf(chunk[j]),
@@ -171,6 +187,7 @@ class SignalCard extends StatelessWidget {
     required this.target,
     required this.verdict,
     required this.mealSegment,
+    this.today = true,
     super.key,
   });
 
@@ -179,6 +196,7 @@ class SignalCard extends StatelessWidget {
   final int target;
   final SignalVerdict verdict;
   final MealSegment mealSegment;
+  final bool today;
 
   @override
   Widget build(BuildContext context) {
@@ -197,35 +215,51 @@ class SignalCard extends StatelessWidget {
     final unit = nutrient == NutrientType.kcal
         ? t.record.nutrition.kcalUnit
         : t.record.nutrition.gramUnit;
-    final (zoneColor, zoneIcon, zoneLabel) = switch (verdict.zone) {
-      SignalZone.green => (
-        colors.signalGreen,
-        Icons.check_circle,
-        t.nutrition.signalCard.zone.green,
-      ),
-      SignalZone.yellow => (
-        colors.signalYellow,
-        Icons.error,
-        t.nutrition.signalCard.zone.yellow,
-      ),
-      SignalZone.red => (
-        colors.signalRed,
-        Icons.cancel,
-        t.nutrition.signalCard.zone.red,
-      ),
-    };
+    final (zoneColor, zoneIcon, zoneLabel) = today && verdict.belowRange
+        ? (
+            colors.textSecondary,
+            Icons.timelapse,
+            t.nutrition.data.summary.progressLabel,
+          )
+        : switch (verdict.zone) {
+            SignalZone.green => (
+              colors.signalGreen,
+              Icons.check_circle,
+              t.nutrition.signalCard.zone.green,
+            ),
+            SignalZone.yellow => (
+              colors.signalYellow,
+              Icons.error,
+              t.nutrition.signalCard.zone.yellow,
+            ),
+            SignalZone.red => (
+              colors.signalRed,
+              Icons.cancel,
+              t.nutrition.signalCard.zone.red,
+            ),
+          };
     // 黄灯图标色（v1.16.0）：signalYellow 上白卡仅 1.44:1，图标取
     // signalYellowText；徽标底色保持 zoneColor。
-    final zoneIconColor = verdict.zone == SignalZone.yellow
+    final zoneIconColor = today && verdict.belowRange
+        ? zoneColor
+        : verdict.zone == SignalZone.yellow
         ? colors.signalYellowText
         : zoneColor;
-    final advice = adviceTextFor(
-      t,
-      nutrient: nutrient,
-      subZone: verdict.subZone,
-      zeroIntake: actual == 0,
-      mealAction: mealActionTextFor(t, mealSegment),
-    );
+    final advice = verdict.belowRange
+        ? (today
+              ? t.nutrition.data.summary.progressAdvice
+              : t.nutrition.data.summary.historyAdvice)
+        : !today
+        ? (verdict.zone == SignalZone.green
+              ? t.nutrition.data.summary.historyGreen
+              : t.nutrition.data.summary.historyHigh)
+        : adviceTextFor(
+            t,
+            nutrient: nutrient,
+            subZone: verdict.subZone,
+            zeroIntake: actual == 0,
+            mealAction: mealActionTextFor(t, mealSegment),
+          );
 
     void openAdviceDialog() {
       showDialog<void>(

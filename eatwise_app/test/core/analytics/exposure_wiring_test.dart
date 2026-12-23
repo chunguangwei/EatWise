@@ -133,7 +133,7 @@ void main() {
     );
     expect(
       events.map((e) => e.properties['signal_level']),
-      containsAll(<Object?>['green', 'yellow', 'red']),
+      containsAll(<Object?>['green', 'progress', 'red']),
     );
   });
 
@@ -186,6 +186,13 @@ void main() {
       containsAll(<Object?>['protein', 'carb', 'fat', 'calorie']),
     );
     for (final event in events) {
+      if (event.properties['signal_level'] == 'progress') {
+        expect(
+          event.properties['advice_template_id'],
+          'nutrition.data.summary.progressAdvice',
+        );
+        continue;
+      }
       expect(
         event.properties['signal_level'],
         isIn(<String>['green', 'yellow', 'red']),

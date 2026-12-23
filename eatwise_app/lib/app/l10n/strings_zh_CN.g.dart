@@ -627,11 +627,11 @@ class Translations$onboarding$profile$zh_CN {
 	/// zh-CN: '如 120'
 	String get weightHintJin => '如 120';
 
-	/// zh-CN: '请输入 25–300 之间的体重'
-	String get weightInvalid => '请输入 25–300 之间的体重';
+	/// zh-CN: '请输入 20–300 之间的体重'
+	String get weightInvalid => '请输入 20–300 之间的体重';
 
-	/// zh-CN: '请输入 50–600 之间的体重（斤）'
-	String get weightInvalidJin => '请输入 50–600 之间的体重（斤）';
+	/// zh-CN: '请输入 40–600 之间的体重（斤）'
+	String get weightInvalidJin => '请输入 40–600 之间的体重（斤）';
 
 	/// zh-CN: '公斤'
 	String get weightUnitKg => '公斤';
@@ -814,8 +814,8 @@ class Translations$record$manualSync$zh_CN {
 	/// zh-CN: '同步服务暂不可用，请稍后重试'
 	String get server => '同步服务暂不可用，请稍后重试';
 
-	/// zh-CN: '仍有记录待同步，请稍后重试'
-	String get pending => '仍有记录待同步，请稍后重试';
+	/// zh-CN: '仍有记录待同步，稍后会自动尝试'
+	String get pending => '仍有记录待同步，稍后会自动尝试';
 
 	/// zh-CN: '部分记录未能通过服务器校验，请重新记录'
 	String get rejected => '部分记录未能通过服务器校验，请重新记录';
@@ -889,8 +889,11 @@ class Translations$record$pending$zh_CN {
 
 	// Translations
 
-	/// zh-CN: '还有 ${count} 条记录在路上，联网后自动同步'
-	String banner({required Object count}) => '还有 ${count} 条记录在路上，联网后自动同步';
+	/// zh-CN: '正在同步记录…'
+	String get uploading => '正在同步记录…';
+
+	/// zh-CN: '有 ${count} 条待同步，点此重试'
+	String banner({required Object count}) => '有 ${count} 条待同步，点此重试';
 }
 
 // Path: record.search
@@ -1708,6 +1711,9 @@ class Translations$record$foodDetail$zh_CN {
 
 	/// zh-CN: '每 100 克'
 	String get per100g => '每 100 克';
+
+	/// zh-CN: '千卡 · 本次 ${amount} 克'
+	String portionEnergy({required Object amount}) => '千卡 · 本次 ${amount} 克';
 
 	/// zh-CN: '千卡 / ${kj} 千焦 · 每 100 克'
 	String kcalKj({required Object kj}) => '千卡 / ${kj} 千焦 · 每 100 克';
@@ -4342,14 +4348,32 @@ class Translations$nutrition$data$summary$zh_CN {
 
 	// Translations
 
-	/// zh-CN: '今天的营养节奏很稳，给你点个赞 🌱'
-	String get allGreen => '今天的营养节奏很稳，给你点个赞 🌱';
+	/// zh-CN: '各项记录均在参考范围内'
+	String get allGreen => '各项记录均在参考范围内';
 
-	/// zh-CN: '今天总体不错，个别营养素还差一点点'
-	String get hasYellow => '今天总体不错，个别营养素还差一点点';
+	/// zh-CN: '该日记录高于当前参考范围。可核对份量和是否重复记录。'
+	String get historyHigh => '该日记录高于当前参考范围。可核对份量和是否重复记录。';
 
-	/// zh-CN: '有几盏小红灯，别急，跟着下面的建议慢慢调'
-	String get hasRed => '有几盏小红灯，别急，跟着下面的建议慢慢调';
+	/// zh-CN: '该日记录在当前参考范围内。'
+	String get historyGreen => '该日记录在当前参考范围内。';
+
+	/// zh-CN: '部分记录超出或低于参考范围，点开查看'
+	String get hasYellow => '部分记录超出或低于参考范围，点开查看';
+
+	/// zh-CN: '今天还在记录中，以下是目前的进度'
+	String get inProgress => '今天还在记录中，以下是目前的进度';
+
+	/// zh-CN: '记录中'
+	String get progressLabel => '记录中';
+
+	/// zh-CN: '这里只统计已记录的食物。今天尚未结束，当前进度不能说明全天摄入不足。'
+	String get progressAdvice => '这里只统计已记录的食物。今天尚未结束，当前进度不能说明全天摄入不足。';
+
+	/// zh-CN: '该日记录低于当前参考范围。请先核对是否有漏记。'
+	String get historyAdvice => '该日记录低于当前参考范围。请先核对是否有漏记。';
+
+	/// zh-CN: '部分记录偏离参考范围，请核对已记食物和份量'
+	String get hasRed => '部分记录偏离参考范围，请核对已记食物和份量';
 
 	/// zh-CN: '这一天还没有记录，记一笔信号灯就会亮起来'
 	String get empty => '这一天还没有记录，记一笔信号灯就会亮起来';
@@ -5080,8 +5104,8 @@ extension on Translations {
 			'onboarding.profile.weightLabelJin' => '体重（斤）',
 			'onboarding.profile.weightHint' => '如 60',
 			'onboarding.profile.weightHintJin' => '如 120',
-			'onboarding.profile.weightInvalid' => '请输入 25–300 之间的体重',
-			'onboarding.profile.weightInvalidJin' => '请输入 50–600 之间的体重（斤）',
+			'onboarding.profile.weightInvalid' => '请输入 20–300 之间的体重',
+			'onboarding.profile.weightInvalidJin' => '请输入 40–600 之间的体重（斤）',
 			'onboarding.profile.weightUnitKg' => '公斤',
 			'onboarding.profile.weightUnitJin' => '斤',
 			'onboarding.profile.activityLabel' => '日常活动量',
@@ -5136,7 +5160,7 @@ extension on Translations {
 			'record.manualSync.timeout' => '同步请求超时，请稍后重试',
 			'record.manualSync.login' => '请先登录后同步记录',
 			'record.manualSync.server' => '同步服务暂不可用，请稍后重试',
-			'record.manualSync.pending' => '仍有记录待同步，请稍后重试',
+			'record.manualSync.pending' => '仍有记录待同步，稍后会自动尝试',
 			'record.manualSync.rejected' => '部分记录未能通过服务器校验，请重新记录',
 			'record.manualSync.failed' => '同步未完成，请稍后重试',
 			'record.syncRejectedBatch' => ({required Object count}) => '${count} 条记录未能通过服务器校验，已从本地移除，请重新记录',
@@ -5153,7 +5177,8 @@ extension on Translations {
 			'record.entries.frequent' => '常吃',
 			'record.entries.exercise' => '记运动',
 			'record.entries.comingSoon' => '即将上线，先用手动搜索记一笔吧',
-			'record.pending.banner' => ({required Object count}) => '还有 ${count} 条记录在路上，联网后自动同步',
+			'record.pending.uploading' => '正在同步记录…',
+			'record.pending.banner' => ({required Object count}) => '有 ${count} 条待同步，点此重试',
 			'record.search.shortHint' => '搜索食物',
 			'record.search.hint' => '搜索食物（中文或英文）',
 			'record.search.empty' => '没找到？换个关键词试试',
@@ -5441,6 +5466,7 @@ extension on Translations {
 			'record.empty.title' => '肚子的故事还没写呢，点橙色按钮记一笔？',
 			'record.duringFast.badge' => '断食期用餐',
 			'record.foodDetail.per100g' => '每 100 克',
+			'record.foodDetail.portionEnergy' => ({required Object amount}) => '千卡 · 本次 ${amount} 克',
 			'record.foodDetail.kcalKj' => ({required Object kj}) => '千卡 / ${kj} 千焦 · 每 100 克',
 			'record.foodDetail.nutrientColumn' => '营养素',
 			'record.foodDetail.nrvColumn' => 'NRV%',
@@ -5508,10 +5534,10 @@ extension on Translations {
 			'fasting.home.metricExercise' => '运动消耗',
 			'fasting.home.metricWater' => '今日饮水',
 			'fasting.home.metricSteps' => '今日步数',
-			'fasting.home.metricLeft' => ({required Object kcal}) => '还可吃 ${kcal} 千卡',
-			'fasting.home.metricOver' => ({required Object kcal}) => '已超 ${kcal} 千卡',
 			_ => null,
 		} ?? switch (path) {
+			'fasting.home.metricLeft' => ({required Object kcal}) => '还可吃 ${kcal} 千卡',
+			'fasting.home.metricOver' => ({required Object kcal}) => '已超 ${kcal} 千卡',
 			'fasting.home.metricBurnHint' => '系统活动 + 手动运动合计',
 			'fasting.home.metricWaterGoal' => ({required Object ml}) => '目标 ${ml} ml',
 			'fasting.home.planProgress' => ({required Object week, required Object lost, required Object goal}) => '第 ${week} 周 · 已减 ${lost} kg / 目标 ${goal} kg',
@@ -5567,9 +5593,15 @@ extension on Translations {
 			'nutrition.data.dateSwitcher.nextDay' => '后一天',
 			'nutrition.data.dateSwitcher.backToToday' => '回到今天',
 			'nutrition.data.dateSwitcher.today' => '今天',
-			'nutrition.data.summary.allGreen' => '今天的营养节奏很稳，给你点个赞 🌱',
-			'nutrition.data.summary.hasYellow' => '今天总体不错，个别营养素还差一点点',
-			'nutrition.data.summary.hasRed' => '有几盏小红灯，别急，跟着下面的建议慢慢调',
+			'nutrition.data.summary.allGreen' => '各项记录均在参考范围内',
+			'nutrition.data.summary.historyHigh' => '该日记录高于当前参考范围。可核对份量和是否重复记录。',
+			'nutrition.data.summary.historyGreen' => '该日记录在当前参考范围内。',
+			'nutrition.data.summary.hasYellow' => '部分记录超出或低于参考范围，点开查看',
+			'nutrition.data.summary.inProgress' => '今天还在记录中，以下是目前的进度',
+			'nutrition.data.summary.progressLabel' => '记录中',
+			'nutrition.data.summary.progressAdvice' => '这里只统计已记录的食物。今天尚未结束，当前进度不能说明全天摄入不足。',
+			'nutrition.data.summary.historyAdvice' => '该日记录低于当前参考范围。请先核对是否有漏记。',
+			'nutrition.data.summary.hasRed' => '部分记录偏离参考范围，请核对已记食物和份量',
 			'nutrition.data.summary.empty' => '这一天还没有记录，记一笔信号灯就会亮起来',
 			'nutrition.data.summary.fallbackGoal' => '当前按默认目标估算，补全身体资料后会更准哦',
 			'nutrition.data.localEstimate' => '本地预估，联网后云端自动校准',
@@ -6016,6 +6048,8 @@ extension on Translations {
 			'social.feed.notPublicBadge' => '内容未公开，仅自己可见',
 			'social.feed.reviewReasonUnavailable' => '暂未提供审核说明。',
 			'social.blockedUsers.title' => '已屏蔽用户',
+			_ => null,
+		} ?? switch (path) {
 			'social.blockedUsers.empty' => '暂无屏蔽的用户。屏蔽后对方发布的内容不会出现在你的打卡流中。',
 			'social.blockedUsers.unknownUser' => 'EatWise 伙伴',
 			'social.blockedUsers.unblock' => '解除屏蔽',
@@ -6024,8 +6058,6 @@ extension on Translations {
 			'social.blockedUsers.unblockFailed' => '操作失败，请稍后重试',
 			'social.blockedUsers.loadError' => '列表加载失败，请稍后重试',
 			'social.compose.title' => '发布打卡',
-			_ => null,
-		} ?? switch (path) {
 			'social.compose.hint' => '记录这一刻的坚持…',
 			'social.compose.charCount' => ({required Object n}) => '${n}/500',
 			'social.compose.addPhoto' => '添加图片',

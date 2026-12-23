@@ -155,6 +155,13 @@ class FoodEntryDao extends DatabaseAccessor<AppDatabase>
       (select(foodEntries)..where((e) => _needsUpload(userId))).get();
 
   /// 「待同步 N 条」计数流，包含尚未获服务器确认的删除请求。
+  Stream<List<String>> watchPendingIds(String userId) {
+    final query = selectOnly(foodEntries)
+      ..addColumns([foodEntries.localId])
+      ..where(_needsUpload(userId));
+    return query.map((row) => row.read(foodEntries.localId)!).watch();
+  }
+
   Stream<int> watchPendingCount(String userId) {
     final count = foodEntries.localId.count();
     final query = selectOnly(foodEntries)
