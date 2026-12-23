@@ -154,6 +154,34 @@ void main() {
     expect(patchCount(), 0);
   });
 
+  testWidgets('体重输入旋转后无需继续输入即可看见光标与收键盘按钮', (tester) async {
+    await pumpPage(tester, loggedIn: false);
+    final field = find.byKey(const ValueKey('profile.weightKg'));
+    await tester.ensureVisible(field);
+    await tester.pumpAndSettle();
+    final editable = find.descendant(
+      of: field,
+      matching: find.byType(EditableText),
+    );
+    await tester.tap(editable);
+    await tester.pump();
+    final state = tester.state<EditableTextState>(editable);
+    tester.testTextInput.enterText('65');
+    tester.view.viewInsets = const FakeViewPadding(bottom: 900);
+    await tester.pumpAndSettle();
+    tester.view.physicalSize = const Size(2532, 1170);
+    tester.view.viewInsets = const FakeViewPadding(bottom: 720);
+    await tester.pumpAndSettle();
+    expect(tester.state<EditableTextState>(editable), same(state));
+    expect(state.widget.focusNode.hasFocus, isTrue);
+    expect(tester.getRect(editable).bottom, lessThanOrEqualTo(150));
+    expect(editable.hitTestable(), findsOneWidget);
+    await tester.tap(find.byTooltip('收起键盘'));
+    await tester.pumpAndSettle();
+    expect(state.widget.focusNode.hasFocus, isFalse);
+    expect(state.widget.controller.text, '65');
+  });
+
   testWidgets('未登录：保存只落本地（档案 + 营养目标重算），不发 PATCH', (tester) async {
     await pumpPage(tester, loggedIn: false);
     expect(find.text('身体档案'), findsOneWidget);

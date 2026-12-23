@@ -4,6 +4,7 @@ import 'package:eatwise/core/theme/app_spacing.dart';
 import 'package:eatwise/core/theme/app_text_styles.dart';
 import 'package:eatwise/features/account/application/weight_unit_controller.dart';
 import 'package:eatwise/features/account/domain/weight_unit.dart';
+import 'package:eatwise/features/account/presentation/profile_number_field.dart';
 import 'package:eatwise/features/fasting/domain/fasting_types.dart';
 import 'package:eatwise/features/fasting/domain/weight_loss_plan.dart';
 import 'package:eatwise/features/onboarding/domain/onboarding_profile.dart';
@@ -14,7 +15,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 /// 减重目标字段组（阶段 B：onboarding 目标页与「我的-身体档案」共用控件）。
 ///
 /// 目标体重 + 目标日期（快捷 4/8/12 周 + 自定义日期）；均可留空/清空，
-/// 非空体重做取值域校验（25–300 kg，[isValidWeightKg]），非法输入通过
+/// 非空体重做取值域校验（25–300 kg，[isValidTargetWeightKg]），非法输入通过
 /// [onChanged] 上报 isValid=false 由父级禁用提交。
 ///
 /// 目标体重与身体档案/记录弹窗同款「公斤/斤」切换（共用 weightUnitProvider
@@ -89,7 +90,7 @@ class _WeightGoalFieldsState extends ConsumerState<WeightGoalFields> {
     if (raw.isEmpty) return null;
     // 校验按存储单位 kg（25–300）：斤输入先换算再判定。
     final kg = _weightKg;
-    if (kg == null || !isValidWeightKg(kg)) {
+    if (kg == null || !isValidTargetWeightKg(kg)) {
       return _unit == WeightUnit.jin
           ? t.onboarding.goal.targetWeightInvalidJin
           : t.onboarding.goal.targetWeightInvalid;
@@ -192,8 +193,8 @@ class _WeightGoalFieldsState extends ConsumerState<WeightGoalFields> {
           ],
         ),
         const SizedBox(height: AppSpacing.s1),
-        TextField(
-          key: const ValueKey<String>('goal.targetWeight'),
+        ProfileNumberField(
+          inputKey: const ValueKey<String>('goal.targetWeight'),
           controller: _weightController,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
           inputFormatters: <TextInputFormatter>[

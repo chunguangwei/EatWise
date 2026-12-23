@@ -349,7 +349,9 @@ class _FoodDetailSheetState extends ConsumerState<FoodDetailSheet> {
                     textBaseline: TextBaseline.alphabetic,
                     children: <Widget>[
                       Text(
-                        '${food.kcalPer100g.round()}',
+                        preview == null
+                            ? '${food.kcalPer100g.round()}'
+                            : formatEntryKcal(food.kcalPer100g * preview),
                         // v1.16.0 大数字三级收敛：textTimer(48) 删除，
                         // 千卡与首页环内/指标卡同阶 textDisplay(34)。
                         style: textStyles.textDisplay.copyWith(
@@ -364,9 +366,13 @@ class _FoodDetailSheetState extends ConsumerState<FoodDetailSheet> {
                           fit: BoxFit.scaleDown,
                           alignment: Alignment.centerLeft,
                           child: Text(
-                            t.record.foodDetail.kcalKj(
-                              kj: (food.kcalPer100g * kKjPerKcal).round(),
-                            ),
+                            preview != null
+                                ? t.record.foodDetail.portionEnergy(
+                                    amount: _amountController.text.trim(),
+                                  )
+                                : t.record.foodDetail.kcalKj(
+                                    kj: (food.kcalPer100g * kKjPerKcal).round(),
+                                  ),
                             maxLines: 1,
                             style: textStyles.textSm.copyWith(
                               color: colors.textSecondary,

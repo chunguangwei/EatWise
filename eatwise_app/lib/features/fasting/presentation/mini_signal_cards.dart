@@ -161,10 +161,10 @@ class MiniSignalCards extends ConsumerWidget {
             child: ExposureTracker(
               eventName: 'mini_signal_card_expose',
               dedupeKey:
-                  'home:mini_signal:${nutrient.name}:${signal.verdicts[nutrient]!.zone.name}',
+                  'home:mini_signal:${nutrient.name}:${signal.verdicts[nutrient]!.displayLevel(true)}',
               properties: <String, Object?>{
                 'nutrient': _nutrientEventValue(nutrient),
-                'signal_level': signal.verdicts[nutrient]!.zone.name,
+                'signal_level': signal.verdicts[nutrient]!.displayLevel(true),
               },
               child: _MiniSignalCard(
                 nutrient: nutrient,
@@ -271,26 +271,34 @@ class _MiniSignalCard extends StatelessWidget {
     final radii = Theme.of(context).extension<AppRadii>()!;
     final shadows = Theme.of(context).extension<AppShadows>()!;
     final t = Translations.of(context);
-    final (color, icon, zoneLabel) = switch (verdict.zone) {
-      SignalZone.green => (
-        colors.signalGreen,
-        Icons.check_circle,
-        t.nutrition.signalCard.zone.green,
-      ),
-      SignalZone.yellow => (
-        colors.signalYellow,
-        Icons.error,
-        t.nutrition.signalCard.zone.yellow,
-      ),
-      SignalZone.red => (
-        colors.signalRed,
-        Icons.cancel,
-        t.nutrition.signalCard.zone.red,
-      ),
-    };
+    final (color, icon, zoneLabel) = verdict.belowRange
+        ? (
+            colors.textSecondary,
+            Icons.timelapse,
+            t.nutrition.data.summary.progressLabel,
+          )
+        : switch (verdict.zone) {
+            SignalZone.green => (
+              colors.signalGreen,
+              Icons.check_circle,
+              t.nutrition.signalCard.zone.green,
+            ),
+            SignalZone.yellow => (
+              colors.signalYellow,
+              Icons.error,
+              t.nutrition.signalCard.zone.yellow,
+            ),
+            SignalZone.red => (
+              colors.signalRed,
+              Icons.cancel,
+              t.nutrition.signalCard.zone.red,
+            ),
+          };
     // 黄灯图标色（v1.16.0）：signalYellow 上白卡仅 1.44:1，图标/文字取
     // signalYellowText；色块底保持 signalYellow。
-    final accentColor = verdict.zone == SignalZone.yellow
+    final accentColor = verdict.belowRange
+        ? color
+        : verdict.zone == SignalZone.yellow
         ? colors.signalYellowText
         : color;
     return Semantics(

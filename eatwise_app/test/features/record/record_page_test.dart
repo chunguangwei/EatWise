@@ -137,6 +137,7 @@ void main() {
 
   Future<void> pumpPage(
     WidgetTester tester, {
+    VoidCallback? onRemote,
     AnalyticsService? analytics,
     ThemeData? theme,
     double textScale = 1,
@@ -147,6 +148,11 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: <Override>[
+          if (onRemote != null)
+            remoteFoodSearchProvider.overrideWith((ref) {
+              onRemote();
+              throw StateError('offline');
+            }),
           healthAllowedProvider.overrideWithValue(true),
           recordRepositoryProvider.overrideWithValue(repository),
           if (manualSync != null)
@@ -225,6 +231,52 @@ void main() {
     });
   }
 
+  testWidgets('重试旧记录不计入或提前上传撤销期内的新记录', (tester) async {
+    final food = (await db.select(db.foods).get()).first;
+    final draft = RecordDraft(
+      foodId: food.id,
+      amountG: 100,
+      mealUtc: DateTime.now().toUtc(),
+      source: EntrySource.manual,
+    );
+    remote.mode = FakeRemoteMode.offline;
+    await repository.addEntry(draft);
+    remote.mode = FakeRemoteMode.success;
+    final fresh = await repository.addEntry(draft);
+    await pumpPage(tester);
+    final banner = find.text('有 1 条待同步，点此重试');
+    expect(banner, findsOneWidget);
+    await repository.retryPending();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(remote.pushCount, 1);
+    expect(banner, findsNothing);
+    expect(await repository.undo(fresh.localId), isTrue);
+    await settleUi(tester);
+  });
+
+  testWidgets('拼音组合期间不触发远端搜索，同文本结束组合后恢复', (tester) async {
+    var attempts = 0;
+    await pumpPage(tester, onRemote: () => attempts++);
+    await tester.tap(find.byType(TextField).first);
+    await tester.pump();
+    tester.testTextInput.updateEditingValue(
+      const TextEditingValue(
+        text: 'ji',
+        selection: TextSelection.collapsed(offset: 2),
+        composing: TextRange(start: 0, end: 2),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
+    expect(attempts, 0);
+    tester.testTextInput.enterText('ji');
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
+    expect(attempts, 1);
+    await settleUi(tester);
+  });
+
   testWidgets('待同步入口实际重试、在途防重复、网络原因可见', (tester) async {
     remote.mode = FakeRemoteMode.offline;
     final food = (await db.select(db.foods).get()).first;
@@ -245,11 +297,11 @@ void main() {
         return done.future;
       },
     );
-    final banner = find.text('还有 1 条记录在路上，联网后自动同步');
+    final banner = find.text('有 1 条待同步，点此重试');
     expect(banner, findsOneWidget);
     await tester.tap(banner);
     await tester.pump();
-    await tester.tap(banner);
+    await tester.tap(find.text('正在同步记录…'));
     await tester.pump();
     expect(calls, 1);
     done.complete(PendingSyncResult.network);
@@ -270,7 +322,7 @@ void main() {
       ),
     );
     await pumpPage(tester);
-    await tester.tap(find.text('还有 1 条记录在路上，联网后自动同步'));
+    await tester.tap(find.text('有 1 条待同步，点此重试'));
     await tester.pump();
     expect(find.text('请先登录后同步记录'), findsOneWidget);
     expect(await db.foodEntryDao.pendingEntries('anonymous'), hasLength(1));
@@ -293,7 +345,7 @@ void main() {
     addTearDown(active.dispose);
     final done = Completer<PendingSyncResult>();
     await pumpPage(tester, active: active, manualSync: () => done.future);
-    await tester.tap(find.text('还有 1 条记录在路上，联网后自动同步'));
+    await tester.tap(find.text('有 1 条待同步，点此重试'));
     await tester.pump();
     active.value = false;
     await tester.pump();
@@ -372,7 +424,7 @@ void main() {
     expect(find.text('拍照记'), findsOneWidget);
     expect(find.text('语音记'), findsOneWidget);
     expect(find.text('常吃'), findsOneWidget);
-    expect(find.text('还有 1 条记录在路上，联网后自动同步'), findsNothing);
+    expect(find.text('有 1 条待同步，点此重试'), findsNothing);
 
     // 双语搜索（中文）。
     await tester.enterText(find.byType(TextField).first, '米饭');
@@ -409,7 +461,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.text('已记录'), findsOneWidget);
     expect(find.text('撤销'), findsOneWidget);
-    expect(find.text('还有 1 条记录在路上，联网后自动同步'), findsOneWidget);
+    expect(find.text('有 1 条待同步，点此重试'), findsNothing);
     // v1.13.14 走查④：「待校准」历史标注已移除（本地聚合即权威口径）。
     expect(find.text('今日已记 1 笔 · 今日约 232 千卡'), findsOneWidget);
     expect(find.text('待校准'), findsNothing);
@@ -424,7 +476,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 600));
     expect(find.text('已撤销'), findsOneWidget);
-    expect(find.text('还有 1 条记录在路上，联网后自动同步'), findsNothing);
+    expect(find.text('有 1 条待同步，点此重试'), findsNothing);
     expect(await repository.entriesForDate(DateTime.now().toUtc()), isEmpty);
 
     // 收尾：隐藏吐司 + 失焦输入框（不卸载页面，见 settleUi 注释）。

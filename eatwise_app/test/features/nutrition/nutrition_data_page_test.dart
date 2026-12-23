@@ -53,6 +53,7 @@ void main() {
   });
 
   Future<void> seedToday({
+    String date = '2026-07-28',
     required double kcal,
     required double proteinG,
     required double carbG,
@@ -63,7 +64,7 @@ void main() {
         .insert(
           DailyNutritionCachesCompanion(
             userId: const Value('anonymous'),
-            date: const Value('2026-07-28'),
+            date: Value(date),
             entryCount: const Value(2),
             kcal: Value(kcal),
             proteinG: Value(proteinG),
@@ -108,6 +109,37 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 1));
   }
+
+  testWidgets('历史评价区分偏高、偏低、范围内，避免按当前餐次指导', (tester) async {
+    await seedToday(
+      date: '2026-07-27',
+      kcal: 3200,
+      proteinG: 100,
+      carbG: 10,
+      fatG: 60,
+    );
+    await pumpPage(tester);
+    await tester.tap(find.widgetWithIcon(IconButton, Icons.chevron_left));
+    await tester.pumpAndSettle();
+    expect(find.text('记录中'), findsNothing);
+    for (final entry in {
+      'kcal': '该日记录高于',
+      'protein': '该日记录在',
+      'carb': '该日记录低于',
+    }.entries) {
+      final zone = find.byKey(
+        ValueKey<String>('signal.zone.NutrientType.${entry.key}'),
+      );
+      await tester.ensureVisible(zone);
+      await tester.pumpAndSettle();
+      await tester.tap(zone);
+      await tester.pumpAndSettle();
+      expect(find.textContaining(entry.value), findsOneWidget);
+      await tester.tap(find.text('确定'));
+      await tester.pumpAndSettle();
+    }
+    await unmount(tester);
+  });
 
   testWidgets('切换历史日期不混入今天的活动汇总', (tester) async {
     manualKcal = 300;
@@ -164,16 +196,16 @@ void main() {
     }
     // 三重编码：图标 + 文字（色由 token 保证，语义不靠颜色）。
     expect(find.byIcon(Icons.check_circle), findsNWidgets(2)); // 绿 ×2
-    expect(find.byIcon(Icons.error), findsOneWidget); // 黄 ×1
-    expect(find.byIcon(Icons.cancel), findsOneWidget); // 红 ×1
+    expect(find.byIcon(Icons.error), findsNothing);
+    expect(find.byIcon(Icons.cancel), findsNothing);
     expect(find.text('达标'), findsNWidgets(2));
-    expect(find.text('适量提醒'), findsOneWidget);
-    expect(find.text('警示'), findsOneWidget);
+    expect(find.text('记录中'), findsNWidgets(2));
+    expect(find.text('警示'), findsNothing);
     // 信号卡、专业表与趋势大读数均展示同一真实摄入值。
     expect(find.text('1700'), findsWidgets);
     expect(find.text('/ 目标 2000 千卡'), findsOneWidget);
     // 一句话建议不再占卡面（瘦身）；点红区碳水徽标弹详情对话框读全。
-    expect(find.textContaining('有几盏小红灯'), findsOneWidget);
+    expect(find.textContaining('今天还在记录中'), findsOneWidget);
     expect(find.textContaining('今天碳水太少了'), findsNothing);
     await tester.ensureVisible(
       find.byKey(const ValueKey<String>('signal.zone.NutrientType.carb')),
@@ -184,8 +216,8 @@ void main() {
     );
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
-    expect(find.textContaining('今天碳水太少了'), findsOneWidget);
-    expect(find.textContaining('午餐来份掌心大的瘦肉或豆腐'), findsOneWidget);
+    expect(find.textContaining('当前进度不能说明全天摄入不足'), findsOneWidget);
+    expect(find.textContaining('今天碳水太少了'), findsNothing);
     await tester.tap(find.text('确定'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
@@ -332,8 +364,8 @@ void main() {
     expect(find.text('Calories'), findsWidgets);
     expect(find.text('Protein'), findsWidgets);
     expect(find.text('On track'), findsNWidgets(2));
-    expect(find.text('Heads-up'), findsOneWidget);
-    expect(find.text('Warning'), findsOneWidget);
+    expect(find.text('So far'), findsNWidgets(2));
+    expect(find.text('Warning'), findsNothing);
     // 建议收进徽标弹窗：窄屏下卡面无建议长文，点开弹窗读全。
     expect(find.textContaining('Carbs are well under today'), findsNothing);
     await tester.ensureVisible(
@@ -346,7 +378,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
     final adviceText = tester.widget<Text>(
-      find.textContaining('Carbs are well under today'),
+      find.textContaining('A partial day'),
     );
     expect(adviceText.overflow, isNull); // 建议必须读全，不允许截断
     await tester.tap(find.text('OK'));

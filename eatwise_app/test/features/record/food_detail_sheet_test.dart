@@ -152,6 +152,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.textContaining('白米饭'), findsOneWidget);
     expect(find.text('· 120 克').hitTestable(), findsOneWidget);
+    expect(find.byTooltip('记录并继续添加').hitTestable(), findsOneWidget);
     await tester.tap(find.byIcon(Icons.keyboard_hide_outlined));
     tester.view.viewInsets = FakeViewPadding.zero;
     await tester.pumpAndSettle();
@@ -337,6 +338,8 @@ void main() {
     await tester.enterText(find.byType(TextField), '200');
     await tester.pump();
     expect(find.text('热量 232 千卡'), findsOneWidget);
+    expect(find.text('232'), findsOneWidget);
+    expect(find.text('千卡 · 本次 200 克'), findsOneWidget);
     expect(find.text('蛋白质 5.2 克'), findsOneWidget);
     // 200g → 232 kcal，占2000 kcal当前目标的11.6%。
     expect(find.text('本份占每日热量目标 11.6%'), findsOneWidget);

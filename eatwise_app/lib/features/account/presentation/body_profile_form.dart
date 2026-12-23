@@ -5,6 +5,7 @@ import 'package:eatwise/core/theme/app_spacing.dart';
 import 'package:eatwise/core/theme/app_text_styles.dart';
 import 'package:eatwise/features/account/application/weight_unit_controller.dart';
 import 'package:eatwise/features/account/domain/weight_unit.dart';
+import 'package:eatwise/features/account/presentation/profile_number_field.dart';
 import 'package:eatwise/features/fasting/domain/nutrition_types.dart';
 import 'package:eatwise/features/onboarding/domain/onboarding_profile.dart';
 import 'package:flutter/material.dart';
@@ -47,6 +48,8 @@ class _BodyProfileFormState extends ConsumerState<BodyProfileForm> {
   late WeightUnit _unit;
   late final TextEditingController _birthYearController;
   late final TextEditingController _heightController;
+  final _heightFocus = FocusNode();
+  final _weightFocus = FocusNode();
   late final TextEditingController _weightController;
 
   @override
@@ -75,6 +78,8 @@ class _BodyProfileFormState extends ConsumerState<BodyProfileForm> {
   void dispose() {
     _birthYearController.dispose();
     _heightController.dispose();
+    _heightFocus.dispose();
+    _weightFocus.dispose();
     _weightController.dispose();
     super.dispose();
   }
@@ -126,7 +131,7 @@ class _BodyProfileFormState extends ConsumerState<BodyProfileForm> {
   String? _weightError(Translations t) {
     final raw = _weightController.text.trim();
     if (raw.isEmpty) return null;
-    // 校验按存储单位 kg（25–300）：斤输入先换算再判定。
+    // 校验按存储单位 kg（20–300）：斤输入先换算再判定。
     final kg = _weightKg;
     if (kg == null || !isValidWeightKg(kg)) {
       return _unit == WeightUnit.jin
@@ -221,6 +226,7 @@ class _BodyProfileFormState extends ConsumerState<BodyProfileForm> {
         const SizedBox(height: AppSpacing.s4),
         _ProfileField(
           key: const ValueKey<String>('profile.birthYear'),
+          next: _heightFocus,
           label: t.onboarding.profile.birthYearLabel,
           hint: t.onboarding.profile.birthYearHint,
           controller: _birthYearController,
@@ -235,6 +241,8 @@ class _BodyProfileFormState extends ConsumerState<BodyProfileForm> {
         const SizedBox(height: AppSpacing.s3),
         _ProfileField(
           key: const ValueKey<String>('profile.heightCm'),
+          node: _heightFocus,
+          next: _weightFocus,
           label: t.onboarding.profile.heightLabel,
           hint: t.onboarding.profile.heightHint,
           controller: _heightController,
@@ -245,6 +253,7 @@ class _BodyProfileFormState extends ConsumerState<BodyProfileForm> {
         const SizedBox(height: AppSpacing.s3),
         _ProfileField(
           key: const ValueKey<String>('profile.weightKg'),
+          node: _weightFocus,
           label: _unit == WeightUnit.jin
               ? t.onboarding.profile.weightLabelJin
               : t.onboarding.profile.weightLabel,
@@ -322,6 +331,8 @@ class _ProfileField extends StatelessWidget {
     this.inputFormatters,
     this.errorText,
     this.labelTrailing,
+    this.node,
+    this.next,
   });
 
   final String label;
@@ -334,6 +345,8 @@ class _ProfileField extends StatelessWidget {
 
   /// 标签行右侧挂件（如体重单位切换）。
   final Widget? labelTrailing;
+  final FocusNode? node;
+  final FocusNode? next;
 
   @override
   Widget build(BuildContext context) {
@@ -356,7 +369,9 @@ class _ProfileField extends StatelessWidget {
             ],
           ),
         const SizedBox(height: AppSpacing.s1),
-        TextField(
+        ProfileNumberField(
+          node: node,
+          next: next,
           controller: controller,
           keyboardType: keyboardType,
           inputFormatters: inputFormatters,

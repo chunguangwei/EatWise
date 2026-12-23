@@ -27,7 +27,8 @@ abstract final class ProfileFieldLimits {
   static const double heightCmMax = 250;
 
   /// 体重（kg）取值域。
-  static const double weightKgMin = 25;
+  static const double weightKgMin = 20;
+  static const double targetWeightKgMin = 25;
   static const double weightKgMax = 300;
 }
 
@@ -41,6 +42,11 @@ bool isValidHeightCm(double cm) {
   return cm >= ProfileFieldLimits.heightCmMin &&
       cm <= ProfileFieldLimits.heightCmMax;
 }
+
+/// Target weight has a separate lower limit in the profile API.
+bool isValidTargetWeightKg(double kg) =>
+    kg >= ProfileFieldLimits.targetWeightKgMin &&
+    kg <= ProfileFieldLimits.weightKgMax;
 
 /// 体重合法性（kg，§1.1 取值域）。
 bool isValidWeightKg(double kg) {
@@ -73,7 +79,7 @@ final class OnboardingProfile {
   /// 进食障碍筛查作答（阶段 B；仅存本地不上报，D-18 敏感信息）。
   final EatingDisorderScreening? eatingDisorderScreening;
 
-  /// 阶段 B 减重目标：目标体重（kg，取值域同 [weightKg]）。
+  /// 阶段 B 减重目标：目标体重（kg，25–300）。
   final double? targetWeightKg;
 
   /// 阶段 B 减重目标：目标日期（本地日）。

@@ -165,6 +165,12 @@ class _RecordPageState extends ConsumerState<RecordPage> {
       }
     });
     _searchController.addListener(() {
+      final value = _searchController.value;
+      final composing =
+          value.isComposingRangeValid && !value.composing.isCollapsed;
+      if (ref.read(recordComposingProvider) != composing) {
+        ref.read(recordComposingProvider.notifier).state = composing;
+      }
       _searchRevision++;
       setState(() {});
     });
@@ -689,7 +695,17 @@ class _RecordPageState extends ConsumerState<RecordPage> {
     final radii = Theme.of(context).extension<AppRadii>()!;
     final shadows = Theme.of(context).extension<AppShadows>()!;
     final allowed = ref.watch(healthAllowedProvider);
-    final pendingCount = ref.watch(recordPendingCountProvider).value ?? 0;
+    final uploads = ref.watch(recordUploadFeedbackProvider).valueOrNull;
+    final pendingCount = allowed
+        ? (uploads?.retry ?? 0) + (uploads?.sending ?? 0)
+        : ref.watch(recordPendingCountProvider).valueOrNull ?? 0;
+    final syncing =
+        _manualSyncBusy || (allowed && pendingCount > 0 && uploads?.retry == 0);
+    final bannerText = !allowed
+        ? t.settings.privacy.localOnly
+        : syncing
+        ? t.record.pending.uploading
+        : s.pendingBanner(uploads?.retry ?? 0);
     final today = ref.watch(recordTodayNutritionProvider).value;
     final selected = ref.watch(recordSelectedFoodProvider);
     // 搜索结果为流式本地先行（stale-while-revalidate）：valueOrNull 让
@@ -921,10 +937,8 @@ class _RecordPageState extends ConsumerState<RecordPage> {
                           0,
                         ),
                         child: Semantics(
-                          button: true,
-                          label: allowed
-                              ? s.pendingBanner(pendingCount)
-                              : t.settings.privacy.localOnly,
+                          button: !syncing,
+                          label: bannerText,
                           child: Material(
                             color: colors.bgSecondary,
                             borderRadius: radii.rMd,
@@ -955,7 +969,7 @@ class _RecordPageState extends ConsumerState<RecordPage> {
                                         },
                                       ),
                                     )
-                                  : _manualSyncBusy
+                                  : syncing
                                   ? null
                                   : _retryPending,
                               child: Container(
@@ -968,7 +982,7 @@ class _RecordPageState extends ConsumerState<RecordPage> {
                                 ),
                                 child: Row(
                                   children: <Widget>[
-                                    if (_manualSyncBusy)
+                                    if (syncing)
                                       SizedBox(
                                         width: 24,
                                         height: 24,
@@ -987,9 +1001,7 @@ class _RecordPageState extends ConsumerState<RecordPage> {
                                     const SizedBox(width: AppSpacing.s2),
                                     Expanded(
                                       child: Text(
-                                        allowed
-                                            ? s.pendingBanner(pendingCount)
-                                            : t.settings.privacy.localOnly,
+                                        bannerText,
                                         style: textStyles.textSm.copyWith(
                                           color: colors.textPrimary,
                                         ),
@@ -1103,6 +1115,34 @@ class _RecordPageState extends ConsumerState<RecordPage> {
                                     if (foods.isEmpty) {
                                       // 空态收敛 AppStateView（v1.16.0）：ListView 本体可滚，
                                       // 键盘顶起高度不足时可滚而不溢出（走查 Y1 口径不变）。
+                                      if (constraints.maxHeight < 380) {
+                                        return ListView(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 12,
+                                          ),
+                                          children: [
+                                            Text(
+                                              s.searchEmpty,
+                                              textAlign: TextAlign.center,
+                                              style: textStyles.textSm,
+                                            ),
+                                            FilledButton(
+                                              onPressed: () => unawaited(
+                                                startCustomFoodFlow(
+                                                  context,
+                                                  ref,
+                                                  initialName: ref
+                                                      .read(
+                                                        recordSearchQueryProvider,
+                                                      )
+                                                      .trim(),
+                                                ),
+                                              ),
+                                              child: Text(cs.cta),
+                                            ),
+                                          ],
+                                        );
+                                      }
                                       return AppStateView(
                                         icon: Icons.search_off_rounded,
                                         title: s.searchEmpty,

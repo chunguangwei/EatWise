@@ -15,6 +15,7 @@ import 'package:eatwise/core/widgets/glass.dart';
 import 'package:eatwise/features/account/application/weight_unit_controller.dart';
 import 'package:eatwise/features/account/domain/weight_unit.dart';
 import 'package:eatwise/features/legal/application/legal_providers.dart';
+import 'package:eatwise/features/onboarding/domain/onboarding_profile.dart';
 import 'package:eatwise/features/record/application/water_reminder_planner.dart'
     show rescheduleWaterReminders;
 import 'package:eatwise/features/record/data/water_log_repository.dart';
@@ -690,10 +691,6 @@ class _WeightDialogState extends ConsumerState<_WeightDialog> {
   String? _error;
   String? _fatError;
 
-  /// 合理体重区间（kg 存储口径，〔假设〕20–300 防误输；斤输入换算后判定）。
-  static const double _minKg = 20;
-  static const double _maxKg = 300;
-
   /// 合理体脂率区间（%，〔假设〕1–70 防误输；与服务端校验一致）。
   static const double _minBodyFat = 1;
   static const double _maxBodyFat = 70;
@@ -814,10 +811,7 @@ class _WeightDialogState extends ConsumerState<_WeightDialog> {
     final kgValue = value == null
         ? null
         : (_unit == WeightUnit.jin ? jinToKg(value) : value);
-    if (kgValue == null ||
-        !kgValue.isFinite ||
-        kgValue < _minKg ||
-        kgValue > _maxKg) {
+    if (kgValue == null || !kgValue.isFinite || !isValidWeightKg(kgValue)) {
       _kgFocus.requestFocus();
       _reveal(_kgKey);
       setState(

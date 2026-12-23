@@ -91,6 +91,8 @@ final photoMealEntryWriterProvider = Provider<RecordEntryWriter>((ref) {
 });
 
 /// 搜索关键词（食物搜索输入框）。
+final recordComposingProvider = StateProvider<bool>((ref) => false);
+
 final StateProvider<String> recordSearchQueryProvider = StateProvider<String>(
   (ref) => '',
 );
@@ -131,7 +133,7 @@ final StreamProvider<List<Food>> recordFoodSearchProvider =
             final local = await repo.searchFoods(query);
             if (gen != generation) return; // 已被更新的输入作废
             controller.add(local);
-            if (query.isEmpty) return;
+            if (query.isEmpty || ref.read(recordComposingProvider)) return;
             await Future<void>.delayed(const Duration(milliseconds: 200));
             if (gen != generation) return;
             try {
@@ -155,10 +157,16 @@ final StreamProvider<List<Food>> recordFoodSearchProvider =
         (previous, next) => runQuery(next),
         fireImmediately: true,
       );
+      ref.listen(recordComposingProvider, (previous, next) {
+        runQuery(ref.read(recordSearchQueryProvider));
+      });
       ref.listen(recordRepositoryProvider, (previous, next) {
         runQuery(ref.read(recordSearchQueryProvider));
       });
-      ref.onDispose(() => unawaited(controller.close()));
+      ref.onDispose(() {
+        generation++;
+        unawaited(controller.close());
+      });
       return controller.stream;
     });
 
@@ -240,6 +248,11 @@ final Provider<NutritionSnapshot?> recordDraftNutritionProvider =
       final amount = parseFoodAmount(ref.watch(recordAmountTextProvider));
       if (amount == null || amount <= 0) return null;
       return NutritionSnapshot.forAmount(food, amount);
+    });
+
+final recordUploadFeedbackProvider =
+    StreamProvider.autoDispose<({int retry, int sending})>((ref) {
+      return ref.watch(recordRepositoryProvider).watchUploadFeedback();
     });
 
 /// 「待同步 N 条」计数流（§4.1 记录页顶部信息条）。
