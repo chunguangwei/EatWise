@@ -128,6 +128,16 @@ void main() {
       expect(tester.getRect(save).bottom, lessThanOrEqualTo(140));
       expect(save.hitTestable(), findsOneWidget);
       expect(find.text('早餐'), findsNothing);
+      tester.testTextInput.enterText('5001');
+      await tester.pumpAndSettle();
+      final hint = find.text('请输入 0.1–5000 克');
+      expect(hint.hitTestable(), findsOneWidget);
+      expect(tester.getBottomLeft(hint).dy, lessThanOrEqualTo(140));
+      expect(
+        tester.widget<FilledButton>(find.byType(FilledButton).first).onPressed,
+        isNull,
+      );
+      expect(original.widget.focusNode.hasFocus, isTrue);
       tester.testTextInput.enterText('12.5');
       await tester.pumpAndSettle();
       expect(

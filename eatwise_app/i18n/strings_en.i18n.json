@@ -237,6 +237,7 @@
       "addRow": "Add \"${query}\" as custom food"
     },
     "amount": {
+      "rangeHint": "Enter 0.1–5000 g",
       "label": "Amount (g)",
       "invalid": "Enter an amount between 0.1 and 5000 g"
     },

@@ -88,7 +88,9 @@ class _FastingHomePageState extends ConsumerState<FastingHomePage> {
                 : null;
             final short =
                 bounds.maxHeight < 460 &&
-                bounds.maxWidth >= 440 &&
+                (bounds.maxWidth >= 440 ||
+                    (bounds.maxWidth >= 380 &&
+                        bounds.maxWidth > bounds.maxHeight)) &&
                 timer.plan != null;
             return Column(
               children: [
@@ -1025,7 +1027,7 @@ class _HomeGaugeSection extends ConsumerWidget {
         if (actions case final buttons?)
           LayoutBuilder(
             builder: (context, bounds) {
-              final diameter = (bounds.maxWidth * .44).clamp(176.0, 240.0);
+              final diameter = (bounds.maxWidth * .44).clamp(148.0, 240.0);
               return Row(
                 children: [
                   SizedBox.square(

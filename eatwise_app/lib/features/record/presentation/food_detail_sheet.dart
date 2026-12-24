@@ -175,13 +175,45 @@ class _FoodDetailSheetState extends ConsumerState<FoodDetailSheet> {
     );
     void submit(bool again) =>
         widget.onConfirm(_amountController.text.trim(), _meal, again);
-    final summary = [
-      MealTypeChips.labelOf(t, _meal),
-      displayFoodName(t, food, isEn: isEn),
-    ].join(' · ');
+    final name = displayFoodName(t, food, isEn: isEn);
+    final mealLabel = MealTypeChips.labelOf(t, _meal);
+    final pinError = inset > 0 && invalidAmount;
+    final compactPortrait = !short && mealFirst && inset > 0;
+    final actions = PortionActions(
+      compact: short || compactPortrait,
+      onAnother: amountValid ? () => submit(true) : null,
+      confirm: FilledButton(
+        onPressed: amountValid ? () => submit(false) : null,
+        style: FilledButton.styleFrom(
+          minimumSize: const Size.fromHeight(AppSpacing.s12),
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+        ),
+        child: pinError
+            ? const PortionRangeHint()
+            : (short || compactPortrait) && preview != null
+            ? Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Flexible(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        short
+                            ? '${formatEntryGrams(amount!)} ${s.gramUnit} · ${formatEntryKcal(preview.kcal)} ${s.kcalUnit}'
+                            : '$mealLabel · ${formatEntryKcal(preview.kcal)} ${s.kcalUnit}',
+                        maxLines: 1,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Text(s.confirm, maxLines: 1),
+                ],
+              )
+            : Text(s.confirm, style: textStyles.textBase),
+      ),
+    );
 
-    // In a short viewport the action already identifies the meal and food.
-    // Keep the same editor mounted while the keyboard changes size.
+    // Keep the input mounted when the available height changes.
     return AppBottomSheet(
       maxHeightFactor: short ? 1 : .9,
       contentPadding: short
@@ -205,48 +237,18 @@ class _FoodDetailSheetState extends ConsumerState<FoodDetailSheet> {
               AppSpacing.s4,
               AppSpacing.s4,
             ),
-      bottomBar: PortionActions(
-        compact: short,
-        onAnother: amountValid ? () => submit(true) : null,
-        confirm: FilledButton(
-          onPressed: amountValid ? () => submit(false) : null,
-          style: FilledButton.styleFrom(
-            minimumSize: const Size.fromHeight(AppSpacing.s12),
-          ),
-          child: short
-              ? Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Flexible(
-                      child: Tooltip(
-                        message: summary,
-                        child: Text(
-                          summary,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                    ),
-                    if (amountValid) ...[
-                      const SizedBox(width: AppSpacing.s1),
-                      ConstrainedBox(
-                        constraints: BoxConstraints(maxWidth: size.width * .34),
-                        child: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: Text(
-                            '· ${formatEntryGrams(amount!)} ${s.gramUnit} · ${formatEntryKcal(preview.kcal)} ${s.kcalUnit}',
-                            maxLines: 1,
-                          ),
-                        ),
-                      ),
-                    ],
-                    const SizedBox(width: AppSpacing.s3),
-                    Text(s.confirm, maxLines: 1),
-                  ],
-                )
-              : Text(s.confirm, style: textStyles.textBase),
-        ),
-      ),
+      bottomBar: short && size.width >= 480
+          ? Row(
+              children: [
+                Expanded(
+                  flex: 3,
+                  child: PortionSummary(food: name, meal: mealLabel),
+                ),
+                const SizedBox(width: 8),
+                Expanded(flex: 8, child: actions),
+              ],
+            )
+          : actions,
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -314,7 +316,9 @@ class _FoodDetailSheetState extends ConsumerState<FoodDetailSheet> {
                     colors: colors,
                     radii: radii,
                     dense: short || mealFirst,
-                    helperText: amountValid || short ? null : s.amountInvalid,
+                    helperText: amountValid || short || pinError
+                        ? null
+                        : s.amountInvalid,
                   ),
                 ),
               ),
@@ -326,8 +330,7 @@ class _FoodDetailSheetState extends ConsumerState<FoodDetailSheet> {
                 ),
             ],
           ),
-          if (short && !amountValid && _amountController.text.isNotEmpty)
-            Text(s.amountInvalid, style: textStyles.textXs),
+
           if (!short) ...[
             const SizedBox(height: AppSpacing.s2),
             if (mealFirst) ...[

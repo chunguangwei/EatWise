@@ -24,6 +24,7 @@ InputDecoration portionInputDecoration({
     labelText: showLabel ? t.record.amount.label : null,
     // 份量必填行内引导（空/非法时提示，与确认禁用态联动）。
     helperText: helperText,
+    helperMaxLines: 2,
     suffixText: t.record.nutrition.gramUnit,
     isDense: dense,
     filled: true,
@@ -68,7 +69,7 @@ class PortionActions extends StatelessWidget {
             bounds.maxWidth >= 332 * scale.clamp(1.0, 2.0) &&
             scale <= 1.4;
         final shortLabel =
-            compact && bounds.maxWidth >= 480 * scale.clamp(1.0, 2.0);
+            compact && bounds.maxWidth >= 408 * scale.clamp(1.0, 2.0);
         return Row(
           children: [
             Expanded(child: confirm),
@@ -126,6 +127,63 @@ class PortionActions extends StatelessWidget {
           ],
         );
       },
+    );
+  }
+}
+
+/// A disabled action still needs a readable explanation above the keyboard.
+class PortionRangeHint extends StatelessWidget {
+  const PortionRangeHint({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).extension<AppColors>()!;
+    return Semantics(
+      liveRegion: true,
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Text(
+          Translations.of(context).record.amount.rangeHint,
+          maxLines: 1,
+          style: TextStyle(color: colors.textPrimary),
+        ),
+      ),
+    );
+  }
+}
+
+/// Keep the food and meal separate from the action, even with a short keyboard viewport.
+class PortionSummary extends StatelessWidget {
+  const PortionSummary({required this.food, required this.meal, super.key});
+  final String food;
+  final String meal;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).extension<AppColors>()!;
+    return Tooltip(
+      message: '$food · $meal',
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            food,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              color: colors.textPrimary,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          Text(
+            meal,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(color: colors.textSecondary),
+          ),
+        ],
+      ),
     );
   }
 }

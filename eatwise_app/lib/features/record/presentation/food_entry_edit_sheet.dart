@@ -148,6 +148,10 @@ class _FoodEntryEditSheetState extends ConsumerState<FoodEntryEditSheet> {
     final compact =
         media.viewInsets.bottom > 0 &&
         (available < 200 || (media.size.width >= 480 && available < 320));
+    final pinError = media.viewInsets.bottom > 0 && !_amountValid;
+    final showSummary =
+        compact || (media.viewInsets.bottom > 0 && available < 420);
+    final meal = ref.watch(recordMealTypeProvider) ?? _originalMeal;
     return AppBottomSheet(
       maxHeightFactor: compact ? 1 : .9,
       contentPadding: compact
@@ -188,7 +192,9 @@ class _FoodEntryEditSheetState extends ConsumerState<FoodEntryEditSheet> {
                   radii: radii,
                   fillColor: colors.bgPrimary,
                   dense: compact,
-                  helperText: _amountValid ? null : t.record.amount.invalid,
+                  helperText: _amountValid || pinError
+                      ? null
+                      : t.record.amount.invalid,
                 ).copyWith(
                   suffixIcon: compact
                       ? IconButton(
@@ -207,7 +213,7 @@ class _FoodEntryEditSheetState extends ConsumerState<FoodEntryEditSheet> {
                 style: textStyles.textSm.copyWith(color: colors.textPrimary),
               ),
             ),
-          if (previewKcal != null && !compact) ...[
+          if (previewKcal != null && !showSummary) ...[
             const SizedBox(height: AppSpacing.s2),
             Text(
               '$previewKcal ${t.record.nutrition.kcalUnit}',
@@ -220,38 +226,50 @@ class _FoodEntryEditSheetState extends ConsumerState<FoodEntryEditSheet> {
           ],
         ],
       ),
-      bottomBar: SizedBox(
-        width: double.infinity,
-        child: FilledButton(
-          onPressed: _amountValid && !_saving ? _save : null,
-          child: compact
-              ? Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Flexible(
-                      child: Text(
-                        name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    if (previewKcal != null) ...[
-                      Flexible(
-                        child: FittedBox(
-                          fit: BoxFit.scaleDown,
+      bottomBar: Row(
+        children: [
+          if (compact && media.size.width >= 480) ...[
+            Expanded(
+              child: Text(name, maxLines: 2, overflow: TextOverflow.ellipsis),
+            ),
+            const SizedBox(width: 8),
+          ],
+          Expanded(
+            flex: 2,
+            child: FilledButton(
+              onPressed: _amountValid && !_saving ? _save : null,
+              child: pinError
+                  ? const PortionRangeHint()
+                  : showSummary
+                  ? Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Flexible(
                           child: Text(
-                            '$previewKcal ${t.record.nutrition.kcalUnit}',
+                            MealTypeChips.labelOf(t, meal),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                           ),
                         ),
-                      ),
-                      const SizedBox(width: 12),
-                    ],
-                    Text(t.common.action.save),
-                  ],
-                )
-              : Text(t.common.action.save),
-        ),
+                        const SizedBox(width: 12),
+                        if (previewKcal != null) ...[
+                          Flexible(
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(
+                                '$previewKcal ${t.record.nutrition.kcalUnit}',
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                        ],
+                        Text(t.common.action.save),
+                      ],
+                    )
+                  : Text(t.common.action.save),
+            ),
+          ),
+        ],
       ),
     );
   }

@@ -599,6 +599,7 @@ class _Translations$record$amount$en extends Translations$record$amount$zh_CN {
 	final TranslationsEn _root; // ignore: unused_field
 
 	// Translations
+	@override String get rangeHint => 'Enter 0.1–5000 g';
 	@override String get label => 'Amount (g)';
 	@override String get invalid => 'Enter an amount between 0.1 and 5000 g';
 }
@@ -2854,6 +2855,7 @@ extension on TranslationsEn {
 			'record.search.empty' => 'No match? Try another keyword',
 			'record.search.clear' => 'Clear search',
 			'record.search.addRow' => ({required Object query}) => 'Add "${query}" as custom food',
+			'record.amount.rangeHint' => 'Enter 0.1–5000 g',
 			'record.amount.label' => 'Amount (g)',
 			'record.amount.invalid' => 'Enter an amount between 0.1 and 5000 g',
 			'record.nutrition.kcal' => 'Calories',
@@ -3199,9 +3201,9 @@ extension on TranslationsEn {
 			'fasting.home.budgetEmpty' => ({required Object kcal}) => 'Nothing logged today · Target ${kcal} kcal',
 			'fasting.home.budgetNormal' => ({required Object eaten, required Object left}) => 'Eaten ${eaten} kcal · ${left} kcal left',
 			'fasting.home.budgetOver' => ({required Object eaten, required Object over}) => 'Eaten ${eaten} kcal · ${over} kcal over',
-			'fasting.home.budgetExercise' => ({required Object kcal}) => ' · Exercise +${kcal}',
 			_ => null,
 		} ?? switch (path) {
+			'fasting.home.budgetExercise' => ({required Object kcal}) => ' · Exercise +${kcal}',
 			'fasting.home.metricIntake' => 'Today\'s calories',
 			'fasting.home.metricExercise' => 'Exercise burn',
 			'fasting.home.metricWater' => 'Water today',
@@ -3713,9 +3715,9 @@ extension on TranslationsEn {
 			'social.feed.daysAgo' => ({required Object n}) => '${n} d ago',
 			'social.feed.anonymous' => 'EatWise buddy',
 			'social.feed.delete' => 'Delete',
-			'social.feed.deleteConfirm' => 'Delete this check-in? This can\'t be undone.',
 			_ => null,
 		} ?? switch (path) {
+			'social.feed.deleteConfirm' => 'Delete this check-in? This can\'t be undone.',
 			'social.feed.deleted' => 'Deleted',
 			'social.feed.deleteFailed' => 'Couldn\'t delete. Please try again later.',
 			'social.feed.myAnonymous' => 'You · Anonymous',
