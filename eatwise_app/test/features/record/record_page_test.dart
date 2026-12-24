@@ -31,6 +31,7 @@ import 'package:eatwise/features/record/domain/record_models.dart';
 import 'package:eatwise/features/record/presentation/food_detail_sheet.dart';
 import 'package:eatwise/features/record/presentation/record_page.dart';
 import 'package:eatwise/features/record/presentation/record_providers.dart';
+import 'package:eatwise/features/record/presentation/today_meal_list.dart';
 import 'package:eatwise/features/record/recognition/domain/engine_availability.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -297,6 +298,71 @@ void main() {
   });
 
   for (final platform in [TargetPlatform.iOS, TargetPlatform.android]) {
+    testWidgets('普通保存定位长列表新行，旋转保持，拖动取消跟随 $platform', (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(844, 390);
+      addTearDown(tester.view.reset);
+      remote.mode = FakeRemoteMode.offline;
+      for (var i = 0; i < 14; i++) {
+        await repository.addEntry(
+          RecordDraft(
+            foodId: 'f-rice',
+            amountG: 100,
+            mealType: MealType.breakfast,
+            mealUtc: DateTime.now().toUtc(),
+            source: EntrySource.manual,
+          ),
+        );
+      }
+      await pumpPage(
+        tester,
+        theme: AppTheme.light().copyWith(platform: platform),
+      );
+      await tester.tap(find.byType(TextField).first);
+      await tester.pump();
+      tester.testTextInput.enterText('白米饭');
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(ListTile, '白米饭'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(TextField).last);
+      await tester.pump();
+      tester.testTextInput.enterText('12.59');
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('早餐'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('早餐'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('确认记录'));
+      await tester.pumpAndSettle();
+      TodayMealList list() =>
+          tester.widget<TodayMealList>(find.byType(TodayMealList));
+      final grams = find.text('12.59 克');
+      expect(grams.hitTestable(), findsOneWidget);
+      expect(list().highlightId, isNotNull);
+      expect(list().highlightId, list().revealId);
+      expect(
+        tester
+            .state<EditableTextState>(find.byType(EditableText).first)
+            .widget
+            .focusNode
+            .hasFocus,
+        isFalse,
+      );
+      tester.view.physicalSize = const Size(390, 844);
+      await tester.pumpAndSettle();
+      expect(grams.hitTestable(), findsOneWidget);
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+      expect(list().highlightId, isNull);
+      await tester.drag(grams, const Offset(0, 260));
+      await tester.pumpAndSettle();
+      expect(list().revealId, isNull);
+      tester.view.physicalSize = const Size(844, 390);
+      await tester.pumpAndSettle();
+      expect(grams.hitTestable(), findsNothing);
+      await settleUi(tester);
+    });
+
     testWidgets('第五笔连续添加在键盘和旋转后完整可见 $platform', (tester) async {
       tester.view.devicePixelRatio = 1;
       tester.view.physicalSize = const Size(390, 844);
@@ -1229,6 +1295,11 @@ void main() {
     expect(tester.state<EditableTextState>(input), same(original));
     expect(original.widget.focusNode.hasFocus, isTrue);
     expect(original.widget.controller.text, '120');
+    tester.testTextInput.enterText('5001');
+    await tester.pumpAndSettle();
+    expect(find.text('请输入 0.1–5000 克').hitTestable(), findsOneWidget);
+    tester.testTextInput.enterText('120');
+    await tester.pumpAndSettle();
     final button = find.widgetWithText(FilledButton, '确认记录');
     for (final (w, h, k) in [
       (650, 360, 200),

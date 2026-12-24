@@ -170,6 +170,11 @@ void main() {
         lessThan(tester.getRect(action).left),
       );
       await captureReview(tester, 'landscape-home-$scale');
+      tester.view.physicalSize = const Size(420, 390);
+      await tester.pump();
+      expect(clockText.hitTestable(), findsOneWidget);
+      expect(action.hitTestable(), findsOneWidget);
+      expect(find.text('延长').hitTestable(), findsOneWidget);
       tester.view.physicalSize = const Size(390, 844);
       await tester.pump();
       expect(find.text('去开启').hitTestable(), findsOneWidget);

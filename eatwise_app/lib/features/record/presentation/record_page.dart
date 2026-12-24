@@ -86,7 +86,9 @@ class _RecordPageState extends ConsumerState<RecordPage> {
   int _stepCount = 0;
 
   final _recent = <_Recent>[];
-  String? _editedEntry;
+  // The last committed row follows viewport changes until the user takes over.
+  String? _highlightEntry;
+  Timer? _highlightTimer;
   final _drafts = <String, _Portion>{};
   MealType? _continueMeal;
   String? _revealEntry;
@@ -160,13 +162,7 @@ class _RecordPageState extends ConsumerState<RecordPage> {
     super.initState();
     // 输入代际与 controller 同步推进，旧异步收尾不得清空更新的搜索。
     _searchFocusNode.addListener(() {
-      if (mounted) {
-        setState(() {
-          if (!_searchFocusNode.hasFocus) {
-            _revealEntry = null;
-          }
-        });
-      }
+      if (mounted) setState(() {});
     });
     _searchController.addListener(() {
       final value = _searchController.value;
@@ -176,8 +172,7 @@ class _RecordPageState extends ConsumerState<RecordPage> {
         ref.read(recordComposingProvider.notifier).state = composing;
       }
       if (value.text.isNotEmpty) {
-        _revealEntry = null;
-        _editedEntry = null;
+        _stopFollowing();
       }
       _searchRevision++;
       setState(() {});
@@ -288,6 +283,7 @@ class _RecordPageState extends ConsumerState<RecordPage> {
       );
       _analytics.endRecordFlow(flowId);
     }
+    _highlightTimer?.cancel();
     _feedbackTimer?.cancel();
     _syncFailureTimer?.cancel();
     unawaited(_syncFailureSub?.cancel());
@@ -530,7 +526,6 @@ class _RecordPageState extends ConsumerState<RecordPage> {
       _searchController.clear();
     }
     if (current && again && unchangedSearch) {
-      _revealEntry = entry.localId;
       final clearedRevision = _searchRevision;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (active() &&
@@ -554,8 +549,22 @@ class _RecordPageState extends ConsumerState<RecordPage> {
       }),
     );
     setState(() {
-      _editedEntry = null;
+      if (current && unchangedSearch) _followSavedRow(entry.localId);
       _recent.add(item);
+    });
+  }
+
+  void _stopFollowing() {
+    _highlightTimer?.cancel();
+    _highlightEntry = null;
+    _revealEntry = null;
+  }
+
+  void _followSavedRow(String id) {
+    _stopFollowing();
+    _revealEntry = _highlightEntry = id;
+    _highlightTimer = Timer(const Duration(seconds: 4), () {
+      if (mounted) setState(() => _highlightEntry = null);
     });
   }
 
@@ -578,7 +587,11 @@ class _RecordPageState extends ConsumerState<RecordPage> {
         );
       }
     }
-    _editedEntry = grams == null ? null : id;
+    if (grams != null) {
+      _followSavedRow(id);
+    } else if (_revealEntry == id) {
+      _stopFollowing();
+    }
     final labels = Translations.of(context).record.today;
     _showFeedback(grams == null ? labels.deleted : labels.edited);
   }
@@ -645,6 +658,7 @@ class _RecordPageState extends ConsumerState<RecordPage> {
       );
       return;
     }
+    if (_revealEntry == localId) _stopFollowing();
     // 撤销埋点（§3.3 record_undo_click；ID 哈希仅用于事件配对 §1.6-4）。
     _analytics.track(
       'record_undo_click',
@@ -757,8 +771,7 @@ class _RecordPageState extends ConsumerState<RecordPage> {
         item.timer.cancel();
       }
       _recent.clear();
-      _revealEntry = null;
-      _editedEntry = null;
+      _stopFollowing();
       _drafts.clear();
       _continueMeal = null;
       _draftRevision++;
@@ -1390,8 +1403,8 @@ class _RecordPageState extends ConsumerState<RecordPage> {
                                       >(
                                         onNotification: (event) {
                                           if (event.dragDetails != null &&
-                                              _editedEntry != null) {
-                                            setState(() => _editedEntry = null);
+                                              _revealEntry != null) {
+                                            setState(_stopFollowing);
                                           }
                                           return false;
                                         },
@@ -1399,16 +1412,8 @@ class _RecordPageState extends ConsumerState<RecordPage> {
                                           onChanged: (id, grams) =>
                                               _entryChanged(owner, id, grams),
                                           entries: todayEntries,
-                                          highlightId:
-                                              _feedback == t.record.today.edited
-                                              ? _editedEntry
-                                              : null,
-                                          revealId:
-                                              _editedEntry ??
-                                              (keyboardVisible &&
-                                                      _searchFocusNode.hasFocus
-                                                  ? _revealEntry
-                                                  : null),
+                                          highlightId: _highlightEntry,
+                                          revealId: _revealEntry,
                                         ),
                                       );
                                     }
@@ -2155,7 +2160,9 @@ class _SelectedFoodCard extends ConsumerWidget {
                                 AppSpacing.s12,
                               ),
                             ),
-                            child: Text(s.confirm, style: textStyles.textBase),
+                            child: tight && amountText.isNotEmpty
+                                ? const PortionRangeHint()
+                                : Text(s.confirm, style: textStyles.textBase),
                           ),
                   ),
                 ],

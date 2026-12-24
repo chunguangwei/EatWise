@@ -148,12 +148,39 @@ void main() {
       expect(button.bottom, lessThanOrEqualTo(h - k));
       expect(find.text('确认记录').hitTestable(), findsOneWidget);
     }
+    for (final invalid in ['5001', '0.09', '0']) {
+      tester.testTextInput.enterText(invalid);
+      await tester.pumpAndSettle();
+      final hint = find.text('请输入 0.1–5000 克');
+      expect(hint.hitTestable(), findsOneWidget);
+      expect(tester.getBottomLeft(hint).dy, lessThanOrEqualTo(150));
+      expect(
+        tester.widget<FilledButton>(find.byType(FilledButton).first).onPressed,
+        isNull,
+      );
+      expect(original.widget.focusNode.hasFocus, isTrue);
+    }
     tester.testTextInput.enterText('120');
     await tester.pumpAndSettle();
     expect(find.textContaining('白米饭'), findsOneWidget);
-    expect(find.text('· 120 克 · 139.2 千卡').hitTestable(), findsOneWidget);
+    expect(find.text('120 克 · 139.2 千卡').hitTestable(), findsOneWidget);
     expect(find.text('再记').hitTestable(), findsOneWidget);
     expect(find.byTooltip('记录并继续添加').hitTestable(), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(FilledButton),
+        matching: find.text('白米饭'),
+      ),
+      findsNothing,
+    );
+    tester.view.physicalSize = const Size(360, 540);
+    tester.view.viewInsets = const FakeViewPadding(bottom: 240);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('139.2 千卡').hitTestable(), findsWidgets);
+    expect(tester.state<EditableTextState>(input), same(original));
+    tester.view.physicalSize = const Size(844, 390);
+    tester.view.viewInsets = const FakeViewPadding(bottom: 240);
+    await tester.pumpAndSettle();
     await tester.tap(find.byIcon(Icons.keyboard_hide_outlined));
     tester.view.viewInsets = FakeViewPadding.zero;
     await tester.pumpAndSettle();
@@ -192,7 +219,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('· 125 g · 145 kcal').hitTestable(), findsOneWidget);
+    expect(find.text('125 g · 145 kcal').hitTestable(), findsOneWidget);
     final confirm = find.widgetWithText(FilledButton, 'Log it');
     expect(tester.getRect(confirm).bottom, lessThanOrEqualTo(140));
     await tester.tap(confirm);
