@@ -491,6 +491,8 @@ class _Translations$record$page$en extends Translations$record$page$zh_CN {
 	@override String get addAnotherShort => 'Add next';
 	@override String get addAnother => 'Log and add another';
 	@override String get recent => 'Recent entries';
+	@override String recentCount({required Object count}) => 'Recent (${count})';
+	@override String undoTime({required Object seconds}) => '${seconds}s left';
 	@override String get undoExpired => 'Undo expired. Edit or delete the entry in today’s log.';
 	@override String get undoFailed => 'Could not undo. Check today’s log.';
 	@override String get previousSaveFailed => 'The previous entry could not be saved. Please log it again.';
@@ -2811,6 +2813,8 @@ extension on TranslationsEn {
 			'record.page.addAnotherShort' => 'Add next',
 			'record.page.addAnother' => 'Log and add another',
 			'record.page.recent' => 'Recent entries',
+			'record.page.recentCount' => ({required Object count}) => 'Recent (${count})',
+			'record.page.undoTime' => ({required Object seconds}) => '${seconds}s left',
 			'record.page.undoExpired' => 'Undo expired. Edit or delete the entry in today’s log.',
 			'record.page.undoFailed' => 'Could not undo. Check today’s log.',
 			'record.page.previousSaveFailed' => 'The previous entry could not be saved. Please log it again.',
@@ -3202,10 +3206,10 @@ extension on TranslationsEn {
 			'fasting.home.pendingPlanCancelled' => 'New plan canceled — your current plan stays',
 			'fasting.home.noPlanSubtitle' => 'Answer 3 quick questions to find your fasting rhythm',
 			'fasting.home.celebrationTitle' => 'Fast complete! Your body just did a quiet deep-clean ✨',
-			'fasting.home.celebrationBadge' => 'Fast complete ✨',
-			'fasting.home.signalEmpty' => 'Nothing logged today — log a bite and your signal lights will show up',
 			_ => null,
 		} ?? switch (path) {
+			'fasting.home.celebrationBadge' => 'Fast complete ✨',
+			'fasting.home.signalEmpty' => 'Nothing logged today — log a bite and your signal lights will show up',
 			'fasting.home.budgetEmpty' => ({required Object kcal}) => 'Nothing logged today · Target ${kcal} kcal',
 			'fasting.home.budgetNormal' => ({required Object eaten, required Object left}) => 'Eaten ${eaten} kcal · ${left} kcal left',
 			'fasting.home.budgetOver' => ({required Object eaten, required Object over}) => 'Eaten ${eaten} kcal · ${over} kcal over',
@@ -3716,10 +3720,10 @@ extension on TranslationsEn {
 			'social.feed.expand' => 'Expand',
 			'social.feed.collapse' => 'Collapse',
 			'social.feed.justNow' => 'Just now',
-			'social.feed.minutesAgo' => ({required Object n}) => '${n} min ago',
-			'social.feed.hoursAgo' => ({required Object n}) => '${n} hr ago',
 			_ => null,
 		} ?? switch (path) {
+			'social.feed.minutesAgo' => ({required Object n}) => '${n} min ago',
+			'social.feed.hoursAgo' => ({required Object n}) => '${n} hr ago',
 			'social.feed.daysAgo' => ({required Object n}) => '${n} d ago',
 			'social.feed.anonymous' => 'EatWise buddy',
 			'social.feed.delete' => 'Delete',

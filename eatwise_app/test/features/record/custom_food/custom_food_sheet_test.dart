@@ -423,7 +423,10 @@ void main() {
     await tester.tap(find.text('撤销'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 600));
-    expect(find.text('已撤销'), findsOneWidget);
+    expect(
+      find.textContaining(RegExp('已撤销 · .+ · 手工丸子 · 150 克')),
+      findsOneWidget,
+    );
     expect(await repository.entriesForDate(DateTime.now().toUtc()), isEmpty);
 
     // 保存后立刻可搜，结果行带「自定义」标签。

@@ -176,6 +176,8 @@
       "addAnotherShort": "再记",
       "addAnother": "记录并继续添加",
       "recent": "最近记录",
+      "recentCount": "最近记录(${count})",
+      "undoTime": "剩 ${seconds} 秒",
       "undoExpired": "撤销时间已过，可在今日记录中编辑或删除。",
       "undoFailed": "撤销失败，请检查今日记录",
       "previousSaveFailed": "上一条记录未能保存，请重新记录。",
