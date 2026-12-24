@@ -390,6 +390,8 @@ void main() {
           tester.widget<TodayMealList>(find.byType(TodayMealList));
       final grams = find.text('12.59 克');
       expect(grams.hitTestable(), findsOneWidget);
+      expect(find.text('已记录').hitTestable(), findsOneWidget);
+      expect(find.text('撤销').hitTestable(), findsOneWidget);
       expect(list().highlightId, isNotNull);
       expect(list().highlightId, list().revealId);
       expect(
@@ -1347,6 +1349,10 @@ void main() {
     expect(tester.state<EditableTextState>(input), same(original));
     expect(original.widget.focusNode.hasFocus, isTrue);
     expect(original.widget.controller.text, '120');
+    tester.testTextInput.enterText('1.');
+    await tester.pumpAndSettle();
+    expect(find.text('请补全小数').hitTestable(), findsOneWidget);
+
     tester.testTextInput.enterText('5001');
     await tester.pumpAndSettle();
     expect(find.text('请输入 0.1–5000 克').hitTestable(), findsOneWidget);

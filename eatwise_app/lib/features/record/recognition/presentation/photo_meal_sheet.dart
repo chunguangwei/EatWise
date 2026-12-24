@@ -499,6 +499,11 @@ class _PhotoMealConfirmSheetState extends ConsumerState<PhotoMealConfirmSheet> {
                     dense: true,
                     fillColor: colors.bgPrimary,
                     showLabel: false,
+                    invalidColor:
+                        row.gramsController.text.isNotEmpty &&
+                            parseFoodAmount(row.gramsController.text) == null
+                        ? Theme.of(context).colorScheme.error
+                        : null,
                   ),
                   onChanged: (_) => setState(() {}), // 营养实时重算
                 ),

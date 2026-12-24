@@ -237,6 +237,7 @@
       "addRow": "添加「${query}」为自定义食物"
     },
     "amount": {
+      "unfinished": "请补全小数",
       "formatHint": "请输入数字，如 12.5",
       "rangeHint": "请输入 0.1–5000 克",
       "label": "份量（克）",
@@ -740,7 +741,8 @@
         "allGreen": "各项记录均在参考范围内",
         "historyHigh": "该日记录高于当前参考范围。可核对份量和是否重复记录。",
         "historyGreen": "该日记录在当前参考范围内。",
-        "hasYellow": "部分记录超出或低于参考范围，点开查看",
+        "aboveRange": "${items}高于参考范围，请核对份量",
+        "belowRange": "${items}低于参考范围，请核对是否漏记",
         "inProgress": "今天还在记录中，以下是目前的进度",
         "progressLabel": "记录中",
         "excess": "已记录目标的 ${percent}%，超出目标 ${amount} ${unit}。",
@@ -750,7 +752,6 @@
         "unusualFat": "已达目标的两倍或以上，请核对油、酱料和坚果的份量单位，避免与菜品重复计算。",
         "progressAdvice": "这里只统计已记录的食物。今天尚未结束，当前进度不能说明全天摄入不足。",
         "historyAdvice": "该日记录低于当前参考范围。请先核对是否有漏记。",
-        "hasRed": "部分记录偏离参考范围，请核对已记食物和份量",
         "empty": "这一天还没有记录，记一笔信号灯就会亮起来",
         "fallbackGoal": "当前按默认目标估算，补全身体资料后会更准哦"
       },

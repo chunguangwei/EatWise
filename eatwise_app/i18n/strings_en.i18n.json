@@ -237,6 +237,7 @@
       "addRow": "Add \"${query}\" as custom food"
     },
     "amount": {
+      "unfinished": "Finish the decimal",
       "formatHint": "Use numbers like 12.5",
       "rangeHint": "Enter 0.1–5000 g",
       "label": "Amount (g)",
@@ -740,7 +741,8 @@
         "allGreen": "All logged amounts are within the reference ranges.",
         "historyHigh": "The logged amount was above the current reference range. Check portions and duplicate entries.",
         "historyGreen": "The logged amount was within the current reference range.",
-        "hasYellow": "Some logged amounts are outside the reference range. Tap for details.",
+        "aboveRange": "Above range: ${items}. Check portions.",
+        "belowRange": "Below range: ${items}. Check for missing entries.",
         "inProgress": "Today’s totals so far",
         "progressLabel": "So far",
         "excess": "Logged ${percent}% of the target, ${amount} ${unit} above it.",
@@ -750,7 +752,6 @@
         "unusualFat": "At least twice the target. Check the units for oils, sauces and nuts and whether they were already included in a dish.",
         "progressAdvice": "Only logged food is included. A partial day cannot show whether your full-day intake is low.",
         "historyAdvice": "The logged amount was below the current reference range. Check for missing entries.",
-        "hasRed": "Check the logged foods and portions outside the reference range.",
         "empty": "Nothing logged this day — log a meal and the signal lights come on",
         "fallbackGoal": "Using default goals for now — complete your profile for sharper targets"
       },

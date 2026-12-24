@@ -599,6 +599,7 @@ class _Translations$record$amount$en extends Translations$record$amount$zh_CN {
 	final TranslationsEn _root; // ignore: unused_field
 
 	// Translations
+	@override String get unfinished => 'Finish the decimal';
 	@override String get formatHint => 'Use numbers like 12.5';
 	@override String get rangeHint => 'Enter 0.1–5000 g';
 	@override String get label => 'Amount (g)';
@@ -2297,7 +2298,8 @@ class _Translations$nutrition$data$summary$en extends Translations$nutrition$dat
 	@override String get allGreen => 'All logged amounts are within the reference ranges.';
 	@override String get historyHigh => 'The logged amount was above the current reference range. Check portions and duplicate entries.';
 	@override String get historyGreen => 'The logged amount was within the current reference range.';
-	@override String get hasYellow => 'Some logged amounts are outside the reference range. Tap for details.';
+	@override String aboveRange({required Object items}) => 'Above range: ${items}. Check portions.';
+	@override String belowRange({required Object items}) => 'Below range: ${items}. Check for missing entries.';
 	@override String get inProgress => 'Today’s totals so far';
 	@override String get progressLabel => 'So far';
 	@override String excess({required Object percent, required Object amount, required Object unit}) => 'Logged ${percent}% of the target, ${amount} ${unit} above it.';
@@ -2307,7 +2309,6 @@ class _Translations$nutrition$data$summary$en extends Translations$nutrition$dat
 	@override String get unusualFat => 'At least twice the target. Check the units for oils, sauces and nuts and whether they were already included in a dish.';
 	@override String get progressAdvice => 'Only logged food is included. A partial day cannot show whether your full-day intake is low.';
 	@override String get historyAdvice => 'The logged amount was below the current reference range. Check for missing entries.';
-	@override String get hasRed => 'Check the logged foods and portions outside the reference range.';
 	@override String get empty => 'Nothing logged this day — log a meal and the signal lights come on';
 	@override String get fallbackGoal => 'Using default goals for now — complete your profile for sharper targets';
 }
@@ -2856,6 +2857,7 @@ extension on TranslationsEn {
 			'record.search.empty' => 'No match? Try another keyword',
 			'record.search.clear' => 'Clear search',
 			'record.search.addRow' => ({required Object query}) => 'Add "${query}" as custom food',
+			'record.amount.unfinished' => 'Finish the decimal',
 			'record.amount.formatHint' => 'Use numbers like 12.5',
 			'record.amount.rangeHint' => 'Enter 0.1–5000 g',
 			'record.amount.label' => 'Amount (g)',
@@ -3201,9 +3203,9 @@ extension on TranslationsEn {
 			'fasting.home.celebrationBadge' => 'Fast complete ✨',
 			'fasting.home.signalEmpty' => 'Nothing logged today — log a bite and your signal lights will show up',
 			'fasting.home.budgetEmpty' => ({required Object kcal}) => 'Nothing logged today · Target ${kcal} kcal',
-			'fasting.home.budgetNormal' => ({required Object eaten, required Object left}) => 'Eaten ${eaten} kcal · ${left} kcal left',
 			_ => null,
 		} ?? switch (path) {
+			'fasting.home.budgetNormal' => ({required Object eaten, required Object left}) => 'Eaten ${eaten} kcal · ${left} kcal left',
 			'fasting.home.budgetOver' => ({required Object eaten, required Object over}) => 'Eaten ${eaten} kcal · ${over} kcal over',
 			'fasting.home.budgetExercise' => ({required Object kcal}) => ' · Exercise +${kcal}',
 			'fasting.home.metricIntake' => 'Today\'s calories',
@@ -3270,7 +3272,8 @@ extension on TranslationsEn {
 			'nutrition.data.summary.allGreen' => 'All logged amounts are within the reference ranges.',
 			'nutrition.data.summary.historyHigh' => 'The logged amount was above the current reference range. Check portions and duplicate entries.',
 			'nutrition.data.summary.historyGreen' => 'The logged amount was within the current reference range.',
-			'nutrition.data.summary.hasYellow' => 'Some logged amounts are outside the reference range. Tap for details.',
+			'nutrition.data.summary.aboveRange' => ({required Object items}) => 'Above range: ${items}. Check portions.',
+			'nutrition.data.summary.belowRange' => ({required Object items}) => 'Below range: ${items}. Check for missing entries.',
 			'nutrition.data.summary.inProgress' => 'Today’s totals so far',
 			'nutrition.data.summary.progressLabel' => 'So far',
 			'nutrition.data.summary.excess' => ({required Object percent, required Object amount, required Object unit}) => 'Logged ${percent}% of the target, ${amount} ${unit} above it.',
@@ -3280,7 +3283,6 @@ extension on TranslationsEn {
 			'nutrition.data.summary.unusualFat' => 'At least twice the target. Check the units for oils, sauces and nuts and whether they were already included in a dish.',
 			'nutrition.data.summary.progressAdvice' => 'Only logged food is included. A partial day cannot show whether your full-day intake is low.',
 			'nutrition.data.summary.historyAdvice' => 'The logged amount was below the current reference range. Check for missing entries.',
-			'nutrition.data.summary.hasRed' => 'Check the logged foods and portions outside the reference range.',
 			'nutrition.data.summary.empty' => 'Nothing logged this day — log a meal and the signal lights come on',
 			'nutrition.data.summary.fallbackGoal' => 'Using default goals for now — complete your profile for sharper targets',
 			'nutrition.data.localEstimate' => 'Estimated from logged foods and portions',
@@ -3715,9 +3717,9 @@ extension on TranslationsEn {
 			'social.feed.minutesAgo' => ({required Object n}) => '${n} min ago',
 			'social.feed.hoursAgo' => ({required Object n}) => '${n} hr ago',
 			'social.feed.daysAgo' => ({required Object n}) => '${n} d ago',
-			'social.feed.anonymous' => 'EatWise buddy',
 			_ => null,
 		} ?? switch (path) {
+			'social.feed.anonymous' => 'EatWise buddy',
 			'social.feed.delete' => 'Delete',
 			'social.feed.deleteConfirm' => 'Delete this check-in? This can\'t be undone.',
 			'social.feed.deleted' => 'Deleted',

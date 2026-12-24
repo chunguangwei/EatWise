@@ -87,8 +87,8 @@ class _NutritionDataPageState extends ConsumerState<NutritionDataPage> {
       DaySummaryTone.inProgress => t.nutrition.data.summary.inProgress,
       DaySummaryTone.empty => t.nutrition.data.summary.empty,
       DaySummaryTone.allGreen => t.nutrition.data.summary.allGreen,
-      DaySummaryTone.hasYellow => t.nutrition.data.summary.hasYellow,
-      DaySummaryTone.hasRed => t.nutrition.data.summary.hasRed,
+      DaySummaryTone.hasYellow ||
+      DaySummaryTone.hasRed => _rangeSummary(t, signal.verdicts, today),
     };
 
     return Scaffold(
@@ -206,6 +206,34 @@ class _NutritionDataPageState extends ConsumerState<NutritionDataPage> {
         ),
       ),
     );
+  }
+
+  String _rangeSummary(
+    Translations t,
+    Map<NutrientType, SignalVerdict> verdicts,
+    bool today,
+  ) {
+    final names = t.record.nutrition;
+    final high = <String>[], low = <String>[];
+    for (final item in verdicts.entries) {
+      final verdict = item.value;
+      if (verdict.zone == SignalZone.green || today && verdict.belowRange) {
+        continue;
+      }
+      final name = switch (item.key) {
+        NutrientType.kcal => names.kcal,
+        NutrientType.protein => names.protein,
+        NutrientType.carb => names.carb,
+        NutrientType.fat => names.fat,
+      };
+      (verdict.belowRange ? low : high).add(name);
+    }
+    final sep = LocaleSettings.currentLocale == AppLocale.en ? ', ' : '、';
+    final labels = t.nutrition.data.summary;
+    return [
+      if (high.isNotEmpty) labels.aboveRange(items: high.join(sep)),
+      if (low.isNotEmpty) labels.belowRange(items: low.join(sep)),
+    ].join('\n');
   }
 
   /// NutrientType → 事件字典 nutrient 枚举（§3.4：kcal → calorie）。

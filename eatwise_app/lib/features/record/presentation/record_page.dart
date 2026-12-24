@@ -916,7 +916,19 @@ class _RecordPageState extends ConsumerState<RecordPage> {
                     constraints.maxHeight >= 250 &&
                         selected == null &&
                         _searchController.text.isEmpty);
-            final compactUndo = !undoVisible && _recent.isNotEmpty && !tight;
+            final savedStrip =
+                (splitLog ||
+                    keyboardVisible &&
+                        constraints.maxWidth >= 480 &&
+                        constraints.maxHeight >= 118) &&
+                !undoVisible &&
+                latest != null &&
+                !tight &&
+                selected == null &&
+                _searchController.text.isEmpty &&
+                _feedback == null;
+            final compactUndo =
+                !savedStrip && !undoVisible && _recent.isNotEmpty && !tight;
             final showFeedback = !keyboardVisible && _feedback != null;
             final shortLog = undoVisible && constraints.maxHeight < 530;
             final compactInput =
@@ -975,11 +987,11 @@ class _RecordPageState extends ConsumerState<RecordPage> {
                       width: splitLog
                           ? (constraints.maxWidth *
                                     (pendingCount > 0 || showFeedback
-                                        ? .45
-                                        : .39))
-                                .clamp(208.0, 360.0)
+                                        ? .43
+                                        : .355))
+                                .clamp(208.0, 320.0)
                           : compactInput
-                          ? constraints.maxWidth * .45
+                          ? (constraints.maxWidth * .39).clamp(208.0, 340.0)
                           : null,
                       child: SingleChildScrollView(
                         controller: _controlsScroll,
@@ -1101,6 +1113,39 @@ class _RecordPageState extends ConsumerState<RecordPage> {
                               ),
                             ),
                             SizedBox(height: tight ? 0 : AppSpacing.s2),
+                            if (savedStrip)
+                              Padding(
+                                padding: EdgeInsets.symmetric(
+                                  horizontal: gutter,
+                                ),
+                                child: Row(
+                                  children: [
+                                    Icon(
+                                      Icons.check_circle_outline,
+                                      size: 18,
+                                      color: colors.actionPrimary,
+                                    ),
+                                    const SizedBox(width: 4),
+                                    Expanded(
+                                      child: Semantics(
+                                        liveRegion: true,
+                                        child: Text(
+                                          s.toastRecorded,
+                                          style: textStyles.textSm.copyWith(
+                                            color: colors.textPrimary,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                    TextButton(
+                                      onPressed: () => _recent.length > 1
+                                          ? _pickUndo()
+                                          : _undo(latest),
+                                      child: Text(s.toastUndo),
+                                    ),
+                                  ],
+                                ),
+                              ),
                             if (showFeedback && !mergeRetry)
                               Padding(
                                 padding: const EdgeInsets.symmetric(
@@ -2040,6 +2085,9 @@ class _SelectedFoodCard extends ConsumerWidget {
                       colors: colors,
                       radii: radii,
                       dense: tight || compact,
+                      invalidColor: !amountValid && amountText.isNotEmpty
+                          ? Theme.of(context).colorScheme.error
+                          : null,
                       helperText: amountValid || tight
                           ? null
                           : portionHint(context, amountText),
@@ -2110,11 +2158,13 @@ class _SelectedFoodCard extends ConsumerWidget {
                     Row(
                       children: [
                         Expanded(
-                          child: Text(
-                            displayFoodName(t, food, isEn: isEn),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
+                          child: !amountValid && amountText.isNotEmpty
+                              ? PortionRangeHint(amountText)
+                              : Text(
+                                  displayFoodName(t, food, isEn: isEn),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
                         ),
                         if (nutrition != null)
                           Flexible(
@@ -2178,9 +2228,7 @@ class _SelectedFoodCard extends ConsumerWidget {
                                 AppSpacing.s12,
                               ),
                             ),
-                            child: tight && amountText.isNotEmpty
-                                ? PortionRangeHint(amountText)
-                                : Text(s.confirm, style: textStyles.textBase),
+                            child: Text(s.confirm, style: textStyles.textBase),
                           ),
                   ),
                 ],

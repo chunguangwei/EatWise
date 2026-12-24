@@ -121,6 +121,8 @@ void main() {
     await pumpPage(tester);
     await tester.tap(find.widgetWithIcon(IconButton, Icons.chevron_left));
     await tester.pumpAndSettle();
+    expect(find.textContaining('热量高于参考范围'), findsOneWidget);
+    expect(find.textContaining('碳水低于参考范围'), findsOneWidget);
     expect(find.text('记录中'), findsNothing);
     for (final entry in {
       'kcal': '该日记录高于',
@@ -144,6 +146,7 @@ void main() {
   testWidgets('超过两倍目标显示实际差额与分项核对建议，整卡可点', (tester) async {
     await seedToday(kcal: 4060, proteinG: 250, carbG: 907, fatG: 134);
     await pumpPage(tester);
+    expect(find.textContaining('热量、蛋白质、碳水、脂肪高于参考范围'), findsOneWidget);
     expect(find.text('按已记录的食物和份量估算'), findsOneWidget);
     for (final entry in {
       'kcal': '每份和每百克',
