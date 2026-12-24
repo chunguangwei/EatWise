@@ -148,6 +148,16 @@ void main() {
       expect(button.bottom, lessThanOrEqualTo(h - k));
       expect(find.text('确认记录').hitTestable(), findsOneWidget);
     }
+    for (final malformed in ['1e3', '12,5', '1.2.3']) {
+      tester.testTextInput.enterText(malformed);
+      await tester.pumpAndSettle();
+      expect(find.text('请输入数字，如 12.5').hitTestable(), findsOneWidget);
+      expect(
+        tester.widget<FilledButton>(find.byType(FilledButton).first).onPressed,
+        isNull,
+      );
+      expect(tester.state<EditableTextState>(input), same(original));
+    }
     for (final invalid in ['5001', '0.09', '0']) {
       tester.testTextInput.enterText(invalid);
       await tester.pumpAndSettle();
@@ -163,7 +173,7 @@ void main() {
     tester.testTextInput.enterText('120');
     await tester.pumpAndSettle();
     expect(find.textContaining('白米饭'), findsOneWidget);
-    expect(find.text('120 克 · 139.2 千卡').hitTestable(), findsOneWidget);
+    expect(find.text('139.2 千卡').hitTestable(), findsOneWidget);
     expect(find.text('再记').hitTestable(), findsOneWidget);
     expect(find.byTooltip('记录并继续添加').hitTestable(), findsOneWidget);
     expect(
@@ -219,7 +229,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('125 g · 145 kcal').hitTestable(), findsOneWidget);
+    expect(find.text('145 kcal').hitTestable(), findsOneWidget);
     final confirm = find.widgetWithText(FilledButton, 'Log it');
     expect(tester.getRect(confirm).bottom, lessThanOrEqualTo(140));
     await tester.tap(confirm);

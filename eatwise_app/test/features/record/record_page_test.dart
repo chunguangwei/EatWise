@@ -298,6 +298,53 @@ void main() {
   });
 
   for (final platform in [TargetPlatform.iOS, TargetPlatform.android]) {
+    testWidgets('长列表清空搜索恢复原位置，改餐次后目标和标题同时可见 $platform', (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(390, 844);
+      addTearDown(tester.view.reset);
+      remote.mode = FakeRemoteMode.offline;
+      for (var i = 0; i < 15; i++) {
+        await repository.addEntry(
+          RecordDraft(
+            foodId: 'f-rice',
+            amountG: i == 14 ? 12.3456789 : 100,
+            mealType: MealType.lunch,
+            mealUtc: DateTime.now().toUtc().subtract(Duration(seconds: 14 - i)),
+            source: EntrySource.manual,
+          ),
+        );
+      }
+      await pumpPage(
+        tester,
+        theme: AppTheme.light().copyWith(platform: platform),
+      );
+      final row = find.text('12.35 克');
+      await tester.ensureVisible(row);
+      await tester.pumpAndSettle();
+      expect(row.hitTestable(), findsOneWidget);
+      final search = find.byType(TextField).first;
+      await tester.tap(search);
+      await tester.pump();
+      tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+      tester.testTextInput.enterText('白米饭');
+      await tester.pumpAndSettle();
+      expect(find.byType(TodayMealList), findsNothing);
+      tester.testTextInput.enterText('');
+      await tester.pumpAndSettle();
+      tester.view.viewInsets = FakeViewPadding.zero;
+      await tester.pumpAndSettle();
+      expect(row.hitTestable(), findsOneWidget);
+      await tester.tap(find.byIcon(Icons.edit_rounded).last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(ChoiceChip, '早餐'));
+      await tester.tap(find.widgetWithText(FilledButton, '保存'));
+      await tester.pumpAndSettle();
+      expect(row.hitTestable(), findsOneWidget);
+      expect(find.text('早餐').hitTestable(), findsOneWidget);
+      expect(find.text('已更新记录 · 早餐').hitTestable(), findsOneWidget);
+      await settleUi(tester);
+    });
+
     testWidgets('普通保存定位长列表新行，旋转保持，拖动取消跟随 $platform', (tester) async {
       tester.view.devicePixelRatio = 1;
       tester.view.physicalSize = const Size(844, 390);
@@ -511,7 +558,7 @@ void main() {
       tester.view.viewInsets = FakeViewPadding.zero;
       await tester.pumpAndSettle();
       expect(search.widget.focusNode.hasFocus, isFalse);
-      expect(find.text('已更新记录').hitTestable(), findsOneWidget);
+      expect(find.text('已更新记录 · 早餐').hitTestable(), findsOneWidget);
       expect(find.textContaining('条待同步').hitTestable(), findsOneWidget);
       expect(find.byTooltip('拍照记').hitTestable(), findsOneWidget);
       expect(find.text('12.59 克').hitTestable(), findsOneWidget);

@@ -7,14 +7,29 @@ import 'package:eatwise/features/fasting/domain/nutrient_value.dart';
 bool isFoodAmountInRange(double amountG) =>
     amountG.isFinite && amountG >= 0.1 && amountG <= 5000;
 
+// Accept plain decimals only. A comma may be a thousands separator, so
+// don't silently reinterpret pasted values such as 1,200.
+final _decimalGrams = RegExp(r'^(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)$');
+
+bool hasFoodAmountFormatError(String text) {
+  final value = text.trim();
+  return value.isNotEmpty && !_decimalGrams.hasMatch(value);
+}
+
 double? parseFoodAmount(String text) {
+  if (hasFoodAmountFormatError(text)) return null;
   final amount = double.tryParse(text.trim());
   return amount != null && isFoodAmountInRange(amount) ? amount : null;
 }
 
-String formatEntryGrams(double grams) => grams == grams.truncateToDouble()
+// Editable values must round trip unchanged when only the meal is changed.
+String editableGrams(double grams) =>
+    grams.isFinite && grams == grams.truncateToDouble()
     ? grams.toInt().toString()
     : grams.toString();
+
+String formatEntryGrams(double grams) =>
+    grams.toStringAsFixed(2).replaceFirst(RegExp(r'\.?0+$'), '');
 
 String formatEntryKcal(double kcal) => formatNutrientValue(kcal);
 

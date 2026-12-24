@@ -34,7 +34,7 @@ class TodayMealList extends StatefulWidget {
 
   /// 今日有效记录（已按就餐时间升序）。
   final List<FoodEntry> entries;
-  final void Function(String id, double? grams) onChanged;
+  final void Function(String id, FoodEntry? saved) onChanged;
 
   final String? revealId;
   final String? highlightId;
@@ -45,6 +45,7 @@ class TodayMealList extends StatefulWidget {
 
 class _TodayMealListState extends State<TodayMealList> {
   final _target = GlobalKey();
+  final _heading = GlobalKey();
   (String, String?)? _lastTarget;
   Size? _viewport;
 
@@ -71,6 +72,17 @@ class _TodayMealListState extends State<TodayMealList> {
       final viewport = RenderAbstractViewport.of(row);
       final start = viewport.getOffsetToReveal(row, 0).offset;
       final end = viewport.getOffsetToReveal(row, 1).offset;
+      // Keep the meal heading visible when both it and the row fit.
+      final heading = _heading.currentContext?.findRenderObject();
+      if (heading != null && heading.attached) {
+        final top = viewport.getOffsetToReveal(heading, 0).offset;
+        if (top >= end && position.pixels > top) {
+          position.jumpTo(
+            top.clamp(position.minScrollExtent, position.maxScrollExtent),
+          );
+          return;
+        }
+      }
       if (position.pixels > start || position.pixels < end) {
         unawaited(
           position.ensureVisible(
@@ -116,6 +128,11 @@ class _TodayMealListState extends State<TodayMealList> {
               for (final group in groups) ...<Widget>[
                 SizedBox(height: narrow ? 4 : AppSpacing.s3),
                 Wrap(
+                  key:
+                      widget.revealId != null &&
+                          group.items.any((e) => e.localId == widget.revealId)
+                      ? _heading
+                      : null,
                   alignment: WrapAlignment.spaceBetween,
                   spacing: 8,
                   children: <Widget>[
@@ -193,7 +210,7 @@ class _EntryRow extends ConsumerWidget {
     required this.entry,
     required this.onChanged,
   });
-  final void Function(String id, double? grams) onChanged;
+  final void Function(String id, FoodEntry? saved) onChanged;
 
   final FoodEntry entry;
 
@@ -298,7 +315,7 @@ class _EntryRow extends ConsumerWidget {
               showFoodEntryEditSheet(
                 context,
                 entry,
-                onSaved: (row) => onChanged(row.localId, row.amountG),
+                onSaved: (row) => onChanged(row.localId, row),
               ).whenComplete(() {
                 if (meal.mounted) meal.state = null;
               }),

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:eatwise/app/l10n/strings.g.dart';
 import 'package:eatwise/core/analytics/analytics_providers.dart';
@@ -16,13 +17,14 @@ import 'package:eatwise/features/record/custom_food/domain/custom_food_models.da
 import 'package:eatwise/features/record/custom_food/presentation/custom_food_providers.dart';
 import 'package:eatwise/features/record/custom_food/presentation/custom_food_strings.dart';
 import 'package:eatwise/features/record/domain/record_models.dart';
+import 'package:eatwise/features/record/presentation/portion_input.dart'
+    show nutritionFieldValidator;
 import 'package:eatwise/features/record/presentation/record_providers.dart';
 import 'package:eatwise/features/record/presentation/record_strings.dart';
 import 'package:eatwise/features/record/recognition/data/photo_picker_gateway.dart';
 import 'package:eatwise/features/record/recognition/presentation/photo_flow.dart';
 import 'package:eatwise/features/social/application/feed_controller.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// 扫码未命中补录结果（弹层返回 → 流程层按 outcome 提示并回填结果卡）。
@@ -416,22 +418,6 @@ class _BarcodeContributeSheetState
   /// 是否纯英文名（粗略：不含 CJK 字符，与自定义食物弹层同口径）。
   static bool _looksEnglish(String name) => !RegExp(r'[一-鿿]').hasMatch(name);
 
-  /// 营养字段校验：必填且 ≥0（合法零值允许）；热量 ≤900，宏量 ≤100。
-  FormFieldValidator<String> _nutritionValidator(
-    CustomFoodStrings cs,
-    double max,
-    String rangeMsg,
-  ) {
-    return (value) {
-      final parsed = double.tryParse((value ?? '').trim());
-      if (parsed == null || !parsed.isFinite || parsed < 0) {
-        return cs.nutritionRequired;
-      }
-      if (parsed > max) return rangeMsg;
-      return null;
-    };
-  }
-
   InputDecoration _fieldDecoration(
     AppColors colors,
     AppRadii radii,
@@ -573,9 +559,6 @@ class _BarcodeContributeSheetState
     final textStyles = Theme.of(context).extension<AppTextStyles>()!;
     final radii = Theme.of(context).extension<AppRadii>()!;
     const numberKeyboard = TextInputType.numberWithOptions(decimal: true);
-    final numberFormatters = <TextInputFormatter>[
-      FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
-    ];
 
     // 统一弹层骨架（封顶 90% + 表单内滚 + 提交按钮常驻底部——真机走查：
     // 字段多/键盘弹起时提交按钮曾随内容滚出可视区）。
@@ -634,40 +617,36 @@ class _BarcodeContributeSheetState
             TextFormField(
               controller: _kcalController,
               keyboardType: numberKeyboard,
-              inputFormatters: numberFormatters,
               style: textStyles.textBase,
               decoration: _fieldDecoration(colors, radii, cs.kcalLabel),
-              validator: _nutritionValidator(cs, 900, cs.kcalRange),
+              validator: nutritionFieldValidator(context, energy: true),
               onChanged: (_) => _clearOcrBadge(),
             ),
             const SizedBox(height: AppSpacing.s3),
             TextFormField(
               controller: _proteinController,
               keyboardType: numberKeyboard,
-              inputFormatters: numberFormatters,
               style: textStyles.textBase,
               decoration: _fieldDecoration(colors, radii, cs.proteinLabel),
-              validator: _nutritionValidator(cs, 100, cs.macroRange),
+              validator: nutritionFieldValidator(context),
               onChanged: (_) => _clearOcrBadge(),
             ),
             const SizedBox(height: AppSpacing.s3),
             TextFormField(
               controller: _carbController,
               keyboardType: numberKeyboard,
-              inputFormatters: numberFormatters,
               style: textStyles.textBase,
               decoration: _fieldDecoration(colors, radii, cs.carbLabel),
-              validator: _nutritionValidator(cs, 100, cs.macroRange),
+              validator: nutritionFieldValidator(context),
               onChanged: (_) => _clearOcrBadge(),
             ),
             const SizedBox(height: AppSpacing.s3),
             TextFormField(
               controller: _fatController,
               keyboardType: numberKeyboard,
-              inputFormatters: numberFormatters,
               style: textStyles.textBase,
               decoration: _fieldDecoration(colors, radii, cs.fatLabel),
-              validator: _nutritionValidator(cs, 100, cs.macroRange),
+              validator: nutritionFieldValidator(context),
               onChanged: (_) => _clearOcrBadge(),
             ),
             // 「AI 读表，请核对」徽标（读表预填时展示；改值即消）。
