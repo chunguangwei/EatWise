@@ -300,7 +300,7 @@ void main() {
   for (final platform in [TargetPlatform.iOS, TargetPlatform.android]) {
     testWidgets('长列表清空搜索恢复原位置，改餐次后目标和标题同时可见 $platform', (tester) async {
       tester.view.devicePixelRatio = 1;
-      tester.view.physicalSize = const Size(390, 844);
+      tester.view.physicalSize = const Size(411, 914);
       addTearDown(tester.view.reset);
       remote.mode = FakeRemoteMode.offline;
       for (var i = 0; i < 15; i++) {
@@ -319,18 +319,23 @@ void main() {
         theme: AppTheme.light().copyWith(platform: platform),
       );
       final row = find.text('12.35 克');
-      await tester.ensureVisible(row);
+      await tester.drag(find.byType(TodayMealList), const Offset(0, -1100));
       await tester.pumpAndSettle();
       expect(row.hitTestable(), findsOneWidget);
       final search = find.byType(TextField).first;
       await tester.tap(search);
       await tester.pump();
       tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+      await tester.pumpAndSettle();
       tester.testTextInput.enterText('白米饭');
       await tester.pumpAndSettle();
       expect(find.byType(TodayMealList), findsNothing);
       tester.testTextInput.enterText('');
       await tester.pumpAndSettle();
+      for (final inset in [210.0, 130.0, 60.0, 12.0]) {
+        tester.view.viewInsets = FakeViewPadding(bottom: inset);
+        await tester.pump(const Duration(milliseconds: 16));
+      }
       tester.view.viewInsets = FakeViewPadding.zero;
       await tester.pumpAndSettle();
       expect(row.hitTestable(), findsOneWidget);

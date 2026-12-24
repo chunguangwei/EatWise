@@ -16,7 +16,8 @@ import 'package:eatwise/features/record/presentation/meal_type_chips.dart';
 import 'package:eatwise/features/record/presentation/record_providers.dart';
 import 'package:eatwise/features/record/presentation/record_strings.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart' show RenderAbstractViewport;
+import 'package:flutter/rendering.dart'
+    show RenderAbstractViewport, ScrollDirection;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// 「今日记录」餐次分组列表（薄荷走查优化点 2）：
@@ -44,6 +45,29 @@ class TodayMealList extends StatefulWidget {
 }
 
 class _TodayMealListState extends State<TodayMealList> {
+  // IME animations can temporarily expand the viewport and clamp pixels.
+  // Remember the intended offset, not an intermediate clamped position.
+  final _scroll = ScrollController(keepScrollOffset: false);
+  double _desiredOffset = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _desiredOffset =
+        PageStorage.maybeOf(context)?.readState(context) as double? ?? 0;
+  }
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  void _remember(double offset) {
+    _desiredOffset = offset;
+    PageStorage.maybeOf(context)?.writeState(context, offset);
+  }
+
   final _target = GlobalKey();
   final _heading = GlobalKey();
   (String, String?)? _lastTarget;
@@ -56,7 +80,23 @@ class _TodayMealListState extends State<TodayMealList> {
         ? null
         : widget.entries.where((e) => e.localId == id).firstOrNull;
     if (entry == null) {
+      final restore = _lastTarget == null && _viewport != size;
       _lastTarget = null;
+      _viewport = size;
+      if (restore && _desiredOffset > 0) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted || !_scroll.hasClients || widget.revealId != null) {
+            return;
+          }
+          final pos = _scroll.position;
+          if (pos.isScrollingNotifier.value) return;
+          final offset = _desiredOffset.clamp(
+            pos.minScrollExtent,
+            pos.maxScrollExtent,
+          );
+          if ((offset - pos.pixels).abs() > .5) pos.jumpTo(offset);
+        });
+      }
       return;
     }
     final targetKey = (entry.localId, entry.mealType?.name);
@@ -80,6 +120,7 @@ class _TodayMealListState extends State<TodayMealList> {
           position.jumpTo(
             top.clamp(position.minScrollExtent, position.maxScrollExtent),
           );
+          _remember(position.pixels);
           return;
         }
       }
@@ -91,6 +132,7 @@ class _TodayMealListState extends State<TodayMealList> {
           ),
         );
       }
+      _remember(position.pixels);
     });
   }
 
@@ -111,89 +153,104 @@ class _TodayMealListState extends State<TodayMealList> {
         _reveal(bounds.biggest);
         final narrow = bounds.maxWidth < 300;
 
-        return SingleChildScrollView(
-          primary: false,
-          padding: EdgeInsets.symmetric(horizontal: narrow ? 6 : AppSpacing.s4),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: <Widget>[
-              if (!narrow)
-                Text(
-                  t.record.today.title,
-                  style: textStyles.textLg.copyWith(
-                    color: colors.textPrimary,
-                    fontWeight: FontWeight.w600,
+        return NotificationListener<ScrollNotification>(
+          onNotification: (event) {
+            if (event.depth == 0 &&
+                (event is ScrollUpdateNotification &&
+                        event.dragDetails != null ||
+                    event is UserScrollNotification &&
+                        event.direction == ScrollDirection.idle)) {
+              _remember(event.metrics.pixels);
+            }
+            return false;
+          },
+          child: SingleChildScrollView(
+            controller: _scroll,
+            primary: false,
+            padding: EdgeInsets.symmetric(
+              horizontal: narrow ? 6 : AppSpacing.s4,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                if (!narrow)
+                  Text(
+                    t.record.today.title,
+                    style: textStyles.textLg.copyWith(
+                      color: colors.textPrimary,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
-                ),
-              for (final group in groups) ...<Widget>[
-                SizedBox(height: narrow ? 4 : AppSpacing.s3),
-                Wrap(
-                  key:
-                      widget.revealId != null &&
-                          group.items.any((e) => e.localId == widget.revealId)
-                      ? _heading
-                      : null,
-                  alignment: WrapAlignment.spaceBetween,
-                  spacing: 8,
-                  children: <Widget>[
-                    Text(
-                      MealTypeChips.labelOf(t, group.mealType),
-                      style: textStyles.textBase.copyWith(
-                        color: colors.textPrimary,
-                        fontWeight: FontWeight.w600,
+                for (final group in groups) ...<Widget>[
+                  SizedBox(height: narrow ? 4 : AppSpacing.s3),
+                  Wrap(
+                    key:
+                        widget.revealId != null &&
+                            group.items.any((e) => e.localId == widget.revealId)
+                        ? _heading
+                        : null,
+                    alignment: WrapAlignment.spaceBetween,
+                    spacing: 8,
+                    children: <Widget>[
+                      Text(
+                        MealTypeChips.labelOf(t, group.mealType),
+                        style: textStyles.textBase.copyWith(
+                          color: colors.textPrimary,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
-                    ),
-                    Text(
-                      '${formatEntryKcal(group.items.fold<double>(0, (sum, entry) => sum + entry.kcal))} ${t.record.nutrition.kcalUnit}',
-                      style: textStyles.textSm.copyWith(
-                        color: colors.textSecondary,
+                      Text(
+                        '${formatEntryKcal(group.items.fold<double>(0, (sum, entry) => sum + entry.kcal))} ${t.record.nutrition.kcalUnit}',
+                        style: textStyles.textSm.copyWith(
+                          color: colors.textSecondary,
+                        ),
                       ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: AppSpacing.s1),
-                Material(
-                  color: colors.bgSecondary,
-                  borderRadius: radii.rLg,
-                  child: Container(
-                    decoration: AppSurfaces.card(
-                      colors,
-                      shadows,
-                      radius: radii.rLg,
-                      onMaterial: true,
-                    ),
-                    clipBehavior: Clip.antiAlias,
-                    child: Column(
-                      children: <Widget>[
-                        for (
-                          var i = 0;
-                          i < group.items.length;
-                          i++
-                        ) ...<Widget>[
-                          if (i > 0)
-                            Divider(
-                              height: 1,
-                              thickness: 1,
-                              indent: AppSpacing.s4,
-                              endIndent: AppSpacing.s4,
-                              color: colors.divider,
+                    ],
+                  ),
+                  const SizedBox(height: AppSpacing.s1),
+                  Material(
+                    color: colors.bgSecondary,
+                    borderRadius: radii.rLg,
+                    child: Container(
+                      decoration: AppSurfaces.card(
+                        colors,
+                        shadows,
+                        radius: radii.rLg,
+                        onMaterial: true,
+                      ),
+                      clipBehavior: Clip.antiAlias,
+                      child: Column(
+                        children: <Widget>[
+                          for (
+                            var i = 0;
+                            i < group.items.length;
+                            i++
+                          ) ...<Widget>[
+                            if (i > 0)
+                              Divider(
+                                height: 1,
+                                thickness: 1,
+                                indent: AppSpacing.s4,
+                                endIndent: AppSpacing.s4,
+                                color: colors.divider,
+                              ),
+                            _EntryRow(
+                              key: group.items[i].localId == widget.revealId
+                                  ? _target
+                                  : null,
+                              highlighted:
+                                  group.items[i].localId == widget.highlightId,
+                              entry: group.items[i],
+                              onChanged: widget.onChanged,
                             ),
-                          _EntryRow(
-                            key: group.items[i].localId == widget.revealId
-                                ? _target
-                                : null,
-                            highlighted:
-                                group.items[i].localId == widget.highlightId,
-                            entry: group.items[i],
-                            onChanged: widget.onChanged,
-                          ),
+                          ],
                         ],
-                      ],
+                      ),
                     ),
                   ),
-                ),
+                ],
               ],
-            ],
+            ),
           ),
         );
       },
