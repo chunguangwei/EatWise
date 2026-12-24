@@ -742,6 +742,9 @@ class Translations$record$page$zh_CN {
 	/// zh-CN: '最近记录'
 	String get recent => '最近记录';
 
+	/// zh-CN: '撤销时间已过，可在今日记录中编辑或删除。'
+	String get undoExpired => '撤销时间已过，可在今日记录中编辑或删除。';
+
 	/// zh-CN: '撤销失败，请检查今日记录'
 	String get undoFailed => '撤销失败，请检查今日记录';
 
@@ -5186,6 +5189,7 @@ extension on Translations {
 			'record.page.addAnotherShort' => '再记',
 			'record.page.addAnother' => '记录并继续添加',
 			'record.page.recent' => '最近记录',
+			'record.page.undoExpired' => '撤销时间已过，可在今日记录中编辑或删除。',
 			'record.page.undoFailed' => '撤销失败，请检查今日记录',
 			'record.page.previousSaveFailed' => '上一条记录未能保存，请重新记录。',
 			'record.page.saveFailed' => '未能保存，输入已保留，请重试。',
@@ -5578,9 +5582,9 @@ extension on Translations {
 			'fasting.home.celebrationTitle' => '断食完成！身体悄悄做了次大扫除 ✨',
 			'fasting.home.celebrationBadge' => '断食完成 ✨',
 			'fasting.home.signalEmpty' => '今天还没记录，记一笔后信号灯会亮起来',
-			'fasting.home.budgetEmpty' => ({required Object kcal}) => '今日还未记录 · 目标 ${kcal} 千卡',
 			_ => null,
 		} ?? switch (path) {
+			'fasting.home.budgetEmpty' => ({required Object kcal}) => '今日还未记录 · 目标 ${kcal} 千卡',
 			'fasting.home.budgetNormal' => ({required Object eaten, required Object left}) => '已吃 ${eaten} 千卡 · 还可吃 ${left} 千卡',
 			'fasting.home.budgetOver' => ({required Object eaten, required Object over}) => '已吃 ${eaten} 千卡 · 已超 ${over} 千卡',
 			'fasting.home.budgetExercise' => ({required Object kcal}) => ' · 运动 +${kcal}',
@@ -6092,9 +6096,9 @@ extension on Translations {
 			'social.feed.justNow' => '刚刚',
 			'social.feed.minutesAgo' => ({required Object n}) => '${n} 分钟前',
 			'social.feed.hoursAgo' => ({required Object n}) => '${n} 小时前',
-			'social.feed.daysAgo' => ({required Object n}) => '${n} 天前',
 			_ => null,
 		} ?? switch (path) {
+			'social.feed.daysAgo' => ({required Object n}) => '${n} 天前',
 			'social.feed.anonymous' => 'EatWise 伙伴',
 			'social.feed.delete' => '删除',
 			'social.feed.deleteConfirm' => '确定删除这条打卡吗？删除后无法恢复。',

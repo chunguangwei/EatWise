@@ -171,7 +171,7 @@ class _FoodDetailSheetState extends ConsumerState<FoodDetailSheet>
     final inset = MediaQuery.viewInsetsOf(context).bottom;
     final size = MediaQuery.sizeOf(context);
     final short = compactPortionEditor(MediaQuery.of(context));
-    final mealFirst = inset > 0 && !short;
+    final mealFirst = !short && (inset > 0 || size.width > size.height);
     final mealChips = MealTypeChips(
       value: _meal,
       onChanged: (value) => setState(() => _meal = value),
@@ -181,7 +181,7 @@ class _FoodDetailSheetState extends ConsumerState<FoodDetailSheet>
     final name = displayFoodName(t, food, isEn: isEn);
     final mealLabel = MealTypeChips.labelOf(t, _meal);
     final pinError = (short || inset > 0) && invalidAmount;
-    final compactPortrait = mealFirst && size.height - inset < 420;
+    final compactPortrait = mealFirst && inset > 0 && size.height - inset < 420;
     final actions = PortionActions(
       compact: short || compactPortrait,
       onAnother: amountValid ? () => submit(true) : null,
@@ -250,7 +250,12 @@ class _FoodDetailSheetState extends ConsumerState<FoodDetailSheet>
                   flex: 3,
                   child: pinError
                       ? PortionRangeHint(_amountController.text)
-                      : PortionSummary(food: name, meal: mealLabel),
+                      : Text(
+                          name,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: textStyles.textSm,
+                        ),
                 ),
                 const SizedBox(width: 8),
                 Expanded(flex: 8, child: actions),
@@ -337,6 +342,14 @@ class _FoodDetailSheetState extends ConsumerState<FoodDetailSheet>
                       ),
                 ),
               ),
+              if (short && size.width >= 480)
+                ConstrainedBox(
+                  constraints: BoxConstraints(maxWidth: size.width * .22),
+                  child: MealMenu(
+                    value: _meal,
+                    onChanged: (value) => setState(() => _meal = value),
+                  ),
+                ),
               if (short)
                 IconButton(
                   tooltip: t.record.weight.hideKeys,

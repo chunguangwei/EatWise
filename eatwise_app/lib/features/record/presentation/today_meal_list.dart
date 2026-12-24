@@ -112,26 +112,18 @@ class _TodayMealListState extends State<TodayMealList> {
       final viewport = RenderAbstractViewport.of(row);
       final start = viewport.getOffsetToReveal(row, 0).offset;
       final end = viewport.getOffsetToReveal(row, 1).offset;
+      // Prefer a small gutter without clipping the row or pushing out its heading.
+      final gap = ((start - end) / 2).clamp(0.0, 8.0);
+      double offset = position.pixels;
+      if (start >= end) offset = offset.clamp(end + gap, start - gap);
       // Keep the meal heading visible when both it and the row fit.
       final heading = _heading.currentContext?.findRenderObject();
       if (heading != null && heading.attached) {
         final top = viewport.getOffsetToReveal(heading, 0).offset;
-        if (top >= end && position.pixels > top) {
-          position.jumpTo(
-            top.clamp(position.minScrollExtent, position.maxScrollExtent),
-          );
-          _remember(position.pixels);
-          return;
-        }
+        if (top >= end && offset > top) offset = top;
       }
-      if (position.pixels > start || position.pixels < end) {
-        unawaited(
-          position.ensureVisible(
-            row,
-            alignment: position.pixels > start ? 0 : 1,
-          ),
-        );
-      }
+      offset = offset.clamp(position.minScrollExtent, position.maxScrollExtent);
+      if ((position.pixels - offset).abs() > .5) position.jumpTo(offset);
       _remember(position.pixels);
     });
   }
@@ -169,6 +161,7 @@ class _TodayMealListState extends State<TodayMealList> {
             primary: false,
             padding: EdgeInsets.symmetric(
               horizontal: narrow ? 6 : AppSpacing.s4,
+              vertical: bounds.maxHeight < 380 ? 4 : 0,
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,

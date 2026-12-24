@@ -92,7 +92,6 @@ class _FoodEntryEditSheetState extends ConsumerState<FoodEntryEditSheet>
     if (!_amountValid || _saving) return;
     final meal = ref.read(recordMealTypeProvider) ?? _originalMeal;
     if (amountG == widget.entry.amountG && meal == _originalMeal) {
-      Navigator.of(context).pop();
       return;
     }
     setState(() {
@@ -152,6 +151,7 @@ class _FoodEntryEditSheetState extends ConsumerState<FoodEntryEditSheet>
     final showSummary =
         compact || (media.viewInsets.bottom > 0 && available < 420);
     final meal = ref.watch(recordMealTypeProvider) ?? _originalMeal;
+    final changed = _amountG != widget.entry.amountG || meal != _originalMeal;
     return AppBottomSheet(
       maxHeightFactor: compact ? 1 : .9,
       contentPadding: compact
@@ -201,7 +201,29 @@ class _FoodEntryEditSheetState extends ConsumerState<FoodEntryEditSheet>
                       : portionHint(context, _amountController.text),
                 ).copyWith(
                   prefixIcon: compact ? null : floatingDismiss(context),
-                  suffixIcon: compact
+                  suffixIcon: compact && media.size.width >= 480
+                      ? Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            ConstrainedBox(
+                              constraints: BoxConstraints(
+                                maxWidth: media.size.width * .22,
+                              ),
+                              child: MealMenu(
+                                value: meal,
+                                onChanged: _saving
+                                    ? null
+                                    : (value) => _mealType.state = value,
+                              ),
+                            ),
+                            IconButton(
+                              tooltip: t.record.weight.hideKeys,
+                              onPressed: amountFocus.unfocus,
+                              icon: const Icon(Icons.keyboard_hide_outlined),
+                            ),
+                          ],
+                        )
+                      : compact
                       ? IconButton(
                           tooltip: t.record.weight.hideKeys,
                           onPressed: () => FocusScope.of(context).unfocus(),
@@ -245,19 +267,21 @@ class _FoodEntryEditSheetState extends ConsumerState<FoodEntryEditSheet>
           Expanded(
             flex: 2,
             child: FilledButton(
-              onPressed: _amountValid && !_saving ? _save : null,
+              onPressed: changed && _amountValid && !_saving ? _save : null,
               child: showSummary && !pinError
                   ? Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Flexible(
-                          child: Text(
-                            MealTypeChips.labelOf(t, meal),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
+                        if (!compact || media.size.width < 480) ...[
+                          Flexible(
+                            child: Text(
+                              MealTypeChips.labelOf(t, meal),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
                           ),
-                        ),
-                        const SizedBox(width: 12),
+                          const SizedBox(width: 12),
+                        ],
                         if (previewKcal != null) ...[
                           Flexible(
                             child: FittedBox(

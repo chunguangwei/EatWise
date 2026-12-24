@@ -212,16 +212,24 @@ final class RecordRepository {
       _schedulePush(localId, undoable: true);
     } else {
       // 离线也允许撤销（T2：纯本地回滚），仅记录撤销截止时刻。
-      _undoDeadlines[localId] = _clock().toUtc().add(undoWindow);
+      final now = _clock().toUtc();
+      _undoDeadlines.removeWhere((_, until) => !now.isBefore(until));
+      _undoDeadlines[localId] = now.add(undoWindow);
     }
     return saved;
+  }
+
+  Duration undoRemaining(String localId) {
+    final remaining = _undoDeadlines[localId]?.difference(_clock().toUtc());
+    return remaining == null || remaining.isNegative
+        ? Duration.zero
+        : remaining;
   }
 
   /// D-11 撤销：撤销窗内撤回该条（T3，乐观更新回滚，本地删除）。
   /// 返回是否撤销成功；窗口已过或记录不存在 → false。
   Future<bool> undo(String localId) async {
-    final deadline = _undoDeadlines[localId];
-    if (deadline == null || !_clock().toUtc().isBefore(deadline)) {
+    if (undoRemaining(localId) == Duration.zero) {
       return false;
     }
     // 删除与聚合共享事务；成功后才取消窗口，失败时用户仍可再次撤销。

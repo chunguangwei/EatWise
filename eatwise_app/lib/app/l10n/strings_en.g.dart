@@ -491,6 +491,7 @@ class _Translations$record$page$en extends Translations$record$page$zh_CN {
 	@override String get addAnotherShort => 'Add next';
 	@override String get addAnother => 'Log and add another';
 	@override String get recent => 'Recent entries';
+	@override String get undoExpired => 'Undo expired. Edit or delete the entry in today’s log.';
 	@override String get undoFailed => 'Could not undo. Check today’s log.';
 	@override String get previousSaveFailed => 'The previous entry could not be saved. Please log it again.';
 	@override String get saveFailed => 'Could not save. Your input is kept; please try again.';
@@ -2810,6 +2811,7 @@ extension on TranslationsEn {
 			'record.page.addAnotherShort' => 'Add next',
 			'record.page.addAnother' => 'Log and add another',
 			'record.page.recent' => 'Recent entries',
+			'record.page.undoExpired' => 'Undo expired. Edit or delete the entry in today’s log.',
 			'record.page.undoFailed' => 'Could not undo. Check today’s log.',
 			'record.page.previousSaveFailed' => 'The previous entry could not be saved. Please log it again.',
 			'record.page.saveFailed' => 'Could not save. Your input is kept; please try again.',
@@ -3202,9 +3204,9 @@ extension on TranslationsEn {
 			'fasting.home.celebrationTitle' => 'Fast complete! Your body just did a quiet deep-clean ✨',
 			'fasting.home.celebrationBadge' => 'Fast complete ✨',
 			'fasting.home.signalEmpty' => 'Nothing logged today — log a bite and your signal lights will show up',
-			'fasting.home.budgetEmpty' => ({required Object kcal}) => 'Nothing logged today · Target ${kcal} kcal',
 			_ => null,
 		} ?? switch (path) {
+			'fasting.home.budgetEmpty' => ({required Object kcal}) => 'Nothing logged today · Target ${kcal} kcal',
 			'fasting.home.budgetNormal' => ({required Object eaten, required Object left}) => 'Eaten ${eaten} kcal · ${left} kcal left',
 			'fasting.home.budgetOver' => ({required Object eaten, required Object over}) => 'Eaten ${eaten} kcal · ${over} kcal over',
 			'fasting.home.budgetExercise' => ({required Object kcal}) => ' · Exercise +${kcal}',
@@ -3716,9 +3718,9 @@ extension on TranslationsEn {
 			'social.feed.justNow' => 'Just now',
 			'social.feed.minutesAgo' => ({required Object n}) => '${n} min ago',
 			'social.feed.hoursAgo' => ({required Object n}) => '${n} hr ago',
-			'social.feed.daysAgo' => ({required Object n}) => '${n} d ago',
 			_ => null,
 		} ?? switch (path) {
+			'social.feed.daysAgo' => ({required Object n}) => '${n} d ago',
 			'social.feed.anonymous' => 'EatWise buddy',
 			'social.feed.delete' => 'Delete',
 			'social.feed.deleteConfirm' => 'Delete this check-in? This can\'t be undone.',

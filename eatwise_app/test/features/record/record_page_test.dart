@@ -342,6 +342,7 @@ void main() {
       await tester.tap(find.byIcon(Icons.edit_rounded).last);
       await tester.pumpAndSettle();
       await tester.tap(find.widgetWithText(ChoiceChip, '早餐'));
+      await tester.pump();
       await tester.tap(find.widgetWithText(FilledButton, '保存'));
       await tester.pumpAndSettle();
       expect(row.hitTestable(), findsOneWidget);
@@ -380,9 +381,9 @@ void main() {
       await tester.pump();
       tester.testTextInput.enterText('12.59');
       await tester.pumpAndSettle();
-      await tester.ensureVisible(find.text('早餐'));
+      await tester.ensureVisible(find.widgetWithText(ChoiceChip, '早餐'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('早餐'));
+      await tester.tap(find.widgetWithText(ChoiceChip, '早餐'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('确认记录'));
       await tester.pumpAndSettle();
@@ -449,9 +450,9 @@ void main() {
       tester.testTextInput.enterText('12.5');
       await tester.pumpAndSettle();
       // Keep seed and new row in one meal across UTC CI and the Shanghai fixture.
-      await tester.ensureVisible(find.text('早餐'));
+      await tester.ensureVisible(find.widgetWithText(ChoiceChip, '早餐'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('早餐'));
+      await tester.tap(find.widgetWithText(ChoiceChip, '早餐'));
       await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('记录并继续添加'));
       await tester.pumpAndSettle();
@@ -1616,6 +1617,119 @@ void main() {
     expect(find.text('已记录'), findsNothing);
     await settleUi(tester);
   });
+  Future<void> saveRice(
+    WidgetTester tester, {
+    bool again = false,
+    String meal = '早餐',
+  }) async {
+    await tester.enterText(find.byType(TextField).first, '米饭');
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(ListTile, '白米饭'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).last, '12.5');
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.widgetWithText(ChoiceChip, meal));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(ChoiceChip, meal));
+    await tester.pumpAndSettle();
+    await tester.tap(again ? find.byTooltip('记录并继续添加') : find.text('确认记录'));
+    await tester.pumpAndSettle();
+  }
+
+  for (final platform in [TargetPlatform.android, TargetPlatform.iOS]) {
+    testWidgets('同份量撤销可区分餐次并逐笔过期，最后一笔自动关闭 $platform', (tester) async {
+      await pumpPage(
+        tester,
+        theme: AppTheme.light().copyWith(platform: platform),
+      );
+      await saveRice(tester);
+      await tester.pump(const Duration(seconds: 3));
+      await saveRice(tester, meal: '晚餐');
+      await tester.tap(find.byTooltip('最近记录'));
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(ListTile, '白米饭 · 12.5 克'), findsNWidgets(2));
+      expect(find.textContaining(RegExp('早餐 · .*#1')), findsOneWidget);
+      expect(find.textContaining(RegExp('晚餐 · .*#2')), findsOneWidget);
+      await tester.pump(const Duration(seconds: 6));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('#1'), findsNothing);
+      expect(find.textContaining('#2'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 6));
+      await tester.pumpAndSettle();
+      expect(find.text('最近记录'), findsNothing);
+      expect(find.text('撤销'), findsNothing);
+      expect(find.byType(RecordPage), findsOneWidget);
+      expect(
+        await repository.entriesForDate(DateTime.now().toUtc()),
+        hasLength(2),
+      );
+      await settleUi(tester);
+    });
+  }
+
+  testWidgets('同名同量选择较早一笔撤销，保留晚餐及其撤销窗口', (tester) async {
+    await pumpPage(tester);
+    await saveRice(tester);
+    await saveRice(tester, meal: '晚餐');
+    await tester.tap(find.byTooltip('最近记录'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.textContaining('#1'));
+    await tester.pumpAndSettle();
+    final entries = await repository.entriesForDate(DateTime.now().toUtc());
+    expect(entries.single.mealType, MealType.dinner);
+    expect(find.text('撤销'), findsOneWidget);
+    await tester.tap(find.text('撤销'));
+    await tester.pumpAndSettle();
+    expect(await repository.entriesForDate(DateTime.now().toUtc()), isEmpty);
+    await settleUi(tester);
+  });
+
+  for (final reason in ['tab', 'cancel', 'clear']) {
+    testWidgets('再记在结束连续录入后恢复智能餐次 $reason', (tester) async {
+      final active = ValueNotifier(true);
+      addTearDown(active.dispose);
+      await pumpPage(tester, active: active);
+      await saveRice(tester, again: true);
+      if (reason == 'tab') {
+        active.value = false;
+        await tester.pump();
+        active.value = true;
+        await tester.pumpAndSettle();
+      } else {
+        await tester.enterText(find.byType(TextField).first, '鸡蛋');
+        await tester.pumpAndSettle();
+        if (reason == 'cancel') {
+          await tester.tap(find.widgetWithText(ListTile, '鸡蛋'));
+          await tester.pumpAndSettle();
+          expect(
+            tester
+                .widget<FoodDetailSheet>(find.byType(FoodDetailSheet))
+                .initialMeal,
+            MealType.breakfast,
+          );
+          await tester.binding.handlePopRoute();
+        } else {
+          await tester.tap(find.byIcon(Icons.close).first);
+        }
+        await tester.pumpAndSettle();
+      }
+      await tester.enterText(find.byType(TextField).first, '米饭');
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(ListTile, '白米饭'));
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .widget<FoodDetailSheet>(find.byType(FoodDetailSheet))
+            .initialMeal,
+        isNull,
+      );
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      await tester.pump(const Duration(seconds: 11));
+      await settleUi(tester);
+    });
+  }
+
   testWidgets('记录并继续添加自动对焦，沿用餐次且不沿用份量', (tester) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(390, 844);
@@ -1625,9 +1739,9 @@ void main() {
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).last, '120');
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('早餐'));
+    await tester.ensureVisible(find.widgetWithText(ChoiceChip, '早餐'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('早餐'));
+    await tester.tap(find.widgetWithText(ChoiceChip, '早餐'));
     await tester.pumpAndSettle();
     expect(
       find.widgetWithText(OutlinedButton, '记录并继续添加').hitTestable(),
@@ -1695,7 +1809,7 @@ void main() {
     await choose('白米饭');
     await tester.enterText(find.byType(TextField).last, '125');
     await tester.pumpAndSettle();
-    await tester.tap(find.text('早餐'));
+    await tester.tap(find.widgetWithText(ChoiceChip, '早餐'));
     await tester.pumpAndSettle();
     await choose('鸡蛋');
     expect(c.read(recordMealTypeProvider), isNull);
@@ -2012,9 +2126,9 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300)); // 详情弹层入场动画
     await tester.enterText(find.byType(TextField).last, '100');
     await tester.pump();
-    await tester.ensureVisible(find.text('早餐'));
+    await tester.ensureVisible(find.widgetWithText(ChoiceChip, '早餐'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('早餐'));
+    await tester.tap(find.widgetWithText(ChoiceChip, '早餐'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('确认记录'));
     await tester.pump();

@@ -263,39 +263,3 @@ class PortionRangeHint extends StatelessWidget {
     );
   }
 }
-
-/// Keep the food and meal separate from the action, even with a short keyboard viewport.
-class PortionSummary extends StatelessWidget {
-  const PortionSummary({required this.food, required this.meal, super.key});
-  final String food;
-  final String meal;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).extension<AppColors>()!;
-    return Tooltip(
-      message: '$food · $meal',
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            food,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              color: colors.textPrimary,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-          Text(
-            meal,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(color: colors.textSecondary),
-          ),
-        ],
-      ),
-    );
-  }
-}
