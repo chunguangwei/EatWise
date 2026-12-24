@@ -98,7 +98,8 @@ class FoodDetailSheet extends ConsumerStatefulWidget {
   ConsumerState<FoodDetailSheet> createState() => _FoodDetailSheetState();
 }
 
-class _FoodDetailSheetState extends ConsumerState<FoodDetailSheet> {
+class _FoodDetailSheetState extends ConsumerState<FoodDetailSheet>
+    with PortionKeyboard<FoodDetailSheet> {
   late final _amountController = TextEditingController(
     text: widget.initialAmount,
   );
@@ -165,9 +166,7 @@ class _FoodDetailSheetState extends ConsumerState<FoodDetailSheet> {
     final inset = MediaQuery.viewInsetsOf(context).bottom;
     final size = MediaQuery.sizeOf(context);
     final visibleHeight = size.height - inset;
-    final short =
-        inset > 0 &&
-        (visibleHeight < 200 || (size.width >= 480 && visibleHeight < 320));
+    final short = compactPortionEditor(MediaQuery.of(context));
     final mealFirst = size.width < 480 && visibleHeight < 420;
     final mealChips = MealTypeChips(
       value: _meal,
@@ -177,7 +176,7 @@ class _FoodDetailSheetState extends ConsumerState<FoodDetailSheet> {
         widget.onConfirm(_amountController.text.trim(), _meal, again);
     final name = displayFoodName(t, food, isEn: isEn);
     final mealLabel = MealTypeChips.labelOf(t, _meal);
-    final pinError = inset > 0 && invalidAmount;
+    final pinError = (short || inset > 0) && invalidAmount;
     final compactPortrait = !short && mealFirst && inset > 0;
     final actions = PortionActions(
       compact: short || compactPortrait,
@@ -188,9 +187,7 @@ class _FoodDetailSheetState extends ConsumerState<FoodDetailSheet> {
           minimumSize: const Size.fromHeight(AppSpacing.s12),
           padding: const EdgeInsets.symmetric(horizontal: 8),
         ),
-        child: pinError
-            ? PortionRangeHint(_amountController.text)
-            : (short || compactPortrait) && preview != null
+        child: (short || compactPortrait) && preview != null
             ? Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
@@ -237,12 +234,19 @@ class _FoodDetailSheetState extends ConsumerState<FoodDetailSheet> {
               AppSpacing.s4,
               AppSpacing.s4,
             ),
-      bottomBar: short && size.width >= 480
+      bottomBar: pinError && !(short && size.width >= 480)
+          ? Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [PortionRangeHint(_amountController.text), actions],
+            )
+          : short && size.width >= 480
           ? Row(
               children: [
                 Expanded(
                   flex: 3,
-                  child: PortionSummary(food: name, meal: mealLabel),
+                  child: pinError
+                      ? PortionRangeHint(_amountController.text)
+                      : PortionSummary(food: name, meal: mealLabel),
                 ),
                 const SizedBox(width: 8),
                 Expanded(flex: 8, child: actions),
@@ -305,6 +309,7 @@ class _FoodDetailSheetState extends ConsumerState<FoodDetailSheet> {
               Expanded(
                 child: TextField(
                   controller: _amountController,
+                  focusNode: amountFocus,
                   onChanged: widget.onAmountChanged,
                   textInputAction: TextInputAction.done,
                   keyboardType: const TextInputType.numberWithOptions(
@@ -316,6 +321,9 @@ class _FoodDetailSheetState extends ConsumerState<FoodDetailSheet> {
                     colors: colors,
                     radii: radii,
                     dense: short || mealFirst,
+                    invalidColor: invalidAmount
+                        ? Theme.of(context).colorScheme.error
+                        : null,
                     helperText: amountValid || short || pinError
                         ? null
                         : portionHint(context, _amountController.text),

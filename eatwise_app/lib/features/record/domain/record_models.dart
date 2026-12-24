@@ -9,7 +9,11 @@ bool isFoodAmountInRange(double amountG) =>
 
 // Accept plain decimals only. A comma may be a thousands separator, so
 // don't silently reinterpret pasted values such as 1,200.
-final _decimalGrams = RegExp(r'^(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)$');
+final _decimalGrams = RegExp(r'^(?:[0-9]+(?:\.[0-9]+)?|\.[0-9]+)$');
+
+final _unfinishedDecimal = RegExp(r'^[0-9]+\.$');
+bool isUnfinishedDecimal(String text) =>
+    _unfinishedDecimal.hasMatch(text.trim());
 
 bool hasFoodAmountFormatError(String text) {
   final value = text.trim();

@@ -940,6 +940,9 @@ class Translations$record$amount$zh_CN {
 
 	// Translations
 
+	/// zh-CN: '请补全小数'
+	String get unfinished => '请补全小数';
+
 	/// zh-CN: '请输入数字，如 12.5'
 	String get formatHint => '请输入数字，如 12.5';
 
@@ -4384,8 +4387,11 @@ class Translations$nutrition$data$summary$zh_CN {
 	/// zh-CN: '该日记录在当前参考范围内。'
 	String get historyGreen => '该日记录在当前参考范围内。';
 
-	/// zh-CN: '部分记录超出或低于参考范围，点开查看'
-	String get hasYellow => '部分记录超出或低于参考范围，点开查看';
+	/// zh-CN: '${items}高于参考范围，请核对份量'
+	String aboveRange({required Object items}) => '${items}高于参考范围，请核对份量';
+
+	/// zh-CN: '${items}低于参考范围，请核对是否漏记'
+	String belowRange({required Object items}) => '${items}低于参考范围，请核对是否漏记';
 
 	/// zh-CN: '今天还在记录中，以下是目前的进度'
 	String get inProgress => '今天还在记录中，以下是目前的进度';
@@ -4413,9 +4419,6 @@ class Translations$nutrition$data$summary$zh_CN {
 
 	/// zh-CN: '该日记录低于当前参考范围。请先核对是否有漏记。'
 	String get historyAdvice => '该日记录低于当前参考范围。请先核对是否有漏记。';
-
-	/// zh-CN: '部分记录偏离参考范围，请核对已记食物和份量'
-	String get hasRed => '部分记录偏离参考范围，请核对已记食物和份量';
 
 	/// zh-CN: '这一天还没有记录，记一笔信号灯就会亮起来'
 	String get empty => '这一天还没有记录，记一笔信号灯就会亮起来';
@@ -5230,6 +5233,7 @@ extension on Translations {
 			'record.search.empty' => '没找到？换个关键词试试',
 			'record.search.clear' => '清空搜索',
 			'record.search.addRow' => ({required Object query}) => '添加「${query}」为自定义食物',
+			'record.amount.unfinished' => '请补全小数',
 			'record.amount.formatHint' => '请输入数字，如 12.5',
 			'record.amount.rangeHint' => '请输入 0.1–5000 克',
 			'record.amount.label' => '份量（克）',
@@ -5575,9 +5579,9 @@ extension on Translations {
 			'fasting.home.celebrationBadge' => '断食完成 ✨',
 			'fasting.home.signalEmpty' => '今天还没记录，记一笔后信号灯会亮起来',
 			'fasting.home.budgetEmpty' => ({required Object kcal}) => '今日还未记录 · 目标 ${kcal} 千卡',
-			'fasting.home.budgetNormal' => ({required Object eaten, required Object left}) => '已吃 ${eaten} 千卡 · 还可吃 ${left} 千卡',
 			_ => null,
 		} ?? switch (path) {
+			'fasting.home.budgetNormal' => ({required Object eaten, required Object left}) => '已吃 ${eaten} 千卡 · 还可吃 ${left} 千卡',
 			'fasting.home.budgetOver' => ({required Object eaten, required Object over}) => '已吃 ${eaten} 千卡 · 已超 ${over} 千卡',
 			'fasting.home.budgetExercise' => ({required Object kcal}) => ' · 运动 +${kcal}',
 			'fasting.home.metricIntake' => '今日热量',
@@ -5644,7 +5648,8 @@ extension on Translations {
 			'nutrition.data.summary.allGreen' => '各项记录均在参考范围内',
 			'nutrition.data.summary.historyHigh' => '该日记录高于当前参考范围。可核对份量和是否重复记录。',
 			'nutrition.data.summary.historyGreen' => '该日记录在当前参考范围内。',
-			'nutrition.data.summary.hasYellow' => '部分记录超出或低于参考范围，点开查看',
+			'nutrition.data.summary.aboveRange' => ({required Object items}) => '${items}高于参考范围，请核对份量',
+			'nutrition.data.summary.belowRange' => ({required Object items}) => '${items}低于参考范围，请核对是否漏记',
 			'nutrition.data.summary.inProgress' => '今天还在记录中，以下是目前的进度',
 			'nutrition.data.summary.progressLabel' => '记录中',
 			'nutrition.data.summary.excess' => ({required Object percent, required Object amount, required Object unit}) => '已记录目标的 ${percent}%，超出目标 ${amount} ${unit}。',
@@ -5654,7 +5659,6 @@ extension on Translations {
 			'nutrition.data.summary.unusualFat' => '已达目标的两倍或以上，请核对油、酱料和坚果的份量单位，避免与菜品重复计算。',
 			'nutrition.data.summary.progressAdvice' => '这里只统计已记录的食物。今天尚未结束，当前进度不能说明全天摄入不足。',
 			'nutrition.data.summary.historyAdvice' => '该日记录低于当前参考范围。请先核对是否有漏记。',
-			'nutrition.data.summary.hasRed' => '部分记录偏离参考范围，请核对已记食物和份量',
 			'nutrition.data.summary.empty' => '这一天还没有记录，记一笔信号灯就会亮起来',
 			'nutrition.data.summary.fallbackGoal' => '当前按默认目标估算，补全身体资料后会更准哦',
 			'nutrition.data.localEstimate' => '按已记录的食物和份量估算',
@@ -6089,9 +6093,9 @@ extension on Translations {
 			'social.feed.minutesAgo' => ({required Object n}) => '${n} 分钟前',
 			'social.feed.hoursAgo' => ({required Object n}) => '${n} 小时前',
 			'social.feed.daysAgo' => ({required Object n}) => '${n} 天前',
-			'social.feed.anonymous' => 'EatWise 伙伴',
 			_ => null,
 		} ?? switch (path) {
+			'social.feed.anonymous' => 'EatWise 伙伴',
 			'social.feed.delete' => '删除',
 			'social.feed.deleteConfirm' => '确定删除这条打卡吗？删除后无法恢复。',
 			'social.feed.deleted' => '已删除',

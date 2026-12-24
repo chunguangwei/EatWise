@@ -112,6 +112,10 @@ void main() {
       tester.view.viewInsets = const FakeViewPadding(bottom: 320);
       await tester.pumpAndSettle();
       tester.view.physicalSize = const Size(844, 390);
+      tester.view.viewInsets = FakeViewPadding.zero;
+      await tester.pump();
+      expect(find.byTooltip('收起键盘'), findsOneWidget);
+      expect(original.widget.focusNode.hasFocus, isTrue);
       tester.view.viewInsets = const FakeViewPadding(bottom: 250);
       await tester.pumpAndSettle();
       expect(
@@ -128,6 +132,11 @@ void main() {
       expect(tester.getRect(save).bottom, lessThanOrEqualTo(140));
       expect(save.hitTestable(), findsOneWidget);
       expect(find.text('早餐'), findsNothing);
+      tester.testTextInput.enterText('1.');
+      await tester.pumpAndSettle();
+      expect(find.text('请补全小数').hitTestable(), findsOneWidget);
+      expect(tester.widget<FilledButton>(save).onPressed, isNull);
+      expect(original.widget.focusNode.hasFocus, isTrue);
       tester.testTextInput.enterText('1e3');
       await tester.pumpAndSettle();
       expect(find.text('请输入数字，如 12.5').hitTestable(), findsOneWidget);
@@ -148,6 +157,15 @@ void main() {
         find.descendant(of: save, matching: find.text('14.5 千卡')),
         findsOneWidget,
       );
+      // Android system Back keeps the field focused.
+      tester.view.viewInsets = FakeViewPadding.zero;
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 450));
+      await tester.pumpAndSettle();
+      expect(original.widget.focusNode.hasFocus, isTrue);
+      expect(find.text('早餐'), findsOneWidget);
+      tester.view.viewInsets = const FakeViewPadding(bottom: 250);
+      await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('收起键盘'));
       tester.view.viewInsets = FakeViewPadding.zero;
       await tester.pumpAndSettle();

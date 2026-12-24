@@ -148,6 +148,13 @@ void main() {
       expect(button.bottom, lessThanOrEqualTo(h - k));
       expect(find.text('确认记录').hitTestable(), findsOneWidget);
     }
+    tester.testTextInput.enterText('1.');
+    await tester.pumpAndSettle();
+    expect(find.text('请补全小数').hitTestable(), findsOneWidget);
+    expect(
+      tester.widget<FilledButton>(find.byType(FilledButton).first).onPressed,
+      isNull,
+    );
     for (final malformed in ['1e3', '12,5', '1.2.3']) {
       tester.testTextInput.enterText(malformed);
       await tester.pumpAndSettle();

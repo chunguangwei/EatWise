@@ -47,7 +47,8 @@ class FoodEntryEditSheet extends ConsumerStatefulWidget {
   ConsumerState<FoodEntryEditSheet> createState() => _FoodEntryEditSheetState();
 }
 
-class _FoodEntryEditSheetState extends ConsumerState<FoodEntryEditSheet> {
+class _FoodEntryEditSheetState extends ConsumerState<FoodEntryEditSheet>
+    with PortionKeyboard<FoodEntryEditSheet> {
   final TextEditingController _amountController = TextEditingController();
   bool _saving = false;
   bool _failed = false;
@@ -145,10 +146,9 @@ class _FoodEntryEditSheetState extends ConsumerState<FoodEntryEditSheet> {
 
     final media = MediaQuery.of(context);
     final available = media.size.height - media.viewInsets.bottom;
-    final compact =
-        media.viewInsets.bottom > 0 &&
-        (available < 200 || (media.size.width >= 480 && available < 320));
-    final pinError = media.viewInsets.bottom > 0 && !_amountValid;
+    final compact = compactPortionEditor(media);
+    final invalid = !_amountValid && _amountController.text.isNotEmpty;
+    final pinError = (compact || media.viewInsets.bottom > 0) && invalid;
     final showSummary =
         compact || (media.viewInsets.bottom > 0 && available < 420);
     final meal = ref.watch(recordMealTypeProvider) ?? _originalMeal;
@@ -182,6 +182,7 @@ class _FoodEntryEditSheetState extends ConsumerState<FoodEntryEditSheet> {
             key: const ValueKey('edit-portion'),
             readOnly: _saving,
             controller: _amountController,
+            focusNode: amountFocus,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             autofocus: false,
             onChanged: (_) => setState(() {}),
@@ -192,6 +193,9 @@ class _FoodEntryEditSheetState extends ConsumerState<FoodEntryEditSheet> {
                   radii: radii,
                   fillColor: colors.bgPrimary,
                   dense: compact,
+                  invalidColor: invalid
+                      ? Theme.of(context).colorScheme.error
+                      : null,
                   helperText: _amountValid || pinError
                       ? null
                       : portionHint(context, _amountController.text),
@@ -228,9 +232,12 @@ class _FoodEntryEditSheetState extends ConsumerState<FoodEntryEditSheet> {
       ),
       bottomBar: Row(
         children: [
-          if (compact && media.size.width >= 480) ...[
+          if (pinError || compact && media.size.width >= 480) ...[
             Expanded(
-              child: Text(name, maxLines: 2, overflow: TextOverflow.ellipsis),
+              flex: pinError ? 2 : 1,
+              child: pinError
+                  ? PortionRangeHint(_amountController.text)
+                  : Text(name, maxLines: 2, overflow: TextOverflow.ellipsis),
             ),
             const SizedBox(width: 8),
           ],
@@ -238,9 +245,7 @@ class _FoodEntryEditSheetState extends ConsumerState<FoodEntryEditSheet> {
             flex: 2,
             child: FilledButton(
               onPressed: _amountValid && !_saving ? _save : null,
-              child: pinError
-                  ? PortionRangeHint(_amountController.text)
-                  : showSummary
+              child: showSummary && !pinError
                   ? Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [

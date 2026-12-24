@@ -4,6 +4,10 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   test('plain decimal grams and inclusive limits', () {
     for (final text in [
+      '1.',
+      '1. ',
+      '0.',
+      '5000.',
       '1e3',
       '+23',
       '12,5',

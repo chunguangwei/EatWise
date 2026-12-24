@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:eatwise/app/l10n/strings.g.dart';
 import 'package:eatwise/core/theme/app_colors.dart';
 import 'package:eatwise/core/theme/app_radii.dart';
@@ -17,6 +19,7 @@ InputDecoration portionInputDecoration({
   required AppColors colors,
   required AppRadii radii,
   String? helperText,
+  Color? invalidColor,
   bool dense = false,
   Color? fillColor,
   bool showLabel = true,
@@ -25,6 +28,10 @@ InputDecoration portionInputDecoration({
     labelText: showLabel ? t.record.amount.label : null,
     // 份量必填行内引导（空/非法时提示，与确认禁用态联动）。
     helperText: helperText,
+    helperStyle: invalidColor == null ? null : TextStyle(color: invalidColor),
+    floatingLabelStyle: invalidColor == null
+        ? null
+        : TextStyle(color: invalidColor),
     helperMaxLines: 2,
     suffixText: t.record.nutrition.gramUnit,
     isDense: dense,
@@ -33,15 +40,18 @@ InputDecoration portionInputDecoration({
     border: OutlineInputBorder(
       borderRadius: radii.rMd,
       // 可见描边（不再 BorderSide.none）：输入框形态可感知。
-      borderSide: BorderSide(color: colors.border),
+      borderSide: BorderSide(color: invalidColor ?? colors.border),
     ),
     enabledBorder: OutlineInputBorder(
       borderRadius: radii.rMd,
-      borderSide: BorderSide(color: colors.border),
+      borderSide: BorderSide(color: invalidColor ?? colors.border),
     ),
     focusedBorder: OutlineInputBorder(
       borderRadius: radii.rMd,
-      borderSide: BorderSide(color: colors.brandPrimary, width: 2),
+      borderSide: BorderSide(
+        color: invalidColor ?? colors.brandPrimary,
+        width: 2,
+      ),
     ),
   );
 }
@@ -140,6 +150,7 @@ FormFieldValidator<String> nutritionFieldValidator(
   final labels = Translations.of(context).record;
   return (value) {
     final text = value?.trim() ?? '';
+    if (isUnfinishedDecimal(text)) return labels.amount.unfinished;
     final parsed = double.tryParse(text);
     if (text.isEmpty || (parsed != null && parsed < 0)) {
       return labels.customFood.nutritionRequired;
@@ -158,18 +169,60 @@ FormFieldValidator<String> nutritionFieldValidator(
 
 String portionHint(BuildContext context, String input, {bool compact = false}) {
   final labels = Translations.of(context).record.amount;
+  if (isUnfinishedDecimal(input)) return labels.unfinished;
   if (hasFoodAmountFormatError(input)) return labels.formatHint;
   return compact ? labels.rangeHint : labels.invalid;
 }
 
-/// A disabled action still needs a readable explanation above the keyboard.
+/// Bridge a transient zero inset on rotation. Android Back can dismiss the
+/// keyboard without blurring the field, so focus alone must not hide meals.
+mixin PortionKeyboard<T extends StatefulWidget> on State<T> {
+  final amountFocus = FocusNode();
+  Timer? _settling;
+  bool _keyboardWasOpen = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final inset = MediaQuery.viewInsetsOf(context).bottom;
+    if (inset > 0) {
+      _settling?.cancel();
+      _settling = null;
+      _keyboardWasOpen = true;
+    } else if (_keyboardWasOpen) {
+      _keyboardWasOpen = false;
+      _settling = Timer(const Duration(milliseconds: 400), () {
+        setState(() => _settling = null);
+      });
+    }
+  }
+
+  bool compactPortionEditor(MediaQueryData media) {
+    final available = media.size.height - media.viewInsets.bottom;
+    return (media.viewInsets.bottom > 0 &&
+            (available < 200 ||
+                (media.size.width >= 480 && available < 320))) ||
+        (_settling != null &&
+            amountFocus.hasFocus &&
+            media.size.width >= 480 &&
+            media.size.height < 480);
+  }
+
+  @override
+  void dispose() {
+    _settling?.cancel();
+    amountFocus.dispose();
+    super.dispose();
+  }
+}
+
+/// Keep validation outside disabled actions so their labels remain visible.
 class PortionRangeHint extends StatelessWidget {
   const PortionRangeHint(this.input, {super.key});
   final String input;
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).extension<AppColors>()!;
     return Semantics(
       liveRegion: true,
       child: FittedBox(
@@ -177,7 +230,10 @@ class PortionRangeHint extends StatelessWidget {
         child: Text(
           portionHint(context, input, compact: true),
           maxLines: 1,
-          style: TextStyle(color: colors.textPrimary),
+          style: TextStyle(
+            color: Theme.of(context).colorScheme.error,
+            fontWeight: FontWeight.w600,
+          ),
         ),
       ),
     );
