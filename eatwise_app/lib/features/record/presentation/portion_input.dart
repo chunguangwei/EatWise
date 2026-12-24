@@ -91,6 +91,7 @@ class PortionActions extends StatelessWidget {
                 child: OutlinedButton.icon(
                   style: OutlinedButton.styleFrom(
                     foregroundColor: colors.actionPrimary,
+                    side: onAnother == null ? BorderSide.none : null,
                     minimumSize: const Size(0, AppSpacing.s12),
                     padding: const EdgeInsets.symmetric(horizontal: 12),
                   ),
@@ -180,6 +181,27 @@ mixin PortionKeyboard<T extends StatefulWidget> on State<T> {
   final amountFocus = FocusNode();
   Timer? _settling;
   bool _keyboardWasOpen = false;
+
+  @override
+  void initState() {
+    super.initState();
+    amountFocus.addListener(_focusChanged);
+  }
+
+  void _focusChanged() {
+    if (mounted) setState(() {});
+  }
+
+  // Floating IMEs may report zero insets. Keep a dismiss action on the
+  // leading edge, away from the usual floating position on the right.
+  Widget? floatingDismiss(BuildContext context) =>
+      amountFocus.hasFocus && MediaQuery.viewInsetsOf(context).bottom == 0
+      ? IconButton(
+          tooltip: Translations.of(context).record.weight.hideKeys,
+          onPressed: amountFocus.unfocus,
+          icon: const Icon(Icons.keyboard_hide_outlined),
+        )
+      : null;
 
   @override
   void didChangeDependencies() {

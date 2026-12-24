@@ -306,7 +306,7 @@ class _RecordPageState extends ConsumerState<RecordPage> {
     if (_detailOpen) return;
     _detailOpen = true;
     // Do not let a popped route restore the previous search keyboard.
-    // Only the explicit continue action requests it after a successful save.
+    // Only the explicit continue action transfers focus back to search.
     _searchFocusNode.unfocus();
     _stepCount++;
     final repo = ref.read(recordRepositoryProvider);
@@ -423,7 +423,7 @@ class _RecordPageState extends ConsumerState<RecordPage> {
     }
     _stepCount++;
     final confirmFocus = FocusManager.instance.primaryFocus;
-    final confirmedSearchRevision = _searchRevision;
+    final previousQuery = _searchController.text;
     final confirmedDraftRevision = _draftRevision;
     final repo = ref.read(recordRepositoryProvider);
     final entrySource = ref.read(recordEntrySourceProvider);
@@ -444,6 +444,16 @@ class _RecordPageState extends ConsumerState<RecordPage> {
         mounted &&
         epoch == store.sessionEpoch &&
         identical(repo, ref.read(recordRepositoryProvider));
+    // Transfer focus on the submit gesture, before the first await. A slow
+    // local write must not decide when the next search can start.
+    final priorMeal = _continueMeal;
+    if (again) {
+      _continueMeal = meal;
+      ref.read(recordSearchQueryProvider.notifier).state = '';
+      _searchController.clear();
+      if (TickerMode.valuesOf(context).enabled) _searchFocusNode.requestFocus();
+    }
+    final confirmedSearchRevision = _searchRevision;
     final FoodEntry entry;
     try {
       // Freeze everything before waiting. An earlier rejected write does not
@@ -453,6 +463,17 @@ class _RecordPageState extends ConsumerState<RecordPage> {
       entry = await repo.addEntry(draft);
     } on Object {
       if (mounted && active()) {
+        if (again && _draftRevision == confirmedDraftRevision) {
+          _continueMeal = priorMeal;
+          if (_searchRevision == confirmedSearchRevision &&
+              !_searchController.value.isComposingRangeValid) {
+            _searchController.value = TextEditingValue(
+              text: previousQuery,
+              selection: TextSelection.collapsed(offset: previousQuery.length),
+            );
+            ref.read(recordSearchQueryProvider.notifier).state = previousQuery;
+          }
+        }
         setState(() => _failedDraftRevision = confirmedDraftRevision);
         // Inline feedback can be below the fold inside the result card,
         // especially after dismissing the details sheet or with the keyboard.
@@ -489,7 +510,7 @@ class _RecordPageState extends ConsumerState<RecordPage> {
           'item_count': 1,
           'record_kind': 'food',
           'is_edited': isEdited,
-          'meal_period': _mealPeriod(),
+          'meal_period': meal.name,
           // 断食期用餐标记（阶段 C，布尔枚举非健康明细）。
           'during_fast': entry.duringFast,
           // D-20 四态：乐观更新入账即 pending。
@@ -505,7 +526,8 @@ class _RecordPageState extends ConsumerState<RecordPage> {
     if (!mounted) return;
     // 仅未继续编辑时收起原焦点；同一输入框也可能已承载下一份草稿，
     // 不能因首单异步收尾而结束新的键盘输入或 composing。
-    if (_draftRevision == confirmedDraftRevision &&
+    if (!again &&
+        _draftRevision == confirmedDraftRevision &&
         _searchRevision == confirmedSearchRevision &&
         identical(FocusManager.instance.primaryFocus, confirmFocus)) {
       confirmFocus?.unfocus();
@@ -520,21 +542,9 @@ class _RecordPageState extends ConsumerState<RecordPage> {
       ref.read(recordMealTypeProvider.notifier).state = null;
     }
     final unchangedSearch = _searchRevision == confirmedSearchRevision;
-    if (current && unchangedSearch) {
+    if (!again && current && unchangedSearch) {
       ref.read(recordSearchQueryProvider.notifier).state = '';
       _searchController.clear();
-    }
-    if (current && again && unchangedSearch) {
-      final clearedRevision = _searchRevision;
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (active() &&
-            mounted &&
-            clearedRevision == _searchRevision &&
-            ref.read(recordSelectedFoodProvider) == null &&
-            TickerMode.valuesOf(context).enabled) {
-          _searchFocusNode.requestFocus();
-        }
-      });
     }
     if (previous == null) messenger.hideCurrentSnackBar();
     final _Recent item = (
@@ -1037,15 +1047,15 @@ class _RecordPageState extends ConsumerState<RecordPage> {
                                                       20
                                             ? t.record.search.shortHint
                                             : s.searchHint,
-                                        prefixIcon: keyboardVisible
+                                        prefixIcon:
+                                            keyboardVisible ||
+                                                _searchFocusNode.hasFocus
                                             ? IconButton(
                                                 icon: const Icon(
                                                   Icons.keyboard_hide_outlined,
                                                 ),
                                                 tooltip:
-                                                    MaterialLocalizations.of(
-                                                      context,
-                                                    ).closeButtonTooltip,
+                                                    t.record.weight.hideKeys,
                                                 onPressed: () => FocusScope.of(
                                                   context,
                                                 ).unfocus(),
@@ -1129,11 +1139,39 @@ class _RecordPageState extends ConsumerState<RecordPage> {
                                     Expanded(
                                       child: Semantics(
                                         liveRegion: true,
-                                        child: Text(
-                                          s.toastRecorded,
-                                          style: textStyles.textSm.copyWith(
-                                            color: colors.textPrimary,
-                                          ),
+                                        child: Column(
+                                          mainAxisSize: MainAxisSize.min,
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              s.toastRecorded,
+                                              style: textStyles.textSm.copyWith(
+                                                color: colors.textPrimary,
+                                              ),
+                                            ),
+                                            Row(
+                                              children: [
+                                                Flexible(
+                                                  child: Text(
+                                                    displayFoodName(
+                                                      t,
+                                                      latest.food,
+                                                      isEn: isEn,
+                                                    ),
+                                                    maxLines: 1,
+                                                    overflow:
+                                                        TextOverflow.ellipsis,
+                                                    style: textStyles.textXs,
+                                                  ),
+                                                ),
+                                                Text(
+                                                  ' · ${latest.amount} ${t.record.nutrition.gramUnit}',
+                                                  style: textStyles.textXs,
+                                                ),
+                                              ],
+                                            ),
+                                          ],
                                         ),
                                       ),
                                     ),
@@ -1792,15 +1830,6 @@ class _RecordPageState extends ConsumerState<RecordPage> {
     EntrySource.manual => 'manual',
     EntrySource.barcode => 'barcode',
   };
-
-  /// 按本地时间推断餐段（§3.3 meal_period；〔假设〕时段划分）。
-  static String _mealPeriod() {
-    final hour = DateTime.now().toLocal().hour;
-    if (hour >= 5 && hour < 10) return 'breakfast';
-    if (hour >= 10 && hour < 15) return 'lunch';
-    if (hour >= 17 && hour < 21) return 'dinner';
-    return 'snack';
-  }
 }
 
 /// Keep actions readable instead of squeezing five translated labels into one row.

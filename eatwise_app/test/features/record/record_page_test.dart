@@ -391,6 +391,7 @@ void main() {
       final grams = find.text('12.59 克');
       expect(grams.hitTestable(), findsOneWidget);
       expect(find.text('已记录').hitTestable(), findsOneWidget);
+      expect(find.text(' · 12.59 克').hitTestable(), findsOneWidget);
       expect(find.text('撤销').hitTestable(), findsOneWidget);
       expect(list().highlightId, isNotNull);
       expect(list().highlightId, list().revealId);
@@ -1550,6 +1551,71 @@ void main() {
       await settleUi(tester);
     });
   }
+  for (final platform in [TargetPlatform.iOS, TargetPlatform.android]) {
+    testWidgets('再记在数据库返回前交接焦点，首字和组合输入不被收尾覆盖 $platform', (tester) async {
+      await pumpPage(
+        tester,
+        theme: AppTheme.light().copyWith(platform: platform),
+      );
+      await tester.tap(find.widgetWithText(ListTile, '白米饭'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(TextField).last);
+      await tester.pump();
+      tester.testTextInput.enterText('1.5');
+      await tester.pumpAndSettle();
+      final gate = Completer<void>();
+      (db.foodDao as _DelayedRecordFoodDao).nextRead = gate;
+      await tester.tap(find.byTooltip('记录并继续添加'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 350));
+      final search = tester.state<EditableTextState>(
+        find.byType(EditableText).first,
+      );
+      expect(search.widget.focusNode.hasFocus, isTrue);
+      expect(search.widget.controller.text, isEmpty);
+      expect(find.text('已记录'), findsNothing);
+      const first = TextEditingValue(
+        text: 'm',
+        selection: TextSelection.collapsed(offset: 1),
+        composing: TextRange(start: 0, end: 1),
+      );
+      tester.testTextInput.updateEditingValue(first);
+      await tester.pump();
+      gate.complete();
+      await tester.pumpAndSettle();
+      expect(search.widget.controller.value, first);
+      expect(search.widget.focusNode.hasFocus, isTrue);
+      tester.testTextInput.enterText('milk');
+      await tester.pumpAndSettle();
+      expect(search.widget.controller.text, 'milk');
+      await tester.pump(const Duration(seconds: 11));
+      await tester.pumpAndSettle();
+      expect(search.widget.controller.text, 'milk');
+      await settleUi(tester);
+    });
+  }
+  testWidgets('再记失败恢复原查询和份量，不显示成功', (tester) async {
+    await pumpPage(tester);
+    await tester.enterText(find.byType(TextField).first, '米饭');
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(ListTile, '白米饭'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).last, '12.5');
+    await tester.pumpAndSettle();
+    await db.foodDao.deleteById('f-rice');
+    await tester.tap(find.byTooltip('记录并继续添加'));
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<TextField>(find.byType(TextField).first).controller!.text,
+      '米饭',
+    );
+    expect(
+      tester.widget<TextField>(find.byType(TextField).last).controller!.text,
+      '12.5',
+    );
+    expect(find.text('已记录'), findsNothing);
+    await settleUi(tester);
+  });
   testWidgets('记录并继续添加自动对焦，沿用餐次且不沿用份量', (tester) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(390, 844);
@@ -1946,6 +2012,10 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300)); // 详情弹层入场动画
     await tester.enterText(find.byType(TextField).last, '100');
     await tester.pump();
+    await tester.ensureVisible(find.text('早餐'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('早餐'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('确认记录'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
@@ -1975,6 +2045,7 @@ void main() {
         .where((e) => e.name == 'record_flow_success')
         .toList();
     expect(successes, hasLength(2));
+    expect(successes.first.properties['meal_period'], 'breakfast');
     final firstFlowId = successes[0].properties['flow_id'];
     final secondFlowId = successes[1].properties['flow_id'];
     expect(secondFlowId, isNot(firstFlowId));
