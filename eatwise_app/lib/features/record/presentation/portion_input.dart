@@ -192,10 +192,12 @@ mixin PortionKeyboard<T extends StatefulWidget> on State<T> {
     if (mounted) setState(() {});
   }
 
-  // Floating IMEs may report zero insets. Keep a dismiss action on the
+  // Floating IMEs may report just a bottom navigation strip. Keep a dismiss action on the
   // leading edge, away from the usual floating position on the right.
   Widget? floatingDismiss(BuildContext context) =>
-      amountFocus.hasFocus && MediaQuery.viewInsetsOf(context).bottom == 0
+      amountFocus.hasFocus &&
+          MediaQuery.viewInsetsOf(context).bottom <=
+              kMinInteractiveDimension * 2
       ? IconButton(
           tooltip: Translations.of(context).record.weight.hideKeys,
           onPressed: amountFocus.unfocus,

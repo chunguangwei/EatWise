@@ -123,6 +123,13 @@ void main() {
     final input = find.byType(EditableText);
     final original = tester.state<EditableTextState>(input);
     expect(find.byTooltip('收起键盘').hitTestable(), findsOneWidget);
+    tester.view.viewInsets = const FakeViewPadding(bottom: 24);
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('收起键盘').hitTestable(), findsOneWidget);
+    expect(
+      tester.getCenter(find.byTooltip('收起键盘')).dx,
+      lessThan(tester.getCenter(input).dx),
+    );
     for (final (w, h, k) in [
       (844, 390, 240),
       (390, 844, 340),
