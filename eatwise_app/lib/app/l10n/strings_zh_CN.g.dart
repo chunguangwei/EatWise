@@ -742,6 +742,12 @@ class Translations$record$page$zh_CN {
 	/// zh-CN: '最近记录'
 	String get recent => '最近记录';
 
+	/// zh-CN: '最近记录(${count})'
+	String recentCount({required Object count}) => '最近记录(${count})';
+
+	/// zh-CN: '剩 ${seconds} 秒'
+	String undoTime({required Object seconds}) => '剩 ${seconds} 秒';
+
 	/// zh-CN: '撤销时间已过，可在今日记录中编辑或删除。'
 	String get undoExpired => '撤销时间已过，可在今日记录中编辑或删除。';
 
@@ -5189,6 +5195,8 @@ extension on Translations {
 			'record.page.addAnotherShort' => '再记',
 			'record.page.addAnother' => '记录并继续添加',
 			'record.page.recent' => '最近记录',
+			'record.page.recentCount' => ({required Object count}) => '最近记录(${count})',
+			'record.page.undoTime' => ({required Object seconds}) => '剩 ${seconds} 秒',
 			'record.page.undoExpired' => '撤销时间已过，可在今日记录中编辑或删除。',
 			'record.page.undoFailed' => '撤销失败，请检查今日记录',
 			'record.page.previousSaveFailed' => '上一条记录未能保存，请重新记录。',
@@ -5580,10 +5588,10 @@ extension on Translations {
 			'fasting.home.pendingPlanCancelled' => '已取消新方案，当前方案保持不变',
 			'fasting.home.noPlanSubtitle' => '3 个小问题，帮你找到最适合的断食节奏',
 			'fasting.home.celebrationTitle' => '断食完成！身体悄悄做了次大扫除 ✨',
-			'fasting.home.celebrationBadge' => '断食完成 ✨',
-			'fasting.home.signalEmpty' => '今天还没记录，记一笔后信号灯会亮起来',
 			_ => null,
 		} ?? switch (path) {
+			'fasting.home.celebrationBadge' => '断食完成 ✨',
+			'fasting.home.signalEmpty' => '今天还没记录，记一笔后信号灯会亮起来',
 			'fasting.home.budgetEmpty' => ({required Object kcal}) => '今日还未记录 · 目标 ${kcal} 千卡',
 			'fasting.home.budgetNormal' => ({required Object eaten, required Object left}) => '已吃 ${eaten} 千卡 · 还可吃 ${left} 千卡',
 			'fasting.home.budgetOver' => ({required Object eaten, required Object over}) => '已吃 ${eaten} 千卡 · 已超 ${over} 千卡',
@@ -6094,10 +6102,10 @@ extension on Translations {
 			'social.feed.expand' => '展开',
 			'social.feed.collapse' => '收起',
 			'social.feed.justNow' => '刚刚',
-			'social.feed.minutesAgo' => ({required Object n}) => '${n} 分钟前',
-			'social.feed.hoursAgo' => ({required Object n}) => '${n} 小时前',
 			_ => null,
 		} ?? switch (path) {
+			'social.feed.minutesAgo' => ({required Object n}) => '${n} 分钟前',
+			'social.feed.hoursAgo' => ({required Object n}) => '${n} 小时前',
 			'social.feed.daysAgo' => ({required Object n}) => '${n} 天前',
 			'social.feed.anonymous' => 'EatWise 伙伴',
 			'social.feed.delete' => '删除',

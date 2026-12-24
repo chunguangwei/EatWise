@@ -570,6 +570,7 @@ void main() {
       expect(find.text('已更新记录 · 早餐').hitTestable(), findsOneWidget);
       expect(find.textContaining('条待同步').hitTestable(), findsOneWidget);
       expect(find.byTooltip('拍照记').hitTestable(), findsOneWidget);
+      expect(find.text('拍照记').hitTestable(), findsOneWidget);
       expect(find.text('12.59 克').hitTestable(), findsOneWidget);
       tester.view.physicalSize = const Size(390, 844);
       await tester.pumpAndSettle();
@@ -983,7 +984,7 @@ void main() {
     await tester.tap(find.text('撤销'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 600));
-    expect(find.text('已撤销'), findsOneWidget);
+    expect(find.textContaining('已撤销 · '), findsOneWidget);
     expect(find.text('有 1 条待同步，点此重试'), findsNothing);
     expect(await repository.entriesForDate(DateTime.now().toUtc()), isEmpty);
 
@@ -1533,14 +1534,10 @@ void main() {
         unorderedEquals([100, sameFood ? 100 : 50]),
       );
       expect(container.read(recordSelectedFoodProvider), isNull);
-      expect(find.text('撤销'), findsOneWidget);
-      if (sameFood) {
-        await tester.tap(find.text('撤销'));
-      } else {
-        await tester.tap(find.byTooltip('最近记录'));
-        await tester.pumpAndSettle();
-        await tester.tap(find.widgetWithText(ListTile, '白米饭 · 100 克'));
-      }
+      expect(find.text('撤销'), findsNothing);
+      await tester.tap(find.text('最近记录(2)'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.textContaining(sameFood ? '#2' : '#1'));
       await tester.pumpAndSettle();
       expect(
         (await repository.entriesForDate(DateTime.now().toUtc())).single.foodId,
@@ -1637,6 +1634,86 @@ void main() {
   }
 
   for (final platform in [TargetPlatform.android, TargetPlatform.iOS]) {
+    testWidgets('横屏按住最近记录跨过首笔到期，松手不能撤销剩余记录 $platform', (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(390, 844);
+      addTearDown(tester.view.reset);
+      await pumpPage(
+        tester,
+        theme: AppTheme.light().copyWith(platform: platform),
+      );
+      await saveRice(tester);
+      await tester.pump(const Duration(seconds: 3));
+      await saveRice(tester, meal: '晚餐');
+      tester.view.physicalSize = const Size(844, 390);
+      await tester.pumpAndSettle();
+      final button = find.textContaining('最近记录').hitTestable();
+      final press = await tester.startGesture(tester.getCenter(button));
+      await tester.pump(const Duration(seconds: 6));
+      await tester.pumpAndSettle();
+      expect(find.text('撤销'), findsOneWidget);
+      await press.up();
+      await tester.pumpAndSettle();
+      expect(
+        await repository.entriesForDate(DateTime.now().toUtc()),
+        hasLength(2),
+      );
+      await tester.tap(find.text('撤销'));
+      await tester.pumpAndSettle();
+      expect(
+        (await repository.entriesForDate(
+          DateTime.now().toUtc(),
+        )).single.mealType,
+        MealType.breakfast,
+      );
+      expect(find.textContaining('晚餐 · 白米饭 · 12.5 克'), findsOneWidget);
+      await settleUi(tester);
+    });
+
+    testWidgets('键盘搜索时按住多笔入口过期，保留搜索与全部记录 $platform', (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(390, 844);
+      addTearDown(tester.view.reset);
+      await pumpPage(
+        tester,
+        theme: AppTheme.light().copyWith(platform: platform),
+      );
+      await saveRice(tester);
+      await tester.pump(const Duration(seconds: 1));
+      await saveRice(tester, meal: '晚餐', again: true);
+      tester.view.physicalSize = const Size(844, 390);
+      tester.view.viewInsets = const FakeViewPadding(bottom: 250);
+      await tester.pumpAndSettle();
+      tester.testTextInput.enterText('鸡蛋');
+      await tester.pumpAndSettle();
+      final editor = tester.state<EditableTextState>(
+        find.byType(EditableText).first,
+      );
+      final press = await tester.startGesture(
+        tester.getCenter(find.byTooltip('最近记录(2)').hitTestable()),
+      );
+      // Platform transitions consume different amounts of the first window.
+      for (
+        var tick = 0;
+        tick < 100 && find.byTooltip('最近记录(2)').evaluate().isNotEmpty;
+        tick++
+      ) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      expect(find.byTooltip('撤销'), findsOneWidget);
+      await press.up();
+      await tester.pumpAndSettle();
+      expect(
+        await repository.entriesForDate(DateTime.now().toUtc()),
+        hasLength(2),
+      );
+      expect(editor.widget.controller.text, '鸡蛋');
+      expect(editor.widget.focusNode.hasFocus, isTrue);
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+      await settleUi(tester);
+    });
+
     testWidgets('同份量撤销可区分餐次并逐笔过期，最后一笔自动关闭 $platform', (tester) async {
       await pumpPage(
         tester,
@@ -1645,12 +1722,19 @@ void main() {
       await saveRice(tester);
       await tester.pump(const Duration(seconds: 3));
       await saveRice(tester, meal: '晚餐');
-      await tester.tap(find.byTooltip('最近记录'));
+      await tester.tap(find.text('最近记录(2)'));
       await tester.pumpAndSettle();
       expect(find.widgetWithText(ListTile, '白米饭 · 12.5 克'), findsNWidgets(2));
+      expect(find.textContaining(RegExp(r'剩 [0-9]+ 秒')), findsNWidgets(2));
       expect(find.textContaining(RegExp('早餐 · .*#1')), findsOneWidget);
       expect(find.textContaining(RegExp('晚餐 · .*#2')), findsOneWidget);
+      final held = await tester.startGesture(
+        tester.getCenter(find.textContaining('#1')),
+      );
       await tester.pump(const Duration(seconds: 6));
+      await tester.pumpAndSettle();
+      await held.up();
+
       await tester.pumpAndSettle();
       expect(find.textContaining('#1'), findsNothing);
       expect(find.textContaining('#2'), findsOneWidget);
@@ -1671,7 +1755,7 @@ void main() {
     await pumpPage(tester);
     await saveRice(tester);
     await saveRice(tester, meal: '晚餐');
-    await tester.tap(find.byTooltip('最近记录'));
+    await tester.tap(find.text('最近记录(2)'));
     await tester.pumpAndSettle();
     await tester.tap(find.textContaining('#1'));
     await tester.pumpAndSettle();

@@ -708,7 +708,20 @@ class _RecordPageState extends ConsumerState<RecordPage> {
                       subtitle: Text(
                         '${MealTypeChips.labelOf(t, item.meal)} · ${DateTime.fromMillisecondsSinceEpoch(item.savedAt).toIso8601String().substring(11, 19)} · #${item.sequence}',
                       ),
-                      trailing: Text(RecordStrings.of(ctx).toastUndo),
+                      trailing: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            RecordStrings.of(ctx).toastUndo,
+                            style: TextStyle(
+                              color: Theme.of(
+                                ctx,
+                              ).extension<AppColors>()!.actionPrimary,
+                            ),
+                          ),
+                          _UndoTime(repository: owner, id: item.id),
+                        ],
+                      ),
                       onTap: () {
                         if (route?.isCurrent == true) Navigator.pop(ctx, item);
                       },
@@ -771,7 +784,8 @@ class _RecordPageState extends ConsumerState<RecordPage> {
         'after_ms': DateTime.now().millisecondsSinceEpoch - item.savedAt,
       },
     );
-    _showFeedback(s.toastUndone);
+    final meal = MealTypeChips.labelOf(Translations.of(context), item.meal);
+    _showFeedback('${s.toastUndone} · $meal · ${_label(item)}');
   }
 
   bool _manualSyncBusy = false;
@@ -1011,6 +1025,30 @@ class _RecordPageState extends ConsumerState<RecordPage> {
                 _feedback != null;
             final latest = _recent.lastOrNull;
             final multiple = _recent.length > 1;
+            // Expiry can change the action between pointer down and up. Replace
+            // the recognizer when either the action or its target changes.
+            Widget undoAction(_Recent item, {bool compact = false}) {
+              final key = ValueKey((multiple, item.id));
+              final label = multiple
+                  ? t.record.page.recentCount(count: _recent.length)
+                  : s.toastUndo;
+              void press() => unawaited(multiple ? _pickUndo() : _undo(item));
+              if (compact) {
+                return IconButton(
+                  key: key,
+                  tooltip: label,
+                  icon: multiple
+                      ? Badge.count(
+                          count: _recent.length,
+                          child: const Icon(Icons.history),
+                        )
+                      : const Icon(Icons.undo_rounded),
+                  onPressed: press,
+                );
+              }
+              return TextButton(key: key, onPressed: press, child: Text(label));
+            }
+
             final undoVisible =
                 !splitLog &&
                 latest != null &&
@@ -1162,16 +1200,9 @@ class _RecordPageState extends ConsumerState<RecordPage> {
                                                 mainAxisSize: MainAxisSize.min,
                                                 children: [
                                                   if (compactUndo)
-                                                    IconButton(
-                                                      tooltip: multiple
-                                                          ? t.record.page.recent
-                                                          : s.toastUndo,
-                                                      icon: const Icon(
-                                                        Icons.undo_rounded,
-                                                      ),
-                                                      onPressed: () => multiple
-                                                          ? _pickUndo()
-                                                          : _undo(latest!),
+                                                    undoAction(
+                                                      latest!,
+                                                      compact: true,
                                                     ),
                                                   if (_searchController
                                                       .text
@@ -1269,16 +1300,7 @@ class _RecordPageState extends ConsumerState<RecordPage> {
                                         ),
                                       ),
                                     ),
-                                    TextButton(
-                                      onPressed: () => multiple
-                                          ? _pickUndo()
-                                          : _undo(latest),
-                                      child: Text(
-                                        multiple
-                                            ? t.record.page.recent
-                                            : s.toastUndo,
-                                      ),
-                                    ),
+                                    undoAction(latest),
                                   ],
                                 ),
                               ),
@@ -1332,17 +1354,9 @@ class _RecordPageState extends ConsumerState<RecordPage> {
                                         ),
                                       ),
                                     ),
-                                    if (multiple)
-                                      IconButton(
-                                        tooltip: t.record.page.recent,
-                                        onPressed: _pickUndo,
-                                        icon: const Icon(Icons.history),
-                                      ),
-                                    TextButton(
-                                      onPressed: () => _undo(latest),
-                                      child: Text(s.toastUndo),
-                                    ),
+                                    undoAction(latest),
                                     CloseButton(
+                                      key: ValueKey(latest.id),
                                       onPressed: () => _dismissUndo(latest),
                                     ),
                                   ],
@@ -1930,6 +1944,50 @@ class _RecordPageState extends ConsumerState<RecordPage> {
   };
 }
 
+class _UndoTime extends StatefulWidget {
+  const _UndoTime({required this.repository, required this.id});
+  final RecordRepository repository;
+  final String id;
+
+  @override
+  State<_UndoTime> createState() => _UndoTimeState();
+}
+
+class _UndoTimeState extends State<_UndoTime> {
+  Timer? _tick;
+  int _seconds = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _refresh();
+  }
+
+  // Read the original deadline. Reopening or rotating never extends the window.
+  void _refresh() {
+    final left = widget.repository.undoRemaining(widget.id);
+    _seconds = (left.inMicroseconds / Duration.microsecondsPerSecond).ceil();
+    if (_seconds > 0) {
+      _tick = Timer(
+        left - Duration(seconds: _seconds - 1),
+        () => setState(_refresh),
+      );
+    }
+  }
+
+  @override
+  void dispose() {
+    _tick?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Text(
+    Translations.of(context).record.page.undoTime(seconds: _seconds),
+    style: Theme.of(context).extension<AppTextStyles>()!.textXs,
+  );
+}
+
 /// Keep actions readable instead of squeezing five translated labels into one row.
 class _EntryActions extends StatelessWidget {
   const _EntryActions({required this.children, required this.compact});
@@ -1947,13 +2005,40 @@ class _EntryActions extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         if (compact) {
+          final width = constraints.maxWidth / children.length;
+          final withLabels =
+              width >=
+                  (LocaleSettings.currentLocale == AppLocale.en ? 58 : 48) *
+                      scale &&
+              MediaQuery.sizeOf(context).height >= 340;
           return Wrap(
             alignment: WrapAlignment.spaceEvenly,
             children: [
               for (final item in children)
                 IconButton(
                   tooltip: item.label,
-                  icon: Icon(item.icon),
+                  padding: withLabels
+                      ? const EdgeInsets.symmetric(horizontal: 2, vertical: 6)
+                      : null,
+                  icon: withLabels
+                      ? SizedBox(
+                          width: width.floorToDouble() - 4,
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(item.icon, size: 20),
+                              Text(
+                                item.label,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: Theme.of(
+                                  context,
+                                ).extension<AppTextStyles>()!.textXs,
+                              ),
+                            ],
+                          ),
+                        )
+                      : Icon(item.icon),
                   onPressed: item.onTap,
                   color: Theme.of(
                     context,

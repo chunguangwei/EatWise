@@ -176,6 +176,8 @@
       "addAnotherShort": "Add next",
       "addAnother": "Log and add another",
       "recent": "Recent entries",
+      "recentCount": "Recent (${count})",
+      "undoTime": "${seconds}s left",
       "undoExpired": "Undo expired. Edit or delete the entry in today’s log.",
       "undoFailed": "Could not undo. Check today’s log.",
       "previousSaveFailed": "The previous entry could not be saved. Please log it again.",
