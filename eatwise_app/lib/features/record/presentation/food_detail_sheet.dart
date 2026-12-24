@@ -57,6 +57,11 @@ Future<void> showFoodDetailSheet({
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
+    // Keep the exiting numeric field from covering the incoming search
+    // keyboard while the IME switches layouts.
+    sheetAnimationStyle: const AnimationStyle(
+      reverseDuration: Duration(milliseconds: 120),
+    ),
     useRootNavigator: true,
     useSafeArea: true,
     builder: (sheetContext) => FoodDetailSheet(
@@ -165,9 +170,8 @@ class _FoodDetailSheetState extends ConsumerState<FoodDetailSheet>
     final invalidAmount = !amountValid && _amountController.text.isNotEmpty;
     final inset = MediaQuery.viewInsetsOf(context).bottom;
     final size = MediaQuery.sizeOf(context);
-    final visibleHeight = size.height - inset;
     final short = compactPortionEditor(MediaQuery.of(context));
-    final mealFirst = size.width < 480 && visibleHeight < 420;
+    final mealFirst = inset > 0 && !short;
     final mealChips = MealTypeChips(
       value: _meal,
       onChanged: (value) => setState(() => _meal = value),
@@ -177,7 +181,7 @@ class _FoodDetailSheetState extends ConsumerState<FoodDetailSheet>
     final name = displayFoodName(t, food, isEn: isEn);
     final mealLabel = MealTypeChips.labelOf(t, _meal);
     final pinError = (short || inset > 0) && invalidAmount;
-    final compactPortrait = !short && mealFirst && inset > 0;
+    final compactPortrait = mealFirst && size.height - inset < 420;
     final actions = PortionActions(
       compact: short || compactPortrait,
       onAnother: amountValid ? () => submit(true) : null,
@@ -316,23 +320,26 @@ class _FoodDetailSheetState extends ConsumerState<FoodDetailSheet>
                     decimal: true,
                   ),
                   style: textStyles.textBase,
-                  decoration: portionInputDecoration(
-                    t: t,
-                    colors: colors,
-                    radii: radii,
-                    dense: short || mealFirst,
-                    invalidColor: invalidAmount
-                        ? Theme.of(context).colorScheme.error
-                        : null,
-                    helperText: amountValid || short || pinError
-                        ? null
-                        : portionHint(context, _amountController.text),
-                  ),
+                  decoration:
+                      portionInputDecoration(
+                        t: t,
+                        colors: colors,
+                        radii: radii,
+                        dense: short || mealFirst,
+                        invalidColor: invalidAmount
+                            ? Theme.of(context).colorScheme.error
+                            : null,
+                        helperText: amountValid || short || pinError
+                            ? null
+                            : portionHint(context, _amountController.text),
+                      ).copyWith(
+                        prefixIcon: short ? null : floatingDismiss(context),
+                      ),
                 ),
               ),
               if (short)
                 IconButton(
-                  tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
+                  tooltip: t.record.weight.hideKeys,
                   onPressed: () => FocusScope.of(context).unfocus(),
                   icon: const Icon(Icons.keyboard_hide_outlined),
                 ),

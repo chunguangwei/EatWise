@@ -122,6 +122,14 @@ void main() {
     await tester.pump();
     final input = find.byType(EditableText);
     final original = tester.state<EditableTextState>(input);
+    expect(find.byTooltip('收起键盘').hitTestable(), findsOneWidget);
+    tester.view.viewInsets = const FakeViewPadding(bottom: 24);
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('收起键盘').hitTestable(), findsOneWidget);
+    expect(
+      tester.getCenter(find.byTooltip('收起键盘')).dx,
+      lessThan(tester.getCenter(input).dx),
+    );
     for (final (w, h, k) in [
       (844, 390, 240),
       (390, 844, 340),
@@ -135,7 +143,7 @@ void main() {
       expect(tester.state<EditableTextState>(input), same(original));
       expect(original.widget.focusNode.hasFocus, isTrue);
       expect(input.hitTestable(), findsOneWidget);
-      if (w == 360) {
+      if (w == 360 || w == 390) {
         expect(
           find.widgetWithText(ChoiceChip, '早餐').hitTestable(),
           findsOneWidget,
@@ -151,6 +159,14 @@ void main() {
     tester.testTextInput.enterText('1.');
     await tester.pumpAndSettle();
     expect(find.text('请补全小数').hitTestable(), findsOneWidget);
+    final another = tester.widget<OutlinedButton>(
+      find.byType(OutlinedButton).first,
+    );
+    expect(another.onPressed, isNull);
+    expect(
+      another.style?.side?.resolve({WidgetState.disabled}),
+      BorderSide.none,
+    );
     expect(
       tester.widget<FilledButton>(find.byType(FilledButton).first).onPressed,
       isNull,

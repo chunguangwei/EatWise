@@ -200,6 +200,7 @@ class _FoodEntryEditSheetState extends ConsumerState<FoodEntryEditSheet>
                       ? null
                       : portionHint(context, _amountController.text),
                 ).copyWith(
+                  prefixIcon: compact ? null : floatingDismiss(context),
                   suffixIcon: compact
                       ? IconButton(
                           tooltip: t.record.weight.hideKeys,
