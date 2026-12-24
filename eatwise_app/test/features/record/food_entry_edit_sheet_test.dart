@@ -128,6 +128,10 @@ void main() {
       expect(tester.getRect(save).bottom, lessThanOrEqualTo(140));
       expect(save.hitTestable(), findsOneWidget);
       expect(find.text('早餐'), findsNothing);
+      tester.testTextInput.enterText('1e3');
+      await tester.pumpAndSettle();
+      expect(find.text('请输入数字，如 12.5').hitTestable(), findsOneWidget);
+      expect(original.widget.focusNode.hasFocus, isTrue);
       tester.testTextInput.enterText('5001');
       await tester.pumpAndSettle();
       final hint = find.text('请输入 0.1–5000 克');
@@ -248,7 +252,7 @@ void main() {
       remote: remote,
       location: location,
     );
-    final entry = await addEntry(createRepo, amountG: 100.4);
+    final entry = await addEntry(createRepo, amountG: 100.456789);
     await createRepo.dispose();
     final repository = await pumpSheet(tester, entry);
     await tester.tap(find.widgetWithText(ChoiceChip, '加餐'));
@@ -256,7 +260,7 @@ void main() {
     await tester.pumpAndSettle();
 
     final updated = (await db.foodEntryDao.getByLocalId(entry.localId))!;
-    expect(updated.amountG, 100.4);
+    expect(updated.amountG, 100.456789);
     expect(updated.kcal, entry.kcal);
     expect(updated.localVersion, entry.localVersion);
     expect(updated.mealType, MealType.snack);

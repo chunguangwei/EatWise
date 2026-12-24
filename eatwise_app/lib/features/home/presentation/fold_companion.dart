@@ -55,7 +55,7 @@ class _Summary extends ConsumerWidget {
     final draft = food == null || amount == null
         ? null
         : NutritionSnapshot.forAmount(food, amount);
-    final kcal = intake?.kcal.round();
+    final kcal = intake?.kcal;
     return Center(
       child: SingleChildScrollView(
         primary: false,
@@ -80,7 +80,9 @@ class _Summary extends ConsumerWidget {
                 ),
               const SizedBox(height: 12),
               Text(
-                kcal == null ? '—' : '$kcal ${t.record.nutrition.kcalUnit}',
+                kcal == null
+                    ? '—'
+                    : '${formatEntryKcal(kcal)} ${t.record.nutrition.kcalUnit}',
                 style: styles.headlineSmall,
               ),
               const SizedBox(height: 12),
@@ -108,7 +110,7 @@ class _Summary extends ConsumerWidget {
                 ),
                 if (draft != null)
                   Text(
-                    '${preview!.amount} ${t.record.nutrition.gramUnit} · ${draft.kcal.round()} ${t.record.nutrition.kcalUnit}',
+                    '${formatEntryGrams(amount!)} ${t.record.nutrition.gramUnit} · ${formatEntryKcal(draft.kcal)} ${t.record.nutrition.kcalUnit}',
                   ),
               ],
             ],

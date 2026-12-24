@@ -859,6 +859,12 @@ void main() {
     ]);
     await pumpPage(tester);
     await pickPhotoAndRecognize(tester);
+    await tester.enterText(inSheet(find.byType(TextField)).first, '1e3');
+    await tester.pump();
+    await tester.tap(inSheet(find.text('全部记录')));
+    await tester.pumpAndSettle();
+    expect(find.text('请输入数字，如 12.5'), findsOneWidget);
+    expect(await repository.entriesForDate(DateTime.now().toUtc()), isEmpty);
     await tester.enterText(inSheet(find.byType(TextField)).first, '0');
     await tester.pump();
     await tester.tap(inSheet(find.text('全部记录')));

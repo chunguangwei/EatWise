@@ -62,7 +62,7 @@ class _FoodEntryEditSheetState extends ConsumerState<FoodEntryEditSheet> {
   void initState() {
     super.initState();
     final amount = widget.entry.amountG;
-    _amountController.text = formatEntryGrams(amount);
+    _amountController.text = editableGrams(amount);
     _mealType = ref.read(recordMealTypeProvider.notifier);
     // 餐次 chips 走全局 provider：以记录现值播种；无显式餐次按**入账时刻**
     // 推导（与展示层 displayMealType 同口径）——chips 高亮即实际分组，
@@ -194,7 +194,7 @@ class _FoodEntryEditSheetState extends ConsumerState<FoodEntryEditSheet> {
                   dense: compact,
                   helperText: _amountValid || pinError
                       ? null
-                      : t.record.amount.invalid,
+                      : portionHint(context, _amountController.text),
                 ).copyWith(
                   suffixIcon: compact
                       ? IconButton(
@@ -239,7 +239,7 @@ class _FoodEntryEditSheetState extends ConsumerState<FoodEntryEditSheet> {
             child: FilledButton(
               onPressed: _amountValid && !_saving ? _save : null,
               child: pinError
-                  ? const PortionRangeHint()
+                  ? PortionRangeHint(_amountController.text)
                   : showSummary
                   ? Row(
                       mainAxisAlignment: MainAxisAlignment.center,

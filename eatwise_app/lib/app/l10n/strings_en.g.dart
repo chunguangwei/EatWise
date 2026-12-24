@@ -599,6 +599,7 @@ class _Translations$record$amount$en extends Translations$record$amount$zh_CN {
 	final TranslationsEn _root; // ignore: unused_field
 
 	// Translations
+	@override String get formatHint => 'Use numbers like 12.5';
 	@override String get rangeHint => 'Enter 0.1–5000 g';
 	@override String get label => 'Amount (g)';
 	@override String get invalid => 'Enter an amount between 0.1 and 5000 g';
@@ -2855,6 +2856,7 @@ extension on TranslationsEn {
 			'record.search.empty' => 'No match? Try another keyword',
 			'record.search.clear' => 'Clear search',
 			'record.search.addRow' => ({required Object query}) => 'Add "${query}" as custom food',
+			'record.amount.formatHint' => 'Use numbers like 12.5',
 			'record.amount.rangeHint' => 'Enter 0.1–5000 g',
 			'record.amount.label' => 'Amount (g)',
 			'record.amount.invalid' => 'Enter an amount between 0.1 and 5000 g',
@@ -3200,9 +3202,9 @@ extension on TranslationsEn {
 			'fasting.home.signalEmpty' => 'Nothing logged today — log a bite and your signal lights will show up',
 			'fasting.home.budgetEmpty' => ({required Object kcal}) => 'Nothing logged today · Target ${kcal} kcal',
 			'fasting.home.budgetNormal' => ({required Object eaten, required Object left}) => 'Eaten ${eaten} kcal · ${left} kcal left',
-			'fasting.home.budgetOver' => ({required Object eaten, required Object over}) => 'Eaten ${eaten} kcal · ${over} kcal over',
 			_ => null,
 		} ?? switch (path) {
+			'fasting.home.budgetOver' => ({required Object eaten, required Object over}) => 'Eaten ${eaten} kcal · ${over} kcal over',
 			'fasting.home.budgetExercise' => ({required Object kcal}) => ' · Exercise +${kcal}',
 			'fasting.home.metricIntake' => 'Today\'s calories',
 			'fasting.home.metricExercise' => 'Exercise burn',
@@ -3714,9 +3716,9 @@ extension on TranslationsEn {
 			'social.feed.hoursAgo' => ({required Object n}) => '${n} hr ago',
 			'social.feed.daysAgo' => ({required Object n}) => '${n} d ago',
 			'social.feed.anonymous' => 'EatWise buddy',
-			'social.feed.delete' => 'Delete',
 			_ => null,
 		} ?? switch (path) {
+			'social.feed.delete' => 'Delete',
 			'social.feed.deleteConfirm' => 'Delete this check-in? This can\'t be undone.',
 			'social.feed.deleted' => 'Deleted',
 			'social.feed.deleteFailed' => 'Couldn\'t delete. Please try again later.',

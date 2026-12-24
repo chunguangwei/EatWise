@@ -30,7 +30,6 @@ import 'package:eatwise/features/record/presentation/record_strings.dart';
 import 'package:eatwise/features/record/recognition/domain/photo_recognition_logic.dart';
 import 'package:eatwise/features/record/recognition/domain/recognition_models.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// 明细确认弹层结果（关闭时带回）。
@@ -101,7 +100,7 @@ class PhotoMealConfirmSheet extends ConsumerStatefulWidget {
 /// 明细行状态（条目 + 克数输入控制器）。
 final class _MealRow {
   _MealRow(this.item)
-    : gramsController = TextEditingController(text: _formatGrams(item.grams));
+    : gramsController = TextEditingController(text: editableGrams(item.grams));
 
   /// 当前条目（点选「相似食物」后替换为库内条目，不再走新建/送审）。
   RecognizedMealItem item;
@@ -110,13 +109,6 @@ final class _MealRow {
   var contributed = false;
   final GlobalKey previewKey = GlobalKey();
   final TextEditingController gramsController;
-
-  /// 克数整数化初值（200.0 → "200"，153.5 → "153.5"）。
-  static String _formatGrams(double grams) {
-    return grams == grams.roundToDouble()
-        ? grams.round().toString()
-        : grams.toString();
-  }
 }
 
 class _PhotoMealConfirmSheetState extends ConsumerState<PhotoMealConfirmSheet> {
@@ -199,7 +191,7 @@ class _PhotoMealConfirmSheetState extends ConsumerState<PhotoMealConfirmSheet> {
 
   String _nutritionText(RecordStrings s, _MealRow row) {
     final amount = parseFoodAmount(row.gramsController.text);
-    if (amount == null) return s.amountInvalid;
+    if (amount == null) return portionHint(context, row.gramsController.text);
     final food = row.resolvedFood ?? row.item.food;
     if (food == null && !isNutritionPer100gInRange(row.item.per100g)) {
       return Translations.of(context).record.photo.nutritionInvalid;
@@ -231,6 +223,7 @@ class _PhotoMealConfirmSheetState extends ConsumerState<PhotoMealConfirmSheet> {
 
   Future<void> _logAll() async {
     if (_saving || _rows.isEmpty) return;
+    final pending = <({_MealRow row, double grams})>[];
     for (final row in _rows) {
       final grams = parseFoodAmount(row.gramsController.text);
       if (grams == null) {
@@ -242,12 +235,8 @@ class _PhotoMealConfirmSheetState extends ConsumerState<PhotoMealConfirmSheet> {
         _revealInvalid(row);
         return;
       }
+      pending.add((row: row, grams: grams));
     }
-    // Freeze validated amounts before any async food creation or upload.
-    final pending = [
-      for (final row in _rows)
-        (row: row, grams: double.parse(row.gramsController.text.trim())),
-    ];
     setState(() {
       _saving = true;
       _saveFailed = false;
@@ -500,9 +489,6 @@ class _PhotoMealConfirmSheetState extends ConsumerState<PhotoMealConfirmSheet> {
                   keyboardType: const TextInputType.numberWithOptions(
                     decimal: true,
                   ),
-                  inputFormatters: <TextInputFormatter>[
-                    FilteringTextInputFormatter.allow(RegExp('[0-9.]')),
-                  ],
                   style: textStyles.textBase,
                   // 明确输入框形态（与详情弹层/结果卡同一装饰）：可见描边 +
                   // 「克」后缀，去掉框外散落的单位文本。

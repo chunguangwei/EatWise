@@ -273,14 +273,14 @@ void main() {
     await enterSheetField(tester, 2, '1000'); // 热量越界
     await enterSheetField(tester, 3, '200'); // 宏量越界
     await enterSheetField(tester, 4, '0'); // 合法零碳水
-    // 输入过滤器会吞掉负号，直接注入非法值验证校验分支。
-    tester
-            .widget<TextFormField>(find.byType(TextFormField).at(5))
-            .controller!
-            .text =
-        '-1';
-    await tester.pump();
-
+    await enterSheetField(tester, 5, '-1');
+    expect(
+      tester
+          .widget<TextFormField>(find.byType(TextFormField).at(5))
+          .controller!
+          .text,
+      '-1',
+    );
     await tapSave(tester);
 
     expect(find.text('热量需在 0–900 千卡之间'), findsOneWidget);

@@ -2,6 +2,7 @@ import 'package:eatwise/app/l10n/strings.g.dart';
 import 'package:eatwise/core/theme/app_colors.dart';
 import 'package:eatwise/core/theme/app_radii.dart';
 import 'package:eatwise/core/theme/app_spacing.dart';
+import 'package:eatwise/features/record/domain/record_models.dart';
 import 'package:flutter/material.dart';
 
 /// 份量（克）输入框统一装饰（真机走查：填充底+无边框的样式不像输入框，
@@ -131,9 +132,40 @@ class PortionActions extends StatelessWidget {
   }
 }
 
+// Never filter out signs or separators before validating a pasted value.
+FormFieldValidator<String> nutritionFieldValidator(
+  BuildContext context, {
+  bool energy = false,
+}) {
+  final labels = Translations.of(context).record;
+  return (value) {
+    final text = value?.trim() ?? '';
+    final parsed = double.tryParse(text);
+    if (text.isEmpty || (parsed != null && parsed < 0)) {
+      return labels.customFood.nutritionRequired;
+    }
+    if (hasFoodAmountFormatError(text) || parsed == null) {
+      return labels.amount.formatHint;
+    }
+    if (parsed > (energy ? 900 : 100)) {
+      return energy
+          ? labels.customFood.kcalRange
+          : labels.customFood.macroRange;
+    }
+    return null;
+  };
+}
+
+String portionHint(BuildContext context, String input, {bool compact = false}) {
+  final labels = Translations.of(context).record.amount;
+  if (hasFoodAmountFormatError(input)) return labels.formatHint;
+  return compact ? labels.rangeHint : labels.invalid;
+}
+
 /// A disabled action still needs a readable explanation above the keyboard.
 class PortionRangeHint extends StatelessWidget {
-  const PortionRangeHint({super.key});
+  const PortionRangeHint(this.input, {super.key});
+  final String input;
 
   @override
   Widget build(BuildContext context) {
@@ -143,7 +175,7 @@ class PortionRangeHint extends StatelessWidget {
       child: FittedBox(
         fit: BoxFit.scaleDown,
         child: Text(
-          Translations.of(context).record.amount.rangeHint,
+          portionHint(context, input, compact: true),
           maxLines: 1,
           style: TextStyle(color: colors.textPrimary),
         ),

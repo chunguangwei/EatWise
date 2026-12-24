@@ -250,6 +250,9 @@ void main() {
     expect(customRemote.receivedRequestIds, isEmpty);
     expect(customRemote.receivedContributeIds, isEmpty);
 
+    await tester.enterText(find.byType(TextFormField).at(1), '12,5');
+    await tapSubmit(tester);
+    expect(find.text('请输入数字，如 12.5'), findsOneWidget);
     // 营养范围：热量 >900 提示（自定义食物同口径）。
     await tester.enterText(find.byType(TextFormField).at(1), '1000');
     await tapSubmit(tester);

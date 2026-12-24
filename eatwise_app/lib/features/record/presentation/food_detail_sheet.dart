@@ -189,7 +189,7 @@ class _FoodDetailSheetState extends ConsumerState<FoodDetailSheet> {
           padding: const EdgeInsets.symmetric(horizontal: 8),
         ),
         child: pinError
-            ? const PortionRangeHint()
+            ? PortionRangeHint(_amountController.text)
             : (short || compactPortrait) && preview != null
             ? Row(
                 mainAxisAlignment: MainAxisAlignment.center,
@@ -199,7 +199,7 @@ class _FoodDetailSheetState extends ConsumerState<FoodDetailSheet> {
                       fit: BoxFit.scaleDown,
                       child: Text(
                         short
-                            ? '${formatEntryGrams(amount!)} ${s.gramUnit} · ${formatEntryKcal(preview.kcal)} ${s.kcalUnit}'
+                            ? '${formatEntryKcal(preview.kcal)} ${s.kcalUnit}'
                             : '$mealLabel · ${formatEntryKcal(preview.kcal)} ${s.kcalUnit}',
                         maxLines: 1,
                       ),
@@ -318,7 +318,7 @@ class _FoodDetailSheetState extends ConsumerState<FoodDetailSheet> {
                     dense: short || mealFirst,
                     helperText: amountValid || short || pinError
                         ? null
-                        : s.amountInvalid,
+                        : portionHint(context, _amountController.text),
                   ),
                 ),
               ),
@@ -425,10 +425,7 @@ class _FoodDetailSheetState extends ConsumerState<FoodDetailSheet> {
                     const SizedBox(height: AppSpacing.s1),
                     Text(
                       t.record.foodDetail.portionBasis(
-                        amount: amount!.toString().replaceFirst(
-                          RegExp(r'\.0$'),
-                          '',
-                        ),
+                        amount: formatEntryGrams(amount!),
                         target: goal.targetKcal,
                       ),
                       style: textStyles.textXs.copyWith(

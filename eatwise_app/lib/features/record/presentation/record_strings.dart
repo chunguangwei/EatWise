@@ -61,9 +61,6 @@ final class RecordStrings {
   /// record.amount.label
   String get amountLabel => _t.record.amount.label;
 
-  /// record.amount.invalid
-  String get amountInvalid => _t.record.amount.invalid;
-
   /// record.nutrition.kcal
   String get nutritionKcal => _t.record.nutrition.kcal;
 

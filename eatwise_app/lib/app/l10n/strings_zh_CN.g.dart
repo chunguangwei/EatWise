@@ -940,6 +940,9 @@ class Translations$record$amount$zh_CN {
 
 	// Translations
 
+	/// zh-CN: '请输入数字，如 12.5'
+	String get formatHint => '请输入数字，如 12.5';
+
 	/// zh-CN: '请输入 0.1–5000 克'
 	String get rangeHint => '请输入 0.1–5000 克';
 
@@ -5227,6 +5230,7 @@ extension on Translations {
 			'record.search.empty' => '没找到？换个关键词试试',
 			'record.search.clear' => '清空搜索',
 			'record.search.addRow' => ({required Object query}) => '添加「${query}」为自定义食物',
+			'record.amount.formatHint' => '请输入数字，如 12.5',
 			'record.amount.rangeHint' => '请输入 0.1–5000 克',
 			'record.amount.label' => '份量（克）',
 			'record.amount.invalid' => '请输入 0.1–5000 克之间的份量',
@@ -5572,9 +5576,9 @@ extension on Translations {
 			'fasting.home.signalEmpty' => '今天还没记录，记一笔后信号灯会亮起来',
 			'fasting.home.budgetEmpty' => ({required Object kcal}) => '今日还未记录 · 目标 ${kcal} 千卡',
 			'fasting.home.budgetNormal' => ({required Object eaten, required Object left}) => '已吃 ${eaten} 千卡 · 还可吃 ${left} 千卡',
-			'fasting.home.budgetOver' => ({required Object eaten, required Object over}) => '已吃 ${eaten} 千卡 · 已超 ${over} 千卡',
 			_ => null,
 		} ?? switch (path) {
+			'fasting.home.budgetOver' => ({required Object eaten, required Object over}) => '已吃 ${eaten} 千卡 · 已超 ${over} 千卡',
 			'fasting.home.budgetExercise' => ({required Object kcal}) => ' · 运动 +${kcal}',
 			'fasting.home.metricIntake' => '今日热量',
 			'fasting.home.metricExercise' => '运动消耗',
@@ -6086,9 +6090,9 @@ extension on Translations {
 			'social.feed.hoursAgo' => ({required Object n}) => '${n} 小时前',
 			'social.feed.daysAgo' => ({required Object n}) => '${n} 天前',
 			'social.feed.anonymous' => 'EatWise 伙伴',
-			'social.feed.delete' => '删除',
 			_ => null,
 		} ?? switch (path) {
+			'social.feed.delete' => '删除',
 			'social.feed.deleteConfirm' => '确定删除这条打卡吗？删除后无法恢复。',
 			'social.feed.deleted' => '已删除',
 			'social.feed.deleteFailed' => '删除失败，请稍后重试',

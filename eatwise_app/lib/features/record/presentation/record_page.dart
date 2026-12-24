@@ -71,7 +71,8 @@ class _RecordPageState extends ConsumerState<RecordPage> {
   final TextEditingController _searchController = TextEditingController();
   final TextEditingController _amountController = TextEditingController();
 
-  /// 搜索框焦点（识别降级对话框「手动搜索」出口对焦用）。
+  // Search temporarily replaces the list. Never reuse a previous session's offset.
+  var _mealStorage = PageStorageBucket();
   final _controlsScroll = ScrollController(keepScrollOffset: false);
   final FocusNode _searchFocusNode = FocusNode();
 
@@ -336,7 +337,7 @@ class _RecordPageState extends ConsumerState<RecordPage> {
           if (!active()) return;
           _drafts.remove(food.id);
           _setManualDraft(food, amount, meal);
-          unawaited(_confirm(RecordStrings.of(context), again: again));
+          unawaited(_confirm(again: again));
         },
       );
     } finally {
@@ -385,11 +386,11 @@ class _RecordPageState extends ConsumerState<RecordPage> {
   }
 
   /// 一键确认：乐观更新入账（UI 立即经流展示）+「已记录·撤销」吐司（D-11）。
-  Future<void> _confirm(RecordStrings s, {bool again = false}) async {
+  Future<void> _confirm({bool again = false}) async {
     final revision = _draftRevision;
     if (!_pending.add(revision)) return;
     setState(() => _failedDraftRevision = null);
-    final task = _doConfirm(s, _tail, again);
+    final task = _doConfirm(_tail, again);
     _tail = task;
     try {
       await task;
@@ -408,17 +409,16 @@ class _RecordPageState extends ConsumerState<RecordPage> {
 
   int? _failedDraftRevision;
 
-  Future<void> _doConfirm(
-    RecordStrings s,
-    Future<void>? previous,
-    bool again,
-  ) async {
+  Future<void> _doConfirm(Future<void>? previous, bool again) async {
     final food = ref.read(recordSelectedFoodProvider);
     if (food == null) return;
     final messenger = ScaffoldMessenger.of(context);
-    final amount = parseFoodAmount(ref.read(recordAmountTextProvider));
+    final amountText = ref.read(recordAmountTextProvider);
+    final amount = parseFoodAmount(amountText);
     if (amount == null || amount <= 0) {
-      messenger.showSnackBar(SnackBar(content: Text(s.amountInvalid)));
+      messenger.showSnackBar(
+        SnackBar(content: Text(portionHint(context, amountText))),
+      );
       return;
     }
     _stepCount++;
@@ -427,8 +427,7 @@ class _RecordPageState extends ConsumerState<RecordPage> {
     final confirmedDraftRevision = _draftRevision;
     final repo = ref.read(recordRepositoryProvider);
     final entrySource = ref.read(recordEntrySourceProvider);
-    final amountText = ref.read(recordAmountTextProvider);
-    final isEdited = amountText != '100';
+    final isEdited = amount != 100;
     final store = ref.read(tokenStoreProvider);
     final epoch = store.sessionEpoch;
     final now = DateTime.now();
@@ -540,7 +539,7 @@ class _RecordPageState extends ConsumerState<RecordPage> {
     if (previous == null) messenger.hideCurrentSnackBar();
     final _Recent item = (
       food: food,
-      amount: amountText,
+      amount: formatEntryGrams(entry.amountG),
       id: entry.localId,
       savedAt: DateTime.now().millisecondsSinceEpoch,
       timer: Timer(repo.undoWindow, () {
@@ -568,7 +567,8 @@ class _RecordPageState extends ConsumerState<RecordPage> {
     });
   }
 
-  void _entryChanged(RecordRepository owner, String id, double? grams) {
+  void _entryChanged(RecordRepository owner, String id, FoodEntry? saved) {
+    final grams = saved?.amountG;
     if (!mounted || !identical(owner, ref.read(recordRepositoryProvider))) {
       return;
     }
@@ -593,7 +593,17 @@ class _RecordPageState extends ConsumerState<RecordPage> {
       _stopFollowing();
     }
     final labels = Translations.of(context).record.today;
-    _showFeedback(grams == null ? labels.deleted : labels.edited);
+    if (saved == null) {
+      _showFeedback(labels.deleted);
+    } else {
+      final meal = displayMealType(
+        saved.mealType,
+        DateTime.parse(saved.datetimeUtc),
+      );
+      _showFeedback(
+        '${labels.edited} · ${MealTypeChips.labelOf(Translations.of(context), meal)}',
+      );
+    }
   }
 
   String _label(_Recent item) {
@@ -771,6 +781,7 @@ class _RecordPageState extends ConsumerState<RecordPage> {
         item.timer.cancel();
       }
       _recent.clear();
+      _mealStorage = PageStorageBucket();
       _stopFollowing();
       _drafts.clear();
       _continueMeal = null;
@@ -1408,12 +1419,18 @@ class _RecordPageState extends ConsumerState<RecordPage> {
                                           }
                                           return false;
                                         },
-                                        child: TodayMealList(
-                                          onChanged: (id, grams) =>
-                                              _entryChanged(owner, id, grams),
-                                          entries: todayEntries,
-                                          highlightId: _highlightEntry,
-                                          revealId: _revealEntry,
+                                        child: PageStorage(
+                                          bucket: _mealStorage,
+                                          child: TodayMealList(
+                                            key: PageStorageKey(
+                                              todayEntries.first.localDate,
+                                            ),
+                                            onChanged: (id, saved) =>
+                                                _entryChanged(owner, id, saved),
+                                            entries: todayEntries,
+                                            highlightId: _highlightEntry,
+                                            revealId: _revealEntry,
+                                          ),
                                         ),
                                       );
                                     }
@@ -1616,12 +1633,11 @@ class _RecordPageState extends ConsumerState<RecordPage> {
                                 compact: keyboardVisible || narrowEditor,
                                 wide: sideBySide,
                                 tight: tight,
-                                onAgain: () =>
-                                    unawaited(_confirm(s, again: true)),
+                                onAgain: () => unawaited(_confirm(again: true)),
                                 food: selected,
                                 isEn: isEn,
                                 amountController: _amountController,
-                                onConfirm: () => unawaited(_confirm(s)),
+                                onConfirm: () => unawaited(_confirm()),
                                 busy: _confirming,
                                 saveFailed:
                                     _failedDraftRevision == _draftRevision,
@@ -2024,7 +2040,9 @@ class _SelectedFoodCard extends ConsumerWidget {
                       colors: colors,
                       radii: radii,
                       dense: tight || compact,
-                      helperText: amountValid || tight ? null : s.amountInvalid,
+                      helperText: amountValid || tight
+                          ? null
+                          : portionHint(context, amountText),
                       // 卡片底色 bgSecondary：输入框回填 bgPrimary 保持分层。
                       fillColor: colors.bgPrimary,
                     ),
@@ -2161,7 +2179,7 @@ class _SelectedFoodCard extends ConsumerWidget {
                               ),
                             ),
                             child: tight && amountText.isNotEmpty
-                                ? const PortionRangeHint()
+                                ? PortionRangeHint(amountText)
                                 : Text(s.confirm, style: textStyles.textBase),
                           ),
                   ),
