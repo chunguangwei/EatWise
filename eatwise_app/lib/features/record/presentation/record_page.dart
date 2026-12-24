@@ -13,6 +13,7 @@ import 'package:eatwise/core/theme/app_radii.dart';
 import 'package:eatwise/core/theme/app_shadows.dart';
 import 'package:eatwise/core/theme/app_spacing.dart';
 import 'package:eatwise/core/theme/app_text_styles.dart';
+import 'package:eatwise/core/time/day_change.dart';
 import 'package:eatwise/core/widgets/busy_filled_button.dart';
 import 'package:eatwise/core/widgets/glass.dart';
 import 'package:eatwise/core/widgets/state_views.dart';
@@ -64,6 +65,8 @@ typedef _Recent = ({
   String id,
   Timer timer,
   int savedAt,
+  MealType meal,
+  int sequence,
 });
 typedef _Portion = ({String amount, MealType? meal});
 
@@ -92,6 +95,21 @@ class _RecordPageState extends ConsumerState<RecordPage> {
   Timer? _highlightTimer;
   final _drafts = <String, _Portion>{};
   MealType? _continueMeal;
+  int _mealSession = 0;
+  int _sequence = 0;
+  final _undoOptions = ValueNotifier<List<_Recent>>([]);
+  bool _pickerOpen = false;
+  final _undoing = <String>{};
+
+  void _endContinuation() {
+    _mealSession++;
+    _continueMeal = null;
+  }
+
+  void _refreshOptions() {
+    if (_pickerOpen) _undoOptions.value = _recent.reversed.toList();
+  }
+
   String? _revealEntry;
   final _pending = <int>{};
   Future<void>? _tail;
@@ -120,6 +138,7 @@ class _RecordPageState extends ConsumerState<RecordPage> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    if (!TickerMode.valuesOf(context).enabled) _endContinuation();
     _updateFeedbackTimer();
     _scheduleSearchPrefill();
   }
@@ -292,6 +311,7 @@ class _RecordPageState extends ConsumerState<RecordPage> {
     for (final item in _recent) {
       item.timer.cancel();
     }
+    _undoOptions.dispose();
     _searchController.dispose();
     _amountController.dispose();
     _controlsScroll.dispose();
@@ -321,6 +341,7 @@ class _RecordPageState extends ConsumerState<RecordPage> {
     final preview = ref.read(detailPreviewProvider.notifier);
     FoodPreview current = (food: food, amount: cached?.amount ?? '');
     preview.state = current;
+    var submitted = false;
     try {
       await showFoodDetailSheet(
         context: context,
@@ -335,6 +356,7 @@ class _RecordPageState extends ConsumerState<RecordPage> {
         },
         onConfirm: (amount, meal, again) {
           if (!active()) return;
+          submitted = true;
           _drafts.remove(food.id);
           _setManualDraft(food, amount, meal);
           unawaited(_confirm(again: again));
@@ -342,6 +364,7 @@ class _RecordPageState extends ConsumerState<RecordPage> {
       );
     } finally {
       _detailOpen = false;
+      if (!submitted && active()) _endContinuation();
       if (mounted && preview.state == current) preview.state = null;
     }
   }
@@ -370,6 +393,7 @@ class _RecordPageState extends ConsumerState<RecordPage> {
 
   /// 三入口点击（§3.3 record_entry_click；更新 flow 最终入口）。
   void _onEntryTap(String entryType, VoidCallback start) {
+    _endContinuation();
     _stepCount++;
     final flowId = _flowId;
     if (flowId != null) {
@@ -405,6 +429,7 @@ class _RecordPageState extends ConsumerState<RecordPage> {
     item.timer.cancel();
     if (!mounted) return;
     setState(() => _recent.removeWhere((row) => row.id == item.id));
+    _refreshOptions();
   }
 
   int? _failedDraftRevision;
@@ -447,6 +472,7 @@ class _RecordPageState extends ConsumerState<RecordPage> {
     // Transfer focus on the submit gesture, before the first await. A slow
     // local write must not decide when the next search can start.
     final priorMeal = _continueMeal;
+    final session = ++_mealSession;
     if (again) {
       _continueMeal = meal;
       ref.read(recordSearchQueryProvider.notifier).state = '';
@@ -464,7 +490,7 @@ class _RecordPageState extends ConsumerState<RecordPage> {
     } on Object {
       if (mounted && active()) {
         if (again && _draftRevision == confirmedDraftRevision) {
-          _continueMeal = priorMeal;
+          if (_mealSession == session) _continueMeal = priorMeal;
           if (_searchRevision == confirmedSearchRevision &&
               !_searchController.value.isComposingRangeValid) {
             _searchController.value = TextEditingValue(
@@ -534,7 +560,7 @@ class _RecordPageState extends ConsumerState<RecordPage> {
     }
     final current = _draftRevision == confirmedDraftRevision;
     if (current) {
-      _continueMeal = again ? meal : null;
+      if (!again && _mealSession == session) _endContinuation();
       _drafts.remove(food.id);
       ref.read(recordSelectedFoodProvider.notifier).state = null;
       ref.read(recordEntrySourceProvider.notifier).state = EntrySource.manual;
@@ -552,7 +578,9 @@ class _RecordPageState extends ConsumerState<RecordPage> {
       amount: formatEntryGrams(entry.amountG),
       id: entry.localId,
       savedAt: DateTime.now().millisecondsSinceEpoch,
-      timer: Timer(repo.undoWindow, () {
+      sequence: ++_sequence,
+      meal: meal,
+      timer: Timer(repo.undoRemaining(entry.localId), () {
         final i = _recent.indexWhere((row) => row.id == entry.localId);
         if (i >= 0) _dismissUndo(_recent[i]);
       }),
@@ -561,6 +589,7 @@ class _RecordPageState extends ConsumerState<RecordPage> {
       if (current && unchangedSearch) _followSavedRow(entry.localId);
       _recent.add(item);
     });
+    _refreshOptions();
   }
 
   void _stopFollowing() {
@@ -594,7 +623,10 @@ class _RecordPageState extends ConsumerState<RecordPage> {
           food: item.food,
           timer: item.timer,
           savedAt: item.savedAt,
+          sequence: item.sequence,
+          meal: saved!.mealType ?? item.meal,
         );
+        _refreshOptions();
       }
     }
     if (grams != null) {
@@ -627,57 +659,109 @@ class _RecordPageState extends ConsumerState<RecordPage> {
   }
 
   Future<void> _pickUndo() async {
-    final options = _recent.reversed.toList();
-    final selected = await showModalBottomSheet<_Recent>(
-      context: context,
-      useSafeArea: true,
-      useRootNavigator: true,
-      builder: (ctx) => ListView(
-        shrinkWrap: true,
-        children: [
-          for (final item in options)
-            ListTile(
-              title: Text(_label(item)),
-              trailing: Text(RecordStrings.of(ctx).toastUndo),
-              onTap: () => Navigator.pop(ctx, item),
-            ),
-        ],
-      ),
-    );
-    if (mounted && selected != null) await _undo(selected);
+    if (_pickerOpen || _recent.isEmpty) return;
+    final owner = ref.read(recordRepositoryProvider);
+    for (final item in _recent.toList()) {
+      if (owner.undoRemaining(item.id) == Duration.zero) _dismissUndo(item);
+    }
+    if (_recent.isEmpty) {
+      _showFeedback(Translations.of(context).record.page.undoExpired);
+      return;
+    }
+    _pickerOpen = true;
+    _searchFocusNode.unfocus();
+    _refreshOptions();
+    try {
+      final selected = await showModalBottomSheet<_Recent>(
+        context: context,
+        useSafeArea: true,
+        useRootNavigator: true,
+        builder: (ctx) => ValueListenableBuilder<List<_Recent>>(
+          valueListenable: _undoOptions,
+          builder: (ctx, options, _) {
+            final route = ModalRoute.of(ctx);
+            if (options.isEmpty) {
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                if (mounted &&
+                    ctx.mounted &&
+                    route?.isCurrent == true &&
+                    _undoOptions.value.isEmpty) {
+                  Navigator.pop(ctx);
+                }
+              });
+              return const SizedBox.shrink();
+            }
+            final t = Translations.of(ctx);
+            return SafeArea(
+              top: false,
+              child: ListView(
+                shrinkWrap: true,
+                children: [
+                  ListTile(
+                    title: Text(t.record.page.recent),
+                    trailing: const CloseButton(),
+                  ),
+                  for (final item in options)
+                    ListTile(
+                      key: ValueKey(item.id),
+                      title: Text(_label(item)),
+                      subtitle: Text(
+                        '${MealTypeChips.labelOf(t, item.meal)} · ${DateTime.fromMillisecondsSinceEpoch(item.savedAt).toIso8601String().substring(11, 19)} · #${item.sequence}',
+                      ),
+                      trailing: Text(RecordStrings.of(ctx).toastUndo),
+                      onTap: () {
+                        if (route?.isCurrent == true) Navigator.pop(ctx, item);
+                      },
+                    ),
+                ],
+              ),
+            );
+          },
+        ),
+      );
+      if (mounted &&
+          selected != null &&
+          identical(owner, ref.read(recordRepositoryProvider))) {
+        await _undo(selected);
+      }
+    } finally {
+      _pickerOpen = false;
+      if (mounted) _undoOptions.value = [];
+    }
   }
 
-  /// D-11 撤销：撤回该条（乐观更新回滚）。
   Future<void> _undo(_Recent item) async {
     final repo = ref.read(recordRepositoryProvider);
     final s = RecordStrings.of(context);
     final localId = item.id;
-    if (!_recent.contains(item)) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(Translations.of(context).record.page.undoFailed),
-        ),
-      );
+    if (!_undoing.add(localId)) return;
+    final labels = Translations.of(context).record.page;
+    if (!_recent.contains(item) ||
+        repo.undoRemaining(localId) == Duration.zero) {
+      _undoing.remove(localId);
+      if (_recent.contains(item)) _dismissUndo(item);
+      _showFeedback(labels.undoExpired);
       return;
     }
-    _dismissUndo(item);
     var ok = false;
     try {
       ok = await repo.undo(localId);
     } on Object {
       ok = false;
+    } finally {
+      _undoing.remove(localId);
     }
     if (!mounted || !identical(repo, ref.read(recordRepositoryProvider))) {
       return;
     }
     if (!ok) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(Translations.of(context).record.page.undoFailed),
-        ),
-      );
+      final expired = repo.undoRemaining(localId) == Duration.zero;
+      if (expired) _dismissUndo(item);
+      _showFeedback(expired ? labels.undoExpired : labels.undoFailed);
       return;
     }
+    if (_recent.lastOrNull?.id == localId) _endContinuation();
+    _dismissUndo(item);
     if (_revealEntry == localId) _stopFollowing();
     // 撤销埋点（§3.3 record_undo_click；ID 哈希仅用于事件配对 §1.6-4）。
     _analytics.track(
@@ -782,6 +866,7 @@ class _RecordPageState extends ConsumerState<RecordPage> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen(localDayProvider, (_, next) => _endContinuation());
     ref.listen(recordRepositoryProvider, (_, next) {
       _feedbackTimer?.cancel();
       _feedback = null;
@@ -791,10 +876,16 @@ class _RecordPageState extends ConsumerState<RecordPage> {
         item.timer.cancel();
       }
       _recent.clear();
+      _sequence = 0;
+      if (_pickerOpen) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) _refreshOptions();
+        });
+      }
       _mealStorage = PageStorageBucket();
       _stopFollowing();
       _drafts.clear();
-      _continueMeal = null;
+      _endContinuation();
       _draftRevision++;
       ref.read(detailPreviewProvider.notifier).state = null;
     });
@@ -919,6 +1010,7 @@ class _RecordPageState extends ConsumerState<RecordPage> {
                 pendingCount > 0 &&
                 _feedback != null;
             final latest = _recent.lastOrNull;
+            final multiple = _recent.length > 1;
             final undoVisible =
                 !splitLog &&
                 latest != null &&
@@ -1071,12 +1163,13 @@ class _RecordPageState extends ConsumerState<RecordPage> {
                                                 children: [
                                                   if (compactUndo)
                                                     IconButton(
-                                                      tooltip: s.toastUndo,
+                                                      tooltip: multiple
+                                                          ? t.record.page.recent
+                                                          : s.toastUndo,
                                                       icon: const Icon(
                                                         Icons.undo_rounded,
                                                       ),
-                                                      onPressed: () =>
-                                                          _recent.length > 1
+                                                      onPressed: () => multiple
                                                           ? _pickUndo()
                                                           : _undo(latest!),
                                                     ),
@@ -1089,6 +1182,7 @@ class _RecordPageState extends ConsumerState<RecordPage> {
                                                       ),
                                                       tooltip: s.searchClear,
                                                       onPressed: () {
+                                                        _endContinuation();
                                                         _searchController
                                                             .clear();
                                                         ref
@@ -1176,10 +1270,14 @@ class _RecordPageState extends ConsumerState<RecordPage> {
                                       ),
                                     ),
                                     TextButton(
-                                      onPressed: () => _recent.length > 1
+                                      onPressed: () => multiple
                                           ? _pickUndo()
                                           : _undo(latest),
-                                      child: Text(s.toastUndo),
+                                      child: Text(
+                                        multiple
+                                            ? t.record.page.recent
+                                            : s.toastUndo,
+                                      ),
                                     ),
                                   ],
                                 ),
@@ -1234,7 +1332,7 @@ class _RecordPageState extends ConsumerState<RecordPage> {
                                         ),
                                       ),
                                     ),
-                                    if (_recent.length > 1)
+                                    if (multiple)
                                       IconButton(
                                         tooltip: t.record.page.recent,
                                         onPressed: _pickUndo,
@@ -1726,7 +1824,7 @@ class _RecordPageState extends ConsumerState<RecordPage> {
                                     _failedDraftRevision == _draftRevision,
                                 onClose: () {
                                   _drafts.remove(selected.id);
-                                  _continueMeal = null;
+                                  _endContinuation();
                                   ref
                                           .read(
                                             recordSelectedFoodProvider.notifier,
@@ -2204,30 +2302,19 @@ class _SelectedFoodCard extends ConsumerWidget {
                               ),
                             ),
                           ),
-                        PopupMenuButton<MealType>(
-                          initialValue:
+                        MealMenu(
+                          value:
                               ref.watch(recordMealTypeProvider) ??
                               suggestMealType(DateTime.now().hour),
-                          itemBuilder: (_) => [
-                            for (final meal in MealType.values)
-                              PopupMenuItem(
-                                value: meal,
-                                child: Text(MealTypeChips.labelOf(t, meal)),
-                              ),
-                          ],
-                          onSelected: (meal) =>
-                              ref.read(recordMealTypeProvider.notifier).state =
-                                  meal,
-                          child: Padding(
-                            padding: const EdgeInsets.all(8),
-                            child: Text(
-                              MealTypeChips.labelOf(
-                                t,
-                                ref.watch(recordMealTypeProvider) ??
-                                    suggestMealType(DateTime.now().hour),
-                              ),
-                            ),
-                          ),
+                          onChanged: busy
+                              ? null
+                              : (meal) =>
+                                    ref
+                                            .read(
+                                              recordMealTypeProvider.notifier,
+                                            )
+                                            .state =
+                                        meal,
                         ),
                         IconButton(
                           onPressed: () => FocusScope.of(context).unfocus(),

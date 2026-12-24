@@ -131,7 +131,13 @@ void main() {
       );
       expect(tester.getRect(save).bottom, lessThanOrEqualTo(140));
       expect(save.hitTestable(), findsOneWidget);
-      expect(find.text('早餐'), findsNothing);
+      expect(find.text('午餐').hitTestable(), findsOneWidget);
+      await tester.tap(find.text('午餐'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('早餐').hitTestable());
+      await tester.pumpAndSettle();
+      expect(original.widget.focusNode.hasFocus, isTrue);
+      expect(tester.widget<FilledButton>(save).onPressed, isNotNull);
       tester.testTextInput.enterText('1.');
       await tester.pumpAndSettle();
       expect(find.text('请补全小数').hitTestable(), findsOneWidget);
@@ -163,14 +169,14 @@ void main() {
       await tester.pump(const Duration(milliseconds: 450));
       await tester.pumpAndSettle();
       expect(original.widget.focusNode.hasFocus, isTrue);
-      expect(find.text('早餐'), findsOneWidget);
+      expect(find.widgetWithText(ChoiceChip, '早餐'), findsOneWidget);
       tester.view.viewInsets = const FakeViewPadding(bottom: 250);
       await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('收起键盘'));
       tester.view.viewInsets = FakeViewPadding.zero;
       await tester.pumpAndSettle();
       expect(find.text('14.5 千卡'), findsOneWidget);
-      expect(find.text('早餐'), findsOneWidget);
+      expect(find.widgetWithText(ChoiceChip, '早餐'), findsOneWidget);
       await tester.tap(save);
       await tester.pumpAndSettle();
       expect(
@@ -198,6 +204,17 @@ void main() {
     expect(find.text('白米饭'), findsOneWidget);
     expect(find.text('100'), findsOneWidget);
 
+    final save = find.widgetWithText(FilledButton, '保存');
+    expect(tester.widget<FilledButton>(save).onPressed, isNull);
+    await tester.enterText(find.byType(TextField), '100.0');
+    await tester.pump();
+    expect(tester.widget<FilledButton>(save).onPressed, isNull);
+    await tester.tap(find.widgetWithText(ChoiceChip, '早餐'));
+    await tester.pump();
+    expect(tester.widget<FilledButton>(save).onPressed, isNotNull);
+    await tester.tap(find.widgetWithText(ChoiceChip, '午餐'));
+    await tester.pump();
+    expect(tester.widget<FilledButton>(save).onPressed, isNull);
     // 改份量 → 实时预览按新量重算（116×2=232）。
     await tester.enterText(find.byType(TextField), '200');
     await tester.pump();
@@ -251,12 +268,18 @@ void main() {
     await repository.dispose();
   });
 
-  testWidgets('未修改内容直接关闭，不改变时间戳或发出更新提示', (tester) async {
+  testWidgets('未修改内容禁用保存，返回关闭，不改变时间戳或发出更新提示', (tester) async {
     final writer = RecordRepository(db: db, remote: remote, location: location);
     final entry = await addEntry(writer, amountG: 100.4);
     await writer.dispose();
     final repo = await pumpSheet(tester, entry);
-    await tester.tap(find.widgetWithText(FilledButton, '保存'));
+    expect(
+      tester
+          .widget<FilledButton>(find.widgetWithText(FilledButton, '保存'))
+          .onPressed,
+      isNull,
+    );
+    await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(find.byType(FoodEntryEditSheet), findsNothing);
     expect(find.text('已更新记录'), findsNothing);
@@ -274,6 +297,7 @@ void main() {
     await createRepo.dispose();
     final repository = await pumpSheet(tester, entry);
     await tester.tap(find.widgetWithText(ChoiceChip, '加餐'));
+    await tester.pump();
     await tester.tap(find.widgetWithText(FilledButton, '保存'));
     await tester.pumpAndSettle();
 
@@ -297,6 +321,7 @@ void main() {
     final gate = Completer<void>();
     (db.foodEntryDao as _DelayedEntryDao).nextRead = gate;
     await tester.enterText(find.byType(TextField), '200');
+    await tester.pump();
     await tester.tap(find.widgetWithText(FilledButton, '保存'));
     await tester.pump();
     Navigator.of(tester.element(find.byType(FoodEntryEditSheet))).pop();

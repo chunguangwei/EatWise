@@ -73,3 +73,62 @@ class MealTypeChips extends ConsumerWidget {
     );
   }
 }
+
+/// A menu that leaves the numeric keyboard connected on short landscape screens.
+class MealMenu extends StatelessWidget {
+  const MealMenu({required this.value, required this.onChanged, super.key});
+  final MealType value;
+  final ValueChanged<MealType>? onChanged;
+  @override
+  Widget build(BuildContext context) {
+    final t = Translations.of(context);
+    return Tooltip(
+      message: t.record.meal.label,
+      child: TextButton(
+        style: TextButton.styleFrom(
+          padding: const EdgeInsets.symmetric(horizontal: 4),
+          minimumSize: const Size(48, 48),
+        ),
+        onPressed: onChanged == null
+            ? null
+            : () async {
+                final result = await showDialog<MealType>(
+                  context: context,
+                  requestFocus: false,
+                  builder: (ctx) => Dialog(
+                    insetPadding: const EdgeInsets.all(8),
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 4,
+                      ),
+                      child: MealTypeChips(
+                        value: value,
+                        onChanged: (meal) {
+                          if (ModalRoute.of(ctx)?.isCurrent == true) {
+                            Navigator.pop(ctx, meal);
+                          }
+                        },
+                      ),
+                    ),
+                  ),
+                );
+                if (context.mounted && result != null) onChanged?.call(result);
+              },
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Flexible(
+              child: Text(
+                MealTypeChips.labelOf(t, value),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+            const Icon(Icons.arrow_drop_down),
+          ],
+        ),
+      ),
+    );
+  }
+}

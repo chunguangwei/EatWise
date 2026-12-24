@@ -156,6 +156,14 @@ void main() {
       expect(button.bottom, lessThanOrEqualTo(h - k));
       expect(find.text('确认记录').hitTestable(), findsOneWidget);
     }
+    await tester.tap(find.byTooltip('餐次'));
+    await tester.pumpAndSettle();
+    final breakfast = find.widgetWithText(ChoiceChip, '早餐');
+    expect(tester.getBottomLeft(breakfast).dy, lessThanOrEqualTo(150));
+    await tester.tap(breakfast);
+    await tester.pumpAndSettle();
+    expect(original.widget.focusNode.hasFocus, isTrue);
+    expect(find.text('早餐').hitTestable(), findsOneWidget);
     tester.testTextInput.enterText('1.');
     await tester.pumpAndSettle();
     expect(find.text('请补全小数').hitTestable(), findsOneWidget);

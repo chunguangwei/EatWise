@@ -238,12 +238,17 @@ void main() {
       final repository = repo(clock: () => now);
       final expired = await repository.addEntry(draft());
       now = now.add(const Duration(seconds: 10)); // 恰好到期
+      expect(repository.undoRemaining(expired.localId), Duration.zero);
       expect(await repository.undo(expired.localId), isFalse);
       expect(await db.foodEntryDao.getByLocalId(expired.localId), isNotNull);
 
       final alive = await repository.addEntry(draft(foodId: 'f-egg'));
       now = now.add(
         const Duration(seconds: 10) - const Duration(milliseconds: 1),
+      );
+      expect(
+        repository.undoRemaining(alive.localId),
+        const Duration(milliseconds: 1),
       );
       expect(await repository.undo(alive.localId), isTrue);
       await repository.dispose();
