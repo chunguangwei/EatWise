@@ -91,6 +91,10 @@ class _ComposePageState extends ConsumerState<_AccountDraft>
   bool _storageError = false;
   bool _changed = false;
   bool _review = false;
+  bool _checking = false;
+  bool _needsCandidate = false;
+  String? _markedText;
+
   final _optionsKey = GlobalKey();
   bool _revealOptions = false;
   void _showOptions() {
@@ -104,6 +108,14 @@ class _ComposePageState extends ConsumerState<_AccountDraft>
       !_controller.value.composing.isCollapsed;
   void _inputChanged() {
     if (_suspended != null) return;
+    final marked = _markedText;
+    // Some keyboards end composition on rotation without replacing the text.
+    if (marked != null && !_composing && marked == _controller.text) {
+      _review = true;
+    }
+    _markedText = _composing ? _controller.text : null;
+    if (!_composing) _needsCandidate = false;
+    if ((marked != null) != _composing && mounted) setState(() {});
     _scheduleSave();
   }
 
@@ -133,6 +145,11 @@ class _ComposePageState extends ConsumerState<_AccountDraft>
           _review = true;
         }
         _suspended = null;
+        if (!_composing) {
+          _markedText = null;
+          _review = true;
+          _scheduleSave();
+        }
         if (mounted) setState(() {});
       }
     } else {
@@ -341,17 +358,74 @@ class _ComposePageState extends ConsumerState<_AccountDraft>
   }
 
   Future<void> _publish() async {
-    if (_composing || _suspended != null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(Translations.of(context).social.compose.finishInput),
-        ),
-      );
+    if (_checking ||
+        _submitting ||
+        _polishing ||
+        _uploading ||
+        _suspended != null) {
       return;
     }
-
-    if (_submitting || _polishing) return;
     final t = Translations.of(context);
+    if (_composing) {
+      setState(() => _needsCandidate = true);
+      return;
+    }
+    if (_review && _controller.text.trim().isNotEmpty) {
+      final snapshot = _controller.text;
+      final epoch = ref.read(tokenStoreProvider).sessionEpoch;
+      final route = ModalRoute.of(context);
+      _checking = true;
+      bool? confirmed;
+      try {
+        confirmed = await showDialog<bool>(
+          context: context,
+          builder: (ctx) => Consumer(
+            builder: (ctx, ref, _) {
+              if (!mounted || ref.watch(authUserIdProvider) != _uid) {
+                WidgetsBinding.instance.addPostFrameCallback((_) {
+                  if (ctx.mounted && ModalRoute.of(ctx)?.isCurrent == true) {
+                    Navigator.pop(ctx, false);
+                  }
+                });
+                return const SizedBox.shrink();
+              }
+              return AlertDialog(
+                scrollable: true,
+                title: Text(t.social.compose.reviewInput),
+                content: Text(snapshot),
+                actions: [
+                  TextButton(
+                    onPressed: () => Navigator.pop(ctx, false),
+                    child: Text(t.social.compose.editInput),
+                  ),
+                  FilledButton(
+                    onPressed: () => Navigator.pop(ctx, true),
+                    child: Text(t.social.compose.confirmInput),
+                  ),
+                ],
+              );
+            },
+          ),
+        );
+      } finally {
+        _checking = false;
+      }
+      if (!mounted ||
+          confirmed != true ||
+          route?.isCurrent == false ||
+          _controller.text != snapshot ||
+          _composing ||
+          _suspended != null ||
+          _submitting ||
+          _uploading ||
+          _polishing ||
+          ref.read(authUserIdProvider) != _uid ||
+          ref.read(tokenStoreProvider).sessionEpoch != epoch) {
+        return;
+      }
+      setState(() => _review = false);
+      _scheduleSave();
+    }
     FocusManager.instance.primaryFocus?.unfocus();
     final text = _controller.text.trim();
     final messenger = ScaffoldMessenger.of(context);
@@ -361,12 +435,7 @@ class _ComposePageState extends ConsumerState<_AccountDraft>
       );
       return;
     }
-    if (_uploading) {
-      messenger.showSnackBar(
-        SnackBar(content: Text(t.social.compose.photoUploading)),
-      );
-      return;
-    }
+
     // Freeze every submitted field before the first await, including the
     // confirmation that permits publishing after an image upload failed.
     final hasPhoto = _photo != null;
@@ -816,8 +885,10 @@ class _ComposePageState extends ConsumerState<_AccountDraft>
                             TextField(
                               controller: _controller,
                               readOnly: _submitting,
-                              minLines: compact ? 2 : 6,
-                              maxLines: compact ? 3 : 6,
+                              minLines: compact ? 1 : 6,
+                              maxLines: compact
+                                  ? (_review || _composing ? 2 : 3)
+                                  : 6,
                               scrollPadding: EdgeInsets.all(compact ? 4 : 20),
                               maxLength: maxChars,
                               buildCounter:
@@ -859,7 +930,11 @@ class _ComposePageState extends ConsumerState<_AccountDraft>
                                 errorText: _storageError
                                     ? t.social.compose.storageError
                                     : null,
-                                helperText: _review && !compact
+                                helperText: _composing
+                                    ? (_needsCandidate
+                                          ? t.social.compose.finishInput
+                                          : t.social.compose.imeHint)
+                                    : _review
                                     ? t.social.compose.reviewInput
                                     : null,
                                 helperMaxLines: 2,
@@ -943,17 +1018,19 @@ class _ComposePageState extends ConsumerState<_AccountDraft>
                     ),
                     if (!compact) ...[
                       const SizedBox(height: AppSpacing.s6),
-                      BusyFilledButton(
-                        label: _unconfirmed
-                            ? t.social.compose.retryDraft
-                            : _photo != null
-                            ? t.social.compose.submitForReview
-                            : t.social.compose.publish,
-                        busyLabel: _photo != null
-                            ? t.social.compose.submitForReview
-                            : t.social.compose.publish,
-                        busy: _submitting || _uploading || _polishing,
-                        onPressed: _publish,
+                      TextFieldTapRegion(
+                        child: BusyFilledButton(
+                          label: _unconfirmed
+                              ? t.social.compose.retryDraft
+                              : _photo != null
+                              ? t.social.compose.submitForReview
+                              : t.social.compose.publish,
+                          busyLabel: _photo != null
+                              ? t.social.compose.submitForReview
+                              : t.social.compose.publish,
+                          busy: _submitting || _uploading || _polishing,
+                          onPressed: _publish,
+                        ),
                       ),
                     ],
                     if (_failure != null)
@@ -1000,15 +1077,18 @@ class _ComposePageState extends ConsumerState<_AccountDraft>
                           ),
                           onPressed: _showOptions,
                         ),
-                        IconButton.filled(
-                          tooltip: _photo != null
-                              ? t.social.compose.submitForReview
-                              : t.social.compose.publish,
-                          icon: const Icon(Icons.send_outlined),
-                          onPressed:
-                              _submitting || _uploading || _polishing || _review
-                              ? null
-                              : _publish,
+                        TextFieldTapRegion(
+                          child: IconButton.filled(
+                            tooltip: _unconfirmed
+                                ? t.social.compose.retryDraft
+                                : _photo != null
+                                ? t.social.compose.submitForReview
+                                : t.social.compose.publish,
+                            icon: const Icon(Icons.send_outlined),
+                            onPressed: _submitting || _uploading || _polishing
+                                ? null
+                                : _publish,
+                          ),
                         ),
                       ],
                     ),

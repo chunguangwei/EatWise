@@ -1847,6 +1847,9 @@ class _Translations$social$compose$en extends Translations$social$compose$zh_CN 
 	@override String get submittedForReview => 'Submitted for review. Only you can see it for now.';
 	@override String get discardDraft => 'Discard draft';
 	@override String get retryDraft => 'Retry original post';
+	@override String get confirmInput => 'Checked, continue';
+	@override String get editInput => 'Edit draft';
+	@override String get imeHint => 'Choose a candidate before rotating or leaving.';
 	@override String get reviewInput => 'Check the unfinished input before posting.';
 	@override String get finishInput => 'Finish composing first';
 	@override String get manage => 'View draft';
@@ -3807,6 +3810,9 @@ extension on TranslationsEn {
 			'social.compose.submittedForReview' => 'Submitted for review. Only you can see it for now.',
 			'social.compose.discardDraft' => 'Discard draft',
 			'social.compose.retryDraft' => 'Retry original post',
+			'social.compose.confirmInput' => 'Checked, continue',
+			'social.compose.editInput' => 'Edit draft',
+			'social.compose.imeHint' => 'Choose a candidate before rotating or leaving.',
 			'social.compose.reviewInput' => 'Check the unfinished input before posting.',
 			'social.compose.finishInput' => 'Finish composing first',
 			'social.compose.manage' => 'View draft',

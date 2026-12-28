@@ -3578,6 +3578,15 @@ class Translations$social$compose$zh_CN {
 	/// zh-CN: '重试原稿'
 	String get retryDraft => '重试原稿';
 
+	/// zh-CN: '已核对，继续'
+	String get confirmInput => '已核对，继续';
+
+	/// zh-CN: '返回编辑'
+	String get editInput => '返回编辑';
+
+	/// zh-CN: '切换屏幕或离开前，请先选词。'
+	String get imeHint => '切换屏幕或离开前，请先选词。';
+
 	/// zh-CN: '上次输入尚未确认，请核对后再发布。'
 	String get reviewInput => '上次输入尚未确认，请核对后再发布。';
 
@@ -6231,6 +6240,9 @@ extension on Translations {
 			'social.compose.submittedForReview' => '已提交审核，暂时仅自己可见',
 			'social.compose.discardDraft' => '放弃原稿',
 			'social.compose.retryDraft' => '重试原稿',
+			'social.compose.confirmInput' => '已核对，继续',
+			'social.compose.editInput' => '返回编辑',
+			'social.compose.imeHint' => '切换屏幕或离开前，请先选词。',
 			'social.compose.reviewInput' => '上次输入尚未确认，请核对后再发布。',
 			'social.compose.finishInput' => '请先确认输入法候选词',
 			'social.compose.manage' => '查看草稿',
