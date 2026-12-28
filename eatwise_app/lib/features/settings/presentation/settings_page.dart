@@ -52,11 +52,17 @@ final appVersionLabelProvider = FutureProvider<String>((ref) async {
 /// 状态与撤销）、隐私（协议/导出/健康数据授权/数据分析授权）、偏好
 /// （语言/主题即时生效）、提醒（跳系统通知设置）、关于（版本/免责声明
 /// 常驻入口，§5.1）。
-class SettingsPage extends ConsumerWidget {
+class SettingsPage extends ConsumerStatefulWidget {
   const SettingsPage({super.key});
+  @override
+  ConsumerState<SettingsPage> createState() => _SettingsPageState();
+}
+
+class _SettingsPageState extends ConsumerState<SettingsPage> {
+  final accountKey = GlobalKey();
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final t = Translations.of(context);
     final colors = Theme.of(context).extension<AppColors>()!;
     final textStyles = Theme.of(context).extension<AppTextStyles>()!;
@@ -77,6 +83,7 @@ class SettingsPage extends ConsumerWidget {
     // 登出/删除账号/修改密码——未登录点的全是死路）。口径与路由门禁同源
     // （AuthGate，restore/登录/登出翻转）；登出后 redirect 即离开本页。
     final loggedIn = ref.watch(authGateProvider).loggedIn;
+
     final themeMode = ref.watch(themeModeProvider);
     final languageMode = ref.watch(languageModeProvider);
 
@@ -88,6 +95,7 @@ class SettingsPage extends ConsumerWidget {
       ),
       body: SafeArea(
         child: AdaptiveSections(
+          eager: true,
           padding: const EdgeInsets.all(AppSpacing.s4),
           primary: <Widget>[
             // 资料头卡（2026-09-30 吸收华为「我的」头卡语言：圆形头像占位
@@ -100,6 +108,16 @@ class SettingsPage extends ConsumerWidget {
               )
             else
               _ProfileHeaderCard(
+                onAccount: () async {
+                  final target = accountKey.currentContext;
+                  if (target != null) {
+                    await Scrollable.ensureVisible(
+                      target,
+                      duration: const Duration(milliseconds: 260),
+                      alignment: 0,
+                    );
+                  }
+                },
                 fallback: account.isLoading
                     ? t.settings.account.checkingIdentity
                     : ref.watch(identityOfflineProvider)
@@ -202,6 +220,7 @@ class SettingsPage extends ConsumerWidget {
           secondary: <Widget>[
             // ② 账号与安全。
             _SettingsGroup(
+              key: accountKey,
               title: t.settings.group.accountSecurity,
               children: <Widget>[
                 // 冷静期内账号：状态行 + 撤销按钮（U6）。
@@ -778,6 +797,7 @@ class SettingsPage extends ConsumerWidget {
 /// 提示可点，上传在途禁用入口并显进度。
 class _ProfileHeaderCard extends ConsumerWidget {
   const _ProfileHeaderCard({
+    required this.onAccount,
     required this.fallback,
     required this.identity,
     required this.cachedIdentity,
@@ -795,6 +815,7 @@ class _ProfileHeaderCard extends ConsumerWidget {
   final String? avatarUrl;
 
   /// 标识取不到时的重试动作（null = 不可点）。
+  final VoidCallback onAccount;
   final VoidCallback? onRetry;
 
   /// 来源选择弹层（拍照 / 相册；小内容弹层，与拍照识别入口同语言）。
@@ -908,7 +929,7 @@ class _ProfileHeaderCard extends ConsumerWidget {
       color: colors.bgSecondary,
       borderRadius: radii.rLg,
       child: InkWell(
-        onTap: onRetry,
+        onTap: onRetry ?? onAccount,
         borderRadius: radii.rLg,
         child: Container(
           width: double.infinity,
@@ -1004,12 +1025,7 @@ class _ProfileHeaderCard extends ConsumerWidget {
                   ],
                 ),
               ),
-              if (onRetry != null)
-                Icon(
-                  Icons.chevron_right,
-                  size: 20,
-                  color: colors.textSecondary,
-                ),
+              Icon(Icons.chevron_right, size: 20, color: colors.textSecondary),
             ],
           ),
         ),
@@ -1021,7 +1037,11 @@ class _ProfileHeaderCard extends ConsumerWidget {
 /// 分组卡片（设计稿卡片规范：bgSecondary + rLg 圆角 + 组标题；
 /// 2026-09-29 UI 重构加 shadowSm 软阴影，对齐华为白卡语言）。
 class _SettingsGroup extends StatelessWidget {
-  const _SettingsGroup({required this.title, required this.children});
+  const _SettingsGroup({
+    super.key,
+    required this.title,
+    required this.children,
+  });
 
   final String title;
   final List<Widget> children;

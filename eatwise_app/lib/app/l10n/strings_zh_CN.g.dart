@@ -1910,6 +1910,9 @@ class Translations$fasting$home$zh_CN {
 	/// zh-CN: '单次最多延长 4 小时'
 	String get extendLimit => '单次最多延长 4 小时';
 
+	/// zh-CN: '${time} 开始断食'
+	String nextFast({required Object time}) => '${time} 开始断食';
+
 	/// zh-CN: '现在处于进食窗口，下一段断食将于 ${time} 自动开始'
 	String eatingHint({required Object time}) => '现在处于进食窗口，下一段断食将于 ${time} 自动开始';
 
@@ -3553,6 +3556,12 @@ class Translations$social$compose$zh_CN {
 
 	/// zh-CN: '重试原稿'
 	String get retryDraft => '重试原稿';
+
+	/// zh-CN: '保留这份草稿吗？仅在本次应用运行期间为当前账号保留，关闭应用后会清除。'
+	String get keepPrompt => '保留这份草稿吗？仅在本次应用运行期间为当前账号保留，关闭应用后会清除。';
+
+	/// zh-CN: '保留草稿'
+	String get keepDraft => '保留草稿';
 
 	/// zh-CN: '退出后不会保留正文和图片，请在此页重试。'
 	String get leaveDraft => '退出后不会保留正文和图片，请在此页重试。';
@@ -5584,6 +5593,7 @@ extension on Translations {
 			'fasting.home.attributionEating' => ({required Object date}) => '下一段断食将计入 ${date}',
 			'fasting.home.extendedBadge' => ({required Object minutes}) => '已延长 +${minutes} 分钟',
 			'fasting.home.extendLimit' => '单次最多延长 4 小时',
+			'fasting.home.nextFast' => ({required Object time}) => '${time} 开始断食',
 			'fasting.home.eatingHint' => ({required Object time}) => '现在处于进食窗口，下一段断食将于 ${time} 自动开始',
 			'fasting.home.planTag' => ({required Object fast, required Object start, required Object end}) => '断食 ${fast} 小时 · 进食窗口 ${start}–${end}',
 			'fasting.home.pendingPlanEdit' => '修改',
@@ -5593,9 +5603,9 @@ extension on Translations {
 			'fasting.home.pendingPlanBadge' => '待生效方案',
 			'fasting.home.pendingPlanEffective' => ({required Object date}) => '将于 ${date} 0:00 自动生效',
 			'fasting.home.pendingPlanCancelBody' => '取消后将继续使用当前方案，本次换方案不再生效。',
-			'fasting.home.pendingPlanCancelled' => '已取消新方案，当前方案保持不变',
 			_ => null,
 		} ?? switch (path) {
+			'fasting.home.pendingPlanCancelled' => '已取消新方案，当前方案保持不变',
 			'fasting.home.noPlanSubtitle' => '3 个小问题，帮你找到最适合的断食节奏',
 			'fasting.home.celebrationTitle' => '断食完成！身体悄悄做了次大扫除 ✨',
 			'fasting.home.celebrationBadge' => '断食完成 ✨',
@@ -6107,9 +6117,9 @@ extension on Translations {
 			'social.feed.reportConfirm' => '确定举报这条打卡吗？举报后内容将下架并提交人工复核。',
 			'social.feed.reported' => '已举报，感谢反馈',
 			'social.feed.reportFailed' => '举报失败，请稍后重试',
-			'social.feed.expand' => '展开',
 			_ => null,
 		} ?? switch (path) {
+			'social.feed.expand' => '展开',
 			'social.feed.collapse' => '收起',
 			'social.feed.justNow' => '刚刚',
 			'social.feed.minutesAgo' => ({required Object n}) => '${n} 分钟前',
@@ -6166,6 +6176,8 @@ extension on Translations {
 			'social.compose.submittedForReview' => '已提交审核，暂时仅自己可见',
 			'social.compose.discardDraft' => '放弃原稿',
 			'social.compose.retryDraft' => '重试原稿',
+			'social.compose.keepPrompt' => '保留这份草稿吗？仅在本次应用运行期间为当前账号保留，关闭应用后会清除。',
+			'social.compose.keepDraft' => '保留草稿',
 			'social.compose.leaveDraft' => '退出后不会保留正文和图片，请在此页重试。',
 			'auth.login.title' => '登录',
 			'auth.login.subtitle' => '使用账号密码登录',

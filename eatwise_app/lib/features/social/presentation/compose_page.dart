@@ -27,6 +27,17 @@ final composePhotoPickerProvider = Provider<PhotoPickerGateway>((ref) {
   return ImagePickerPhotoGateway();
 });
 
+// Keep unpublished text and image bytes in memory only. Never auto-publish.
+typedef _Draft = ({
+  String text,
+  Uint8List? photo,
+  String? url,
+  bool anonymous,
+  int avatar,
+  bool uncertain,
+});
+final _drafts = Provider((ref) => <String, _Draft>{});
+
 /// 打卡发布页（M5：文字 ≤500 字计数 + 配图 + streak 徽章 + 乐观发布）。
 ///
 /// 配图链路：选图即上传（POST /uploads，U1）→ 拿到 `/v1/uploads/<id>` →
@@ -50,7 +61,9 @@ class _AccountDraft extends ConsumerStatefulWidget {
 class _ComposePageState extends ConsumerState<_AccountDraft> {
   String? _message;
   bool _unconfirmed = false;
-  String? get _failure => _message;
+  String? get _failure => _unconfirmed
+      ? Translations.of(context).social.compose.publishUnconfirmed
+      : _message;
   set _failure(String? value) {
     _message = value;
     _unconfirmed = false;
@@ -81,8 +94,45 @@ class _ComposePageState extends ConsumerState<_AccountDraft> {
   bool _anonymous = false;
   int _avatarId = 0;
 
+  late final String _uid;
+  late final Map<String, _Draft> _cache;
+  bool get _dirty => _controller.text.isNotEmpty || _photo != null;
+  bool _finished = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _uid = ref.read(authUserIdProvider);
+    _cache = ref.read(_drafts);
+    final draft = _cache[_uid];
+    if (draft == null) return;
+    _controller.text = draft.text;
+    _photo = draft.photo;
+    _photoUrl = draft.url;
+    _anonymous = draft.anonymous;
+    _avatarId = draft.avatar;
+    _unconfirmed = draft.uncertain;
+  }
+
+  void _remember() {
+    if (_finished || _uid == 'anonymous') return;
+    if (!_dirty) {
+      _cache.remove(_uid);
+      return;
+    }
+    _cache[_uid] = (
+      text: _controller.text,
+      photo: _photo,
+      url: _photoUrl,
+      anonymous: _anonymous,
+      avatar: _avatarId,
+      uncertain: _unconfirmed,
+    );
+  }
+
   @override
   void dispose() {
+    _remember();
     _controller.dispose();
     super.dispose();
   }
@@ -128,6 +178,14 @@ class _ComposePageState extends ConsumerState<_AccountDraft> {
       setState(() {
         _uploading = false;
         _uploadError = e.message;
+      });
+    } on Object {
+      if (!mounted || seq != _uploadSeq) return;
+      setState(() {
+        _uploading = false;
+        _uploadError = Translations.of(
+          context,
+        ).social.compose.photoUploadFailed;
       });
     }
   }
@@ -304,11 +362,32 @@ class _ComposePageState extends ConsumerState<_AccountDraft> {
           // A confirmed response remains authoritative if cleanup fails.
         }
       }
+      if (result is PublishOk) {
+        final stored = _cache[uid];
+        if (stored != null &&
+            stored.text.trim() == text &&
+            identical(stored.photo, _photo) &&
+            stored.anonymous == anonymous &&
+            (!anonymous || stored.avatar == avatarId)) {
+          _cache.remove(uid);
+        }
+        if (mounted && !sessionChanged() && route?.isCurrent == false) {
+          _controller.clear();
+          _photo = null;
+          _photoUrl = null;
+          _anonymous = false;
+          _avatarId = 0;
+          _prePolishText = null;
+          _failure = null;
+        }
+      }
       if (!mounted || route?.isCurrent == false || sessionChanged()) {
         return;
       }
       switch (result) {
         case PublishOk(:final post):
+          _finished = true;
+          _cache.remove(uid);
           navigator.pop();
           if (post.auditStatus == 'pending') {
             messenger.showSnackBar(
@@ -331,32 +410,47 @@ class _ComposePageState extends ConsumerState<_AccountDraft> {
   bool _submitting = false;
   bool _leaving = false;
   Future<void> _confirmExit(Translations t) async {
-    if (_leaving || _submitting || !_unconfirmed) return;
+    if (_leaving || _submitting || !_dirty) return;
     _leaving = true;
     final route = ModalRoute.of(context);
     final discard = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         scrollable: true,
-        content: Text(t.social.compose.leaveDraft),
+        content: Text(
+          _uid == 'anonymous'
+              ? t.social.compose.leaveDraft
+              : t.social.compose.keepPrompt,
+        ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
+            onPressed: () => Navigator.pop(ctx),
             child: Text(t.common.action.cancel),
           ),
           TextButton(
             onPressed: () => Navigator.pop(ctx, true),
             child: Text(t.social.compose.discardDraft),
           ),
+          if (_uid != 'anonymous')
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: Text(t.social.compose.keepDraft),
+            ),
         ],
       ),
     );
     _leaving = false;
-    if (discard == true &&
+    if (discard != null &&
         mounted &&
         route?.isCurrent == true &&
         !_submitting &&
-        _unconfirmed) {
+        _dirty) {
+      if (discard) {
+        _cache.remove(_uid);
+      } else {
+        _remember();
+      }
+      _finished = true;
       Navigator.pop(context);
     }
   }
@@ -430,13 +524,14 @@ class _ComposePageState extends ConsumerState<_AccountDraft> {
             ),
           ],
         ),
-        if (_uploadError != null) ...<Widget>[
+        if (_uploadError != null ||
+            (!_uploading && _photoUrl == null)) ...<Widget>[
           const SizedBox(height: AppSpacing.s2),
           Row(
             children: <Widget>[
               Expanded(
                 child: Text(
-                  _uploadError ?? '',
+                  _uploadError ?? t.social.compose.photoUploadFailed,
                   style: textStyles.textSm.copyWith(
                     color: colors.textSecondary,
                   ),
@@ -542,9 +637,9 @@ class _ComposePageState extends ConsumerState<_AccountDraft> {
                 MediaQuery.viewInsetsOf(context).bottom <
             320;
     return PopScope(
-      canPop: !_submitting && !_unconfirmed,
+      canPop: !_submitting && !_dirty,
       onPopInvokedWithResult: (didPop, result) {
-        if (!didPop && _unconfirmed && !_submitting) unawaited(_confirmExit(t));
+        if (!didPop && _dirty && !_submitting) unawaited(_confirmExit(t));
       },
       child: Scaffold(
         backgroundColor: colors.bgPrimary,

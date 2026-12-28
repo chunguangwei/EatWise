@@ -170,7 +170,9 @@ void main() {
     expect(find.text('健康数据授权'), findsOneWidget);
     expect(find.text('通知设置'), findsOneWidget);
     // 组标题「账号与安全」与危险行（头卡加高后落在首屏外，先滚动）。
-    await scrollTo(tester, find.text('账号与安全'));
+    await tester.tap(find.text('账号'));
+    await tester.pumpAndSettle();
+    expect(find.text('账号与安全').hitTestable(), findsOneWidget);
     expect(find.text('账号与安全'), findsOneWidget);
     await scrollTo(tester, find.text('账号管理'));
     expect(find.text('删除账号'), findsNothing);

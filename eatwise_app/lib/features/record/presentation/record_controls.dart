@@ -23,42 +23,56 @@ class _EntryActions extends StatelessWidget {
                   (LocaleSettings.currentLocale == AppLocale.en ? 58 : 48) *
                       scale &&
               MediaQuery.sizeOf(context).height >= 340;
-          return Wrap(
-            alignment: WrapAlignment.spaceEvenly,
+          final columns = (constraints.maxWidth / 48).floor().clamp(
+            1,
+            children.length,
+          );
+          final count = columns == 4 ? 3 : columns;
+          return Column(
+            mainAxisSize: MainAxisSize.min,
             children: [
-              for (final item in children)
-                IconButton(
-                  tooltip: item.label,
-                  padding: withLabels
-                      ? const EdgeInsets.symmetric(horizontal: 2, vertical: 6)
-                      : null,
-                  icon: withLabels
-                      ? SizedBox(
-                          width: width.floorToDouble() - 4,
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(item.icon, size: 20),
-                              Text(
-                                item.label,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: Theme.of(
-                                  context,
-                                ).extension<AppTextStyles>()!.textXs,
-                              ),
-                            ],
-                          ),
-                        )
-                      : Icon(item.icon),
-                  onPressed: item.onTap,
-                  color: Theme.of(
-                    context,
-                  ).extension<AppColors>()!.actionPrimary,
-                  constraints: const BoxConstraints(
-                    minWidth: 48,
-                    minHeight: 48,
-                  ),
+              for (int start = 0; start < children.length; start += count)
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                  children: [
+                    for (final item in children.skip(start).take(count))
+                      IconButton(
+                        tooltip: item.label,
+                        padding: withLabels
+                            ? const EdgeInsets.symmetric(
+                                horizontal: 2,
+                                vertical: 6,
+                              )
+                            : null,
+                        icon: withLabels
+                            ? SizedBox(
+                                width: width.floorToDouble() - 4,
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(item.icon, size: 20),
+                                    Text(
+                                      item.label,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: Theme.of(
+                                        context,
+                                      ).extension<AppTextStyles>()!.textXs,
+                                    ),
+                                  ],
+                                ),
+                              )
+                            : Icon(item.icon),
+                        onPressed: item.onTap,
+                        color: Theme.of(
+                          context,
+                        ).extension<AppColors>()!.actionPrimary,
+                        constraints: const BoxConstraints(
+                          minWidth: 48,
+                          minHeight: 48,
+                        ),
+                      ),
+                  ],
                 ),
             ],
           );

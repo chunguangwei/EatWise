@@ -250,6 +250,66 @@ void main() {
     );
     await unmount(tester);
   });
+  testWidgets('切回原账号恢复草稿，发布成功清除且不重复提交', (tester) async {
+    await pumpCompose(tester);
+    final context = tester.element(find.byType(ComposePage));
+    final router = GoRouter.of(context);
+    final user = ProviderScope.containerOf(
+      context,
+      listen: false,
+    ).read(account.notifier);
+    await tester.enterText(find.byType(TextField), '仅原账号');
+    user.state = 'B';
+    await tester.pumpAndSettle();
+    expect(find.text('仅原账号'), findsNothing);
+    user.state = 'A';
+    await tester.pumpAndSettle();
+    expect(find.text('仅原账号'), findsOneWidget);
+    await tester.tap(find.text('发布'));
+    await tester.pumpAndSettle();
+    unawaited(router.push('/compose'));
+    await tester.pumpAndSettle();
+    expect(find.text('仅原账号'), findsNothing);
+    expect(api.createCalls, 1);
+    await unmount(tester);
+  });
+  testWidgets('普通草稿返回取消、保留、重开和放弃，图片匿名状态随稿恢复', (tester) async {
+    pickedPhoto = pngBytes;
+    await pumpCompose(tester);
+    await tester.enterText(find.byType(TextField), '草稿内容');
+    await tester.tap(find.text('添加图片'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(SwitchListTile));
+    await tester.pumpAndSettle();
+    final router = GoRouter.of(tester.element(find.byType(ComposePage)));
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('取消'));
+    await tester.pumpAndSettle();
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('保留草稿'));
+    await tester.pumpAndSettle();
+    expect(find.text('FEED'), findsOneWidget);
+    unawaited(router.push('/compose'));
+    await tester.pumpAndSettle();
+    expect(find.text('草稿内容'), findsOneWidget);
+    expect(find.byTooltip('移除图片'), findsOneWidget);
+    expect(
+      tester.widget<SwitchListTile>(find.byType(SwitchListTile)).value,
+      isTrue,
+    );
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('放弃原稿'));
+    await tester.pumpAndSettle();
+    unawaited(router.push('/compose'));
+    await tester.pumpAndSettle();
+    expect(find.text('草稿内容'), findsNothing);
+    expect(find.byTooltip('移除图片'), findsNothing);
+    expect(api.createCalls, 0);
+    await unmount(tester);
+  });
   testWidgets('离线原稿退出需确认，取消保留正文并可重试', (tester) async {
     api.createError = networkException;
     await pumpCompose(tester);
