@@ -134,6 +134,8 @@ void main() {
     barcodeService.outcomes['7622210449283'] = BarcodeLookupHit(barcodeFood());
     await pumpPage(tester);
 
+    containerOf(tester).read(recordMealTypeProvider.notifier).state =
+        MealType.breakfast;
     await tapBarcodeEntry(tester);
 
     expect(barcodeService.calls, <String>['7622210449283']);
@@ -143,6 +145,7 @@ void main() {
     final container = containerOf(tester);
     expect(container.read(recordSelectedFoodProvider)?.id, 'off_7622210449283');
     expect(container.read(recordEntrySourceProvider), EntrySource.barcode);
+    expect(container.read(recordMealTypeProvider), isNull);
     // 份量必填留空（与手动搜索/自定义食物口径一致）。
     expect(container.read(recordAmountTextProvider), '');
     await settleUi(tester);

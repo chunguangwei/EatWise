@@ -18,10 +18,13 @@ final class FrequentFoodsQuery {
       'SELECT f.* FROM food_entries e '
       'JOIN foods f ON f.id = e.food_id '
       'WHERE e.user_id = ? AND e.deleted = 0 '
+      "AND (f.is_custom = 0 OR f.owner_user_id = ? OR (f.owner_user_id IS NULL AND ? = 'anonymous')) "
       'GROUP BY e.food_id '
       'ORDER BY COUNT(*) DESC, MAX(e.created_at_utc) DESC '
       'LIMIT ?',
       variables: <Variable<Object>>[
+        Variable<String>(userId),
+        Variable<String>(userId),
         Variable<String>(userId),
         Variable<int>(limit),
       ],

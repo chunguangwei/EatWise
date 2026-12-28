@@ -63,6 +63,7 @@ class _MemoryApi {
   String? pauseNextOp;
   Completer<void>? started;
   Completer<void>? release;
+  bool timeoutNext = false;
   bool loseNextCreateResponse = false;
 
   void pause(String op) {
@@ -113,6 +114,17 @@ class _MemoryApi {
       ((request.data as Map<String, dynamic>)['ops'] as List).single as Map,
     );
     ops.add(op);
+    if (timeoutNext) {
+      timeoutNext = false;
+      handler.reject(
+        DioException.badResponse(
+          statusCode: 408,
+          requestOptions: request,
+          response: Response<void>(requestOptions: request, statusCode: 408),
+        ),
+      );
+      return;
+    }
     final key = op['clientRequestId'] as String;
     final payload = Map<String, dynamic>.from(op['payload'] as Map);
     Map<String, dynamic>? row;
@@ -208,6 +220,104 @@ class _MemoryApi {
 }
 
 void main() {
+  test('断开 TCP 监听后保存，关闭 SQLite 并重开，恢复连接后只上传一次', () async {
+    final dir = await Directory.systemTemp.createTemp('meal-offline-');
+    addTearDown(() => dir.delete(recursive: true));
+    final file = File('${dir.path}/offline.db');
+    final seed = await database();
+    await seed.customStatement('VACUUM INTO ?', [file.path]);
+    await seed.close();
+    final socket = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    final port = socket.port;
+    await socket.close(force: true);
+    final dio = Dio(BaseOptions(baseUrl: 'http://127.0.0.1:$port'));
+    addTearDown(() => dio.close(force: true));
+    final db = AppDatabase(NativeDatabase(file));
+    final repo = repository(db, RemoteRecordSync(dio: dio, location: tz.UTC));
+    final entry = await repo.addEntry(draft());
+    try {
+      await repo.flushEntry(entry.localId);
+      expect(
+        (await repo.entriesForDate(now)).single.syncStatus,
+        SyncStatus.pending,
+      );
+    } finally {
+      await repo.dispose();
+      await db.close();
+    }
+    final restoredDb = AppDatabase(NativeDatabase(file));
+    final restored = repository(
+      restoredDb,
+      RemoteRecordSync(dio: dio, location: tz.UTC),
+    );
+    addTearDown(() async {
+      await restored.dispose();
+      await restoredDb.close();
+    });
+    expect((await restored.entriesForDate(now)).single.localId, entry.localId);
+    expect(
+      (await restoredDb.foodEntryDao.getDailyNutrition(user, day))!.kcal,
+      116,
+    );
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, port);
+    addTearDown(() => server.close(force: true));
+    final keys = <String>[];
+    server.listen((request) async {
+      final body =
+          jsonDecode(await utf8.decoder.bind(request).join())
+              as Map<String, dynamic>;
+      final op = (body['ops'] as List).single as Map<String, dynamic>;
+      keys.add(op['clientRequestId'] as String);
+      request.response.headers.contentType = ContentType.json;
+      request.response.write(
+        jsonEncode({
+          'results': [
+            {
+              'clientRequestId': keys.last,
+              'status': 'applied',
+              'serverEntry': {
+                'id': 'synced-1',
+                'version': 1,
+                'updatedAt': now.toIso8601String(),
+              },
+            },
+          ],
+        }),
+      );
+      await request.response.close();
+    });
+    await Future.wait([restored.retryPending(), restored.retryPending()]);
+    await restored.retryPending();
+    expect(keys, [entry.clientRequestId]);
+    expect((await restored.entriesForDate(now)).single.serverId, 'synced-1');
+  });
+
+  test('网关 408 后保留记录与聚合，重试复用原键且只创建一笔', () async {
+    final db = await database();
+    final api = _MemoryApi()..timeoutNext = true;
+    final repo = repository(db, api.remote());
+    try {
+      final entry = await repo.addEntry(draft());
+      await repo.flushEntry(entry.localId);
+      expect(
+        (await repo.entriesForDate(now)).single.syncStatus,
+        SyncStatus.pending,
+      );
+      expect((await db.foodEntryDao.getDailyNutrition(user, day))!.kcal, 116);
+      await repo.retryPending();
+      expect(
+        (await repo.entriesForDate(now)).single.syncStatus,
+        SyncStatus.synced,
+      );
+      expect(api.ops, hasLength(2));
+      expect(api.ops.first, api.ops.last);
+      expect(api.records, hasLength(1));
+    } finally {
+      await repo.dispose();
+      await db.close();
+    }
+  });
+
   test('首次 create 在途删除：即时隐藏并先重算，回包后删除云端记录', () async {
     final db = await database();
     final api = _MemoryApi()..pause('create');

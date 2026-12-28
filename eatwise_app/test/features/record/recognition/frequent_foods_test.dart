@@ -62,6 +62,14 @@ void main() {
     expect(top.map((f) => f.id), <String>['f-rice', 'f-egg', 'f-chicken']);
   });
 
+  test('历史记录关联到其他账号的私有食物时不展示', () async {
+    await log('f-rice');
+    await db.customStatement(
+      "UPDATE foods SET is_custom=1,owner_user_id='someone' WHERE id='f-rice'",
+    );
+    expect(await query.topFrequent('anonymous'), isEmpty);
+  });
+
   test('limit 截断 Top N', () async {
     await log('f-rice', times: 3);
     await log('f-egg', times: 2);
@@ -106,9 +114,7 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: <Override>[
-          recordFrequentFoodsProvider.overrideWith(
-            (ref) => Future.value(<Food>[]),
-          ),
+          recordRepositoryProvider.overrideWithValue(repository),
         ],
         child: TranslationProvider(
           child: MaterialApp(
@@ -138,5 +144,16 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.text('多记几笔，常吃榜就出来啦'), findsNothing);
+    await log('f-rice');
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    expect(find.text('白米饭'), findsOneWidget);
+    await tester.tap(find.text('白米饭'));
+    await tester.pumpAndSettle();
+    final entries = await repository.entriesForDate(DateTime.now().toUtc());
+    await repository.undo(entries.single.localId);
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    expect(find.text('多记几笔，常吃榜就出来啦'), findsOneWidget);
   });
 }

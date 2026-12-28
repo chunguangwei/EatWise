@@ -155,6 +155,33 @@ void main() {
     await settleUi(tester);
   });
 
+  for (final immediate in [true, false]) {
+    testWidgets('审核状态写入异常时保留一份食品并提示，保存时分享=$immediate', (tester) async {
+      await pumpPage(tester);
+      await db.customStatement("""
+        CREATE TRIGGER fail_review BEFORE UPDATE OF contribution_status ON foods
+        WHEN NEW.contribution_status = 'pending'
+        BEGIN SELECT RAISE(ABORT, 'review write failed'); END
+      """);
+      await openSheet(tester);
+      await fillSheet(tester);
+      if (immediate) await tapShareOptIn(tester);
+      await tapSave(tester);
+      if (!immediate) {
+        await tester.tap(find.text('分享给所有用户'));
+        await tester.pumpAndSettle();
+      }
+      expect(find.text('添加自定义食物'), findsNothing);
+      expect(find.text('暂时无法确认审核提交结果，请稍后查看'), findsOneWidget);
+      expect(customRemote.receivedContributeIds, hasLength(1));
+      expect(
+        await db.foodDao.searchFoods('手工丸子', ownerUserId: 'u-1'),
+        hasLength(1),
+      );
+      await settleUi(tester);
+    });
+  }
+
   testWidgets('勾选保存被拒收：显示服务端双语原因，状态落 rejected，标签「未通过」', (tester) async {
     customRemote.contributeRejected = true;
     await pumpPage(tester);

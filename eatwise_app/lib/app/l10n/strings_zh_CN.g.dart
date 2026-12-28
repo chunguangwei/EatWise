@@ -856,6 +856,9 @@ class Translations$record$today$zh_CN {
 	/// zh-CN: '已删除'
 	String get deleted => '已删除';
 
+	/// zh-CN: '删除失败，请重试'
+	String get deleteFailed => '删除失败，请重试';
+
 	/// zh-CN: '编辑'
 	String get editEntry => '编辑';
 
@@ -1370,6 +1373,9 @@ class Translations$record$customFood$zh_CN {
 
 	/// zh-CN: '分享给所有用户'
 	String get shareAction => '分享给所有用户';
+
+	/// zh-CN: '暂时无法确认审核提交结果，请稍后查看'
+	String get shareFailed => '暂时无法确认审核提交结果，请稍后查看';
 
 	/// zh-CN: '已提交审核'
 	String get submittedReview => '已提交审核';
@@ -5226,6 +5232,7 @@ extension on Translations {
 			'record.today.deleteEntry' => '删除这条记录？',
 			'record.today.deleteConfirmAction' => '删除',
 			'record.today.deleted' => '已删除',
+			'record.today.deleteFailed' => '删除失败，请重试',
 			'record.today.editEntry' => '编辑',
 			'record.today.editTitle' => '编辑记录',
 			'record.today.edited' => '已更新记录',
@@ -5374,6 +5381,7 @@ extension on Translations {
 			'record.customFood.savedOnline' => '已保存',
 			'record.customFood.shareOptIn' => '分享给所有用户（审核通过后大家都能搜到）',
 			'record.customFood.shareAction' => '分享给所有用户',
+			'record.customFood.shareFailed' => '暂时无法确认审核提交结果，请稍后查看',
 			'record.customFood.submittedReview' => '已提交审核',
 			'record.customFood.badgePending' => '审核中',
 			'record.customFood.badgeApproved' => '已共享',
@@ -5586,10 +5594,10 @@ extension on Translations {
 			'fasting.home.pendingPlanEffective' => ({required Object date}) => '将于 ${date} 0:00 自动生效',
 			'fasting.home.pendingPlanCancelBody' => '取消后将继续使用当前方案，本次换方案不再生效。',
 			'fasting.home.pendingPlanCancelled' => '已取消新方案，当前方案保持不变',
-			'fasting.home.noPlanSubtitle' => '3 个小问题，帮你找到最适合的断食节奏',
-			'fasting.home.celebrationTitle' => '断食完成！身体悄悄做了次大扫除 ✨',
 			_ => null,
 		} ?? switch (path) {
+			'fasting.home.noPlanSubtitle' => '3 个小问题，帮你找到最适合的断食节奏',
+			'fasting.home.celebrationTitle' => '断食完成！身体悄悄做了次大扫除 ✨',
 			'fasting.home.celebrationBadge' => '断食完成 ✨',
 			'fasting.home.signalEmpty' => '今天还没记录，记一笔后信号灯会亮起来',
 			'fasting.home.budgetEmpty' => ({required Object kcal}) => '今日还未记录 · 目标 ${kcal} 千卡',
@@ -6100,10 +6108,10 @@ extension on Translations {
 			'social.feed.reported' => '已举报，感谢反馈',
 			'social.feed.reportFailed' => '举报失败，请稍后重试',
 			'social.feed.expand' => '展开',
-			'social.feed.collapse' => '收起',
-			'social.feed.justNow' => '刚刚',
 			_ => null,
 		} ?? switch (path) {
+			'social.feed.collapse' => '收起',
+			'social.feed.justNow' => '刚刚',
 			'social.feed.minutesAgo' => ({required Object n}) => '${n} 分钟前',
 			'social.feed.hoursAgo' => ({required Object n}) => '${n} 小时前',
 			'social.feed.daysAgo' => ({required Object n}) => '${n} 天前',

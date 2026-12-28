@@ -18,6 +18,7 @@ import 'package:eatwise/features/record/custom_food/data/custom_food_repository.
 import 'package:eatwise/features/record/custom_food/presentation/custom_food_providers.dart';
 import 'package:eatwise/features/record/custom_food/presentation/custom_food_sheet.dart';
 import 'package:eatwise/features/record/custom_food/presentation/custom_food_strings.dart';
+import 'package:eatwise/features/record/data/record_repository.dart';
 import 'package:eatwise/features/record/domain/food_portion_context.dart';
 import 'package:eatwise/features/record/domain/macro_energy.dart';
 import 'package:eatwise/features/record/domain/meal_type.dart';
@@ -27,11 +28,13 @@ import 'package:eatwise/features/record/domain/record_models.dart';
 import 'package:eatwise/features/record/presentation/meal_type_chips.dart';
 import 'package:eatwise/features/record/presentation/portion_input.dart';
 import 'package:eatwise/features/record/presentation/record_providers.dart';
+import 'package:eatwise/features/record/presentation/record_session_guard.dart';
 import 'package:eatwise/features/record/presentation/record_strings.dart';
 import 'package:eatwise/features/record/recognition/domain/nutrition_label_ocr_logic.dart'
     show kKjPerKcal;
 import 'package:eatwise/features/settings/application/settings_providers.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// 阶段 E 食物详情底部弹层（薄荷对标合并设计：信息分层——名称头部 →
@@ -49,6 +52,7 @@ Future<void> showFoodDetailSheet({
   required BuildContext context,
   required Food food,
   required void Function(String, MealType, bool) onConfirm,
+  RecordRepository? owner,
   MealType? initialMeal,
   String initialAmount = '',
   ValueChanged<String>? onAmountChanged,
@@ -64,18 +68,25 @@ Future<void> showFoodDetailSheet({
     ),
     useRootNavigator: true,
     useSafeArea: true,
-    builder: (sheetContext) => FoodDetailSheet(
-      food: food,
-      initialMeal: initialMeal,
-      initialAmount: initialAmount,
-      onAmountChanged: onAmountChanged,
-      onConfirm: (amountText, meal, again) {
-        if (submitted || ModalRoute.of(sheetContext)?.isCurrent != true) return;
-        submitted = true;
-        Navigator.of(sheetContext).pop();
-        onConfirm(amountText, meal, again);
-      },
-    ),
+    builder: (sheetContext) {
+      final sheet = FoodDetailSheet(
+        food: food,
+        initialMeal: initialMeal,
+        initialAmount: initialAmount,
+        onAmountChanged: onAmountChanged,
+        onConfirm: (amountText, meal, again) {
+          if (submitted || ModalRoute.of(sheetContext)?.isCurrent != true) {
+            return;
+          }
+          submitted = true;
+          Navigator.of(sheetContext).pop();
+          onConfirm(amountText, meal, again);
+        },
+      );
+      return owner == null
+          ? sheet
+          : RecordSessionGuard(owner: owner, child: sheet);
+    },
   );
 }
 
@@ -119,6 +130,7 @@ class _FoodDetailSheetState extends ConsumerState<FoodDetailSheet>
 
   /// 手动重试同步在途（「重试同步」防连点）。
   bool _retryingSync = false;
+  bool _sharing = false;
 
   @override
   void initState() {
@@ -176,8 +188,19 @@ class _FoodDetailSheetState extends ConsumerState<FoodDetailSheet>
       value: _meal,
       onChanged: (value) => setState(() => _meal = value),
     );
-    void submit(bool again) =>
-        widget.onConfirm(_amountController.text.trim(), _meal, again);
+    void submit(bool again) {
+      final amount = _amountController.text.trim();
+      // Close the outgoing numeric IME before the route pops. Some iOS
+      // keyboards stay visible after disposal. Never hide the next search IME.
+      if (!again && amountFocus.hasPrimaryFocus) {
+        amountFocus.unfocus();
+        unawaited(
+          SystemChannels.textInput.invokeMethod<void>('TextInput.hide'),
+        );
+      }
+      widget.onConfirm(amount, _meal, again);
+    }
+
     final name = displayFoodName(t, food, isEn: isEn);
     final mealLabel = MealTypeChips.labelOf(t, _meal);
     final pinError = (short || inset > 0) && invalidAmount;
@@ -655,7 +678,7 @@ class _FoodDetailSheetState extends ConsumerState<FoodDetailSheet>
                           horizontal: AppSpacing.s2,
                         ),
                       ),
-                      onPressed: () => unawaited(_onShare()),
+                      onPressed: _sharing ? null : () => unawaited(_onShare()),
                       child: Text(cs.shareAction, style: textStyles.textSm),
                     ),
                   TextButton(
@@ -711,13 +734,17 @@ class _FoodDetailSheetState extends ConsumerState<FoodDetailSheet>
   ) async {
     final navigator = Navigator.of(context);
     final route = ModalRoute.of(context);
+    final owner = ref.read(recordRepositoryProvider);
     final result = await showModalBottomSheet<CustomFoodSaveResult>(
       context: context,
       isScrollControlled: true,
       // 键盘避让已收进 AppBottomSheet 骨架（外层再垫会双倍扣高）。
       useSafeArea: true,
       useRootNavigator: true,
-      builder: (_) => CustomFoodSheet(editTarget: _food),
+      builder: (_) => RecordSessionGuard(
+        owner: owner,
+        child: CustomFoodSheet(editTarget: _food),
+      ),
     );
     if (result == null || !mounted || route?.isCurrent == false) return;
     ref.invalidate(recordFoodSearchProvider);
@@ -733,21 +760,30 @@ class _FoodDetailSheetState extends ConsumerState<FoodDetailSheet>
   ) async {
     if (_retryingSync) return;
     setState(() => _retryingSync = true);
+    final owner = ref.read(recordRepositoryProvider);
+    bool active() =>
+        mounted &&
+        identical(owner, ref.read(recordRepositoryProvider)) &&
+        ModalRoute.of(context)?.isCurrent != false;
     try {
       final ok = await ref
           .read(customFoodRepositoryProvider)
           .retryFailedNow(_food.id);
-      if (!mounted) return;
-      final fresh = await ref
-          .read(recordRepositoryProvider)
-          .db
-          .foodDao
-          .getById(_food.id);
+      if (!active()) return;
+      final fresh = await owner.db.foodDao.getById(
+        _food.id,
+        ownerUserId: owner.userId,
+      );
+      if (!active()) return;
       setState(() => _food = fresh ?? _food);
       ref.invalidate(recordFoodSearchProvider);
       messenger.showSnackBar(
         SnackBar(content: Text(ok ? cs.syncRetried : cs.syncFailedHint)),
       );
+    } on Object {
+      if (active()) {
+        messenger.showSnackBar(SnackBar(content: Text(cs.syncFailedHint)));
+      }
     } finally {
       if (mounted) setState(() => _retryingSync = false);
     }
@@ -757,15 +793,27 @@ class _FoodDetailSheetState extends ConsumerState<FoodDetailSheet>
   /// rejected 重提交服务端幂等返回原 rejected，按钮维持不显示语义可接受）。
   /// 完成后重读本地行，刷新头部徽标与按钮可见性。
   Future<void> _onShare() async {
-    await contributeCustomFood(context, ref, _food.id);
-    if (!mounted) return;
-    final fresh = await ref
-        .read(recordRepositoryProvider)
-        .db
-        .foodDao
-        .getById(_food.id);
-    if (!mounted) return;
-    setState(() => _food = fresh ?? _food);
+    if (_sharing) return;
+    final owner = ref.read(recordRepositoryProvider);
+    final original = _food;
+    bool active() =>
+        mounted &&
+        identical(owner, ref.read(recordRepositoryProvider)) &&
+        identical(_food, original);
+    setState(() => _sharing = true);
+    try {
+      await contributeCustomFood(context, ref, original.id);
+      if (!active()) return;
+      final fresh = await owner.db.foodDao.getById(
+        original.id,
+        ownerUserId: owner.userId,
+      );
+      if (active() && fresh != null) setState(() => _food = fresh);
+    } on Object catch (e) {
+      debugPrint('Food detail refresh failed: ${e.runtimeType}');
+    } finally {
+      if (mounted) setState(() => _sharing = false);
+    }
   }
 
   /// 删除：确认对话框明示将级联删除的历史条数 → DELETE 远端成功后本地

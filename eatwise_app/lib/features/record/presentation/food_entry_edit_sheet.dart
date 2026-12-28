@@ -13,6 +13,7 @@ import 'package:eatwise/features/record/domain/record_models.dart';
 import 'package:eatwise/features/record/presentation/meal_type_chips.dart';
 import 'package:eatwise/features/record/presentation/portion_input.dart';
 import 'package:eatwise/features/record/presentation/record_providers.dart';
+import 'package:eatwise/features/record/presentation/record_session_guard.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -21,19 +22,25 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 /// pending 原位改；mealType 纯本地不上行）。
 ///
 /// 复用 AppBottomSheet 骨架（按钮常驻/键盘避让）+ portionInputDecoration
-/// （可见描边+克单位）+ MealTypeChips（全局 [recordMealTypeProvider]，
-/// 打开时以记录现值播种、关闭复位 null——与记录页结果卡同一复位纪律）。
+/// （可见描边+克单位）。餐次仅属于当前弹层，不能修改手动录入草稿。
 Future<void> showFoodEntryEditSheet(
   BuildContext context,
   FoodEntry entry, {
   ValueChanged<FoodEntry>? onSaved,
 }) {
+  final owner = ProviderScope.containerOf(
+    context,
+    listen: false,
+  ).read(recordRepositoryProvider);
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
     useRootNavigator: true,
-    builder: (_) => FoodEntryEditSheet(entry: entry, onSaved: onSaved),
+    builder: (_) => RecordSessionGuard(
+      owner: owner,
+      child: FoodEntryEditSheet(entry: entry, onSaved: onSaved),
+    ),
   );
 }
 
@@ -52,8 +59,8 @@ class _FoodEntryEditSheetState extends ConsumerState<FoodEntryEditSheet>
   final TextEditingController _amountController = TextEditingController();
   bool _saving = false;
   bool _failed = false;
-  // initState 捕获控制器：播种经 postFrameCallback 写值（dispose 期禁改 provider）。
-  late final StateController<MealType?> _mealType;
+  late MealType _mealType = _originalMeal;
+  void _selectMeal(MealType value) => setState(() => _mealType = value);
 
   late final _originalMeal =
       widget.entry.mealType ??
@@ -64,21 +71,10 @@ class _FoodEntryEditSheetState extends ConsumerState<FoodEntryEditSheet>
     super.initState();
     final amount = widget.entry.amountG;
     _amountController.text = editableGrams(amount);
-    _mealType = ref.read(recordMealTypeProvider.notifier);
-    // 餐次 chips 走全局 provider：以记录现值播种；无显式餐次按**入账时刻**
-    // 推导（与展示层 displayMealType 同口径）——chips 高亮即实际分组，
-    // 用户不动直接保存=餐次不变（用当前小时会把早晨记录静默改成晚餐）。
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) {
-        _mealType.state = _originalMeal;
-      }
-    });
   }
 
   @override
   void dispose() {
-    // 餐次 provider 复位由调用方在弹层关闭后执行（today_meal_list 的
-    // whenComplete）——riverpod 禁止在 dispose 生命周期改 provider。
     _amountController.dispose();
     super.dispose();
   }
@@ -90,7 +86,7 @@ class _FoodEntryEditSheetState extends ConsumerState<FoodEntryEditSheet>
   Future<void> _save() async {
     final amountG = _amountG;
     if (!_amountValid || _saving) return;
-    final meal = ref.read(recordMealTypeProvider) ?? _originalMeal;
+    final meal = _mealType;
     if (amountG == widget.entry.amountG && meal == _originalMeal) {
       return;
     }
@@ -103,19 +99,15 @@ class _FoodEntryEditSheetState extends ConsumerState<FoodEntryEditSheet>
     final navigator = Navigator.of(context);
     final route = ModalRoute.of(context);
     final localId = widget.entry.localId;
+    final onSaved = widget.onSaved;
+    final owner = ref.read(recordRepositoryProvider);
+    late final FoodEntry saved;
     try {
-      final saved = await ref
-          .read(recordRepositoryProvider)
-          .updateEntry(localId, amountG: amountG!, mealType: meal);
-      // 用户可在写库期间下滑/返回关闭弹层；退场动画中 mounted 仍为 true，
-      // 必须同时检查路由，避免再次 pop 掉底下的页面。
-      if (!mounted || route?.isCurrent == false) return;
-      navigator.pop();
-      if (widget.onSaved != null) {
-        widget.onSaved!(saved);
-      } else {
-        messenger.showSnackBar(SnackBar(content: Text(t.record.today.edited)));
-      }
+      saved = await owner.updateEntry(
+        localId,
+        amountG: amountG!,
+        mealType: meal,
+      );
     } on Object {
       // 食物行缺失（StateError）等异常 → 弹层不关，用户可改回后重试。
       if (!mounted || route?.isCurrent == false) return;
@@ -124,6 +116,16 @@ class _FoodEntryEditSheetState extends ConsumerState<FoodEntryEditSheet>
         _saving = false;
         _failed = true;
       });
+      return;
+    }
+    // A dismissed route must not pop the next editor. The owning page still
+    // needs the committed values for its undo list, even after a swipe down.
+    final visible = mounted && route?.isCurrent != false;
+    if (visible) navigator.pop();
+    if (onSaved != null) {
+      onSaved(saved);
+    } else if (visible) {
+      messenger.showSnackBar(SnackBar(content: Text(t.record.today.edited)));
     }
   }
 
@@ -136,7 +138,7 @@ class _FoodEntryEditSheetState extends ConsumerState<FoodEntryEditSheet>
     final isEn = LocaleSettings.currentLocale == AppLocale.en;
     final food = ref.watch(entryFoodProvider(widget.entry.foodId)).value;
     final name = food == null
-        ? widget.entry.foodId
+        ? t.record.unknownFood
         : displayFoodName(t, food, isEn: isEn);
     // 份量改动实时预览新热量（与入账同口径纯函数；食物行缺失不显示）。
     final previewKcal = _amountValid && food != null
@@ -150,7 +152,7 @@ class _FoodEntryEditSheetState extends ConsumerState<FoodEntryEditSheet>
     final pinError = (compact || media.viewInsets.bottom > 0) && invalid;
     final showSummary =
         compact || (media.viewInsets.bottom > 0 && available < 420);
-    final meal = ref.watch(recordMealTypeProvider) ?? _originalMeal;
+    final meal = _mealType;
     final changed = _amountG != widget.entry.amountG || meal != _originalMeal;
     return AppBottomSheet(
       maxHeightFactor: compact ? 1 : .9,
@@ -211,9 +213,7 @@ class _FoodEntryEditSheetState extends ConsumerState<FoodEntryEditSheet>
                               ),
                               child: MealMenu(
                                 value: meal,
-                                onChanged: _saving
-                                    ? null
-                                    : (value) => _mealType.state = value,
+                                onChanged: _saving ? null : _selectMeal,
                               ),
                             ),
                             IconButton(
@@ -249,7 +249,10 @@ class _FoodEntryEditSheetState extends ConsumerState<FoodEntryEditSheet>
           ],
           if (!compact) ...[
             const SizedBox(height: AppSpacing.s3),
-            IgnorePointer(ignoring: _saving, child: const MealTypeChips()),
+            IgnorePointer(
+              ignoring: _saving,
+              child: MealTypeChips(value: meal, onChanged: _selectMeal),
+            ),
           ],
         ],
       ),

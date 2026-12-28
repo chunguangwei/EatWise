@@ -55,10 +55,8 @@ Future<void> applyBarcodeLookup(
   switch (outcome) {
     case BarcodeLookupHit(food: final food):
       // 命中：预填结果卡；份量必填留空（与手动搜索/自定义食物口径一致）。
-      ref.read(recordSelectedFoodProvider.notifier).state = food;
-      ref.read(recordAmountTextProvider.notifier).state = '';
-      ref.read(recordEntrySourceProvider.notifier).state = EntrySource.barcode;
-      ref.read(recordLowConfidenceProvider.notifier).state = false;
+      setRecordDraft(ref, food, EntrySource.barcode);
+
     case BarcodeLookupNotFound():
       await _showBarcodeNotFoundCard(context, ref, bs, trimmed);
     case BarcodeLookupUnavailable(error: final error):

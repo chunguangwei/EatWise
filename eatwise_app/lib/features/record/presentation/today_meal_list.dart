@@ -1,4 +1,5 @@
 import 'dart:async';
+
 import 'package:eatwise/app/l10n/strings.g.dart';
 import 'package:eatwise/core/storage/database.dart';
 import 'package:eatwise/core/theme/app_colors.dart';
@@ -14,6 +15,7 @@ import 'package:eatwise/features/record/domain/record_models.dart';
 import 'package:eatwise/features/record/presentation/food_entry_edit_sheet.dart';
 import 'package:eatwise/features/record/presentation/meal_type_chips.dart';
 import 'package:eatwise/features/record/presentation/record_providers.dart';
+import 'package:eatwise/features/record/presentation/record_session_guard.dart';
 import 'package:eatwise/features/record/presentation/record_strings.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart'
@@ -30,12 +32,14 @@ class TodayMealList extends StatefulWidget {
     this.revealId,
     this.highlightId,
     required this.onChanged,
+    this.onDeleteFailed,
     super.key,
   });
 
   /// 今日有效记录（已按就餐时间升序）。
   final List<FoodEntry> entries;
   final void Function(String id, FoodEntry? saved) onChanged;
+  final VoidCallback? onDeleteFailed;
 
   final String? revealId;
   final String? highlightId;
@@ -235,6 +239,7 @@ class _TodayMealListState extends State<TodayMealList> {
                                   group.items[i].localId == widget.highlightId,
                               entry: group.items[i],
                               onChanged: widget.onChanged,
+                              onDeleteFailed: widget.onDeleteFailed,
                             ),
                           ],
                         ],
@@ -259,8 +264,10 @@ class _EntryRow extends ConsumerWidget {
     required this.highlighted,
     required this.entry,
     required this.onChanged,
+    this.onDeleteFailed,
   });
   final void Function(String id, FoodEntry? saved) onChanged;
+  final VoidCallback? onDeleteFailed;
 
   final FoodEntry entry;
 
@@ -269,27 +276,44 @@ class _EntryRow extends ConsumerWidget {
     FocusManager.instance.primaryFocus?.unfocus();
     final t = Translations.of(context);
     final s = RecordStrings.of(context);
+    final owner = ref.read(recordRepositoryProvider);
     final yes = await showDialog<bool>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(t.record.today.deleteEntry),
-        actions: <Widget>[
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: Text(s.cancelAction),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: Text(t.record.today.deleteConfirmAction),
-          ),
-        ],
+      builder: (dialogContext) => RecordSessionGuard(
+        owner: owner,
+        child: AlertDialog(
+          title: Text(t.record.today.deleteEntry),
+          actions: <Widget>[
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: Text(s.cancelAction),
+            ),
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: Text(t.record.today.deleteConfirmAction),
+            ),
+          ],
+        ),
       ),
     );
-    if (yes != true || !context.mounted) return;
-    final removed = await ref
-        .read(recordRepositoryProvider)
-        .deleteEntry(entry.localId);
-    if (removed) onChanged(entry.localId, null);
+    if (yes != true ||
+        !context.mounted ||
+        !identical(owner, ref.read(recordRepositoryProvider))) {
+      return;
+    }
+    bool removed;
+    try {
+      removed = await owner.deleteEntry(entry.localId);
+    } on Object {
+      removed = false;
+    }
+    // The row may already be unmounted by the database stream. The parent
+    // owns the session check and feedback.
+    if (removed) {
+      onChanged(entry.localId, null);
+    } else {
+      onDeleteFailed?.call();
+    }
   }
 
   @override
@@ -360,15 +384,12 @@ class _EntryRow extends ConsumerWidget {
           tooltip: t.record.today.editEntry,
           onPressed: () {
             FocusManager.instance.primaryFocus?.unfocus();
-            final meal = ref.read(recordMealTypeProvider.notifier);
             unawaited(
               showFoodEntryEditSheet(
                 context,
                 entry,
                 onSaved: (row) => onChanged(row.localId, row),
-              ).whenComplete(() {
-                if (meal.mounted) meal.state = null;
-              }),
+              ),
             );
           },
         ),

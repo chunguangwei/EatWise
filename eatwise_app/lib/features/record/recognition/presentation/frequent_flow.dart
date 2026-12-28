@@ -4,15 +4,23 @@ import 'package:eatwise/core/theme/app_colors.dart';
 import 'package:eatwise/core/theme/app_spacing.dart';
 import 'package:eatwise/core/theme/app_text_styles.dart';
 import 'package:eatwise/features/record/presentation/record_providers.dart';
+import 'package:eatwise/features/record/presentation/record_session_guard.dart';
 import 'package:eatwise/features/record/presentation/record_strings.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// 常吃复用入口（PRD M3：历史高频食物 Top N，点选即填充结果卡）。
 Future<void> startFrequentPick(BuildContext context) {
+  final owner = ProviderScope.containerOf(
+    context,
+    listen: false,
+  ).read(recordRepositoryProvider);
   return showModalBottomSheet<void>(
     context: context,
-    builder: (_) => const _FrequentFoodsSheet(),
+    useSafeArea: true,
+    useRootNavigator: true,
+    builder: (_) =>
+        RecordSessionGuard(owner: owner, child: const _FrequentFoodsSheet()),
   );
 }
 
@@ -98,14 +106,7 @@ class _FrequentFoodsSheet extends ConsumerWidget {
                         ),
                         onTap: () {
                           // 点选即填充结果卡（份量留空必填，与手动选择一致）。
-                          ref.read(recordSelectedFoodProvider.notifier).state =
-                              food;
-                          ref.read(recordAmountTextProvider.notifier).state =
-                              '';
-                          ref.read(recordLowConfidenceProvider.notifier).state =
-                              false;
-                          ref.read(recordEntrySourceProvider.notifier).state =
-                              EntrySource.frequent;
+                          setRecordDraft(ref, food, EntrySource.frequent);
                           Navigator.of(context).pop();
                         },
                       );

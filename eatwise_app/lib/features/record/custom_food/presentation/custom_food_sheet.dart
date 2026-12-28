@@ -25,6 +25,7 @@ import 'package:eatwise/features/record/domain/record_models.dart';
 import 'package:eatwise/features/record/presentation/portion_input.dart'
     show nutritionFieldValidator;
 import 'package:eatwise/features/record/presentation/record_providers.dart';
+import 'package:eatwise/features/record/presentation/record_session_guard.dart';
 import 'package:eatwise/features/record/presentation/record_strings.dart';
 import 'package:eatwise/features/record/recognition/data/photo_picker_gateway.dart';
 import 'package:eatwise/features/record/recognition/presentation/photo_flow.dart';
@@ -46,21 +47,28 @@ Future<void> startCustomFoodFlow(
   // 联网机会窗口：opportunistic 重试离线期间落本地的 pending 自定义食物
   //（〔假设〕sync/push 未支持 foodCustom op，待主代理决定是否挂 syncNow）。
   unawaited(ref.read(customFoodRepositoryProvider).retryPending());
+  final owner = ref.read(recordRepositoryProvider);
   final result = await showModalBottomSheet<CustomFoodSaveResult>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
     useRootNavigator: true,
     // 键盘避让已收进 AppBottomSheet 骨架（外层再垫会双倍扣高）。
-    builder: (_) =>
-        CustomFoodSheet(initialAlias: barcodeAlias, initialName: initialName),
+    builder: (_) => RecordSessionGuard(
+      owner: owner,
+      child: CustomFoodSheet(
+        initialAlias: barcodeAlias,
+        initialName: initialName,
+      ),
+    ),
   );
-  if (result == null || !context.mounted) return;
-  ref.read(recordSelectedFoodProvider.notifier).state = result.food;
-  // 份量必填：留空由用户输入（与手动搜索选中口径一致）。
-  ref.read(recordAmountTextProvider.notifier).state = '';
-  ref.read(recordEntrySourceProvider.notifier).state = EntrySource.manual;
-  ref.read(recordLowConfidenceProvider.notifier).state = false;
+  if (result == null ||
+      !context.mounted ||
+      !identical(owner, ref.read(recordRepositoryProvider))) {
+    return;
+  }
+  setRecordDraft(ref, result.food, EntrySource.manual);
+
   final messenger = ScaffoldMessenger.of(context);
   if (!result.uploaded) {
     messenger.showSnackBar(SnackBar(content: Text(cs.savedOffline)));
@@ -74,8 +82,12 @@ Future<void> startCustomFoodFlow(
         content: Text(cs.savedOnline),
         action: SnackBarAction(
           label: cs.shareAction,
-          onPressed: () =>
-              unawaited(contributeCustomFood(context, ref, result.food.id)),
+          onPressed: () {
+            if (context.mounted &&
+                identical(owner, ref.read(recordRepositoryProvider))) {
+              unawaited(contributeCustomFood(context, ref, result.food.id));
+            }
+          },
         ),
       ),
     );
@@ -93,15 +105,21 @@ Future<void> startFoodCorrectionFlow(
   Food food,
 ) async {
   final cs = CustomFoodStrings.of(context);
+  final owner = ref.read(recordRepositoryProvider);
   final submitted = await showModalBottomSheet<bool>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
     useRootNavigator: true,
     // 键盘避让已收进 AppBottomSheet 骨架（外层再垫会双倍扣高）。
-    builder: (_) => CustomFoodSheet(correctionTarget: food),
+    builder: (_) => RecordSessionGuard(
+      owner: owner,
+      child: CustomFoodSheet(correctionTarget: food),
+    ),
   );
-  if (submitted == true && context.mounted) {
+  if (submitted == true &&
+      context.mounted &&
+      identical(owner, ref.read(recordRepositoryProvider))) {
     ScaffoldMessenger.of(
       context,
     ).showSnackBar(SnackBar(content: Text(cs.submittedReview)));
@@ -117,17 +135,21 @@ Future<void> contributeCustomFood(
   final cs = CustomFoodStrings.of(context);
   final t = Translations.of(context);
   final messenger = ScaffoldMessenger.of(context);
+  final owner = ref.read(recordRepositoryProvider);
+  var message = cs.submittedReview;
   try {
     await ref.read(customFoodRepositoryProvider).contribute(foodId);
-    // 状态标签数据源已落本地，刷新搜索结果让「审核中」立即可见。
-    ref.invalidate(recordFoodSearchProvider);
-    messenger.showSnackBar(SnackBar(content: Text(cs.submittedReview)));
-  } on ApiException catch (e) {
-    ref.invalidate(recordFoodSearchProvider); // 拒收落 rejected 同样需刷新
-    messenger.showSnackBar(
-      SnackBar(content: Text(apiErrorDisplayMessage(t, e))),
-    );
+  } on Object catch (e) {
+    message = e is ApiException
+        ? apiErrorDisplayMessage(t, e)
+        : t.record.customFood.shareFailed;
   }
+  if (!context.mounted ||
+      !identical(owner, ref.read(recordRepositoryProvider))) {
+    return;
+  }
+  ref.invalidate(recordFoodSearchProvider);
+  messenger.showSnackBar(SnackBar(content: Text(message)));
 }
 
 /// 自定义食物弹层：菜名（必填）+ 别名（可选）+ AI 估算 + 四营养输入。
@@ -459,7 +481,7 @@ class _CustomFoodSheetState extends ConsumerState<CustomFoodSheet> {
           if (mounted && route?.isCurrent != false) {
             ref.invalidate(recordFoodSearchProvider);
           }
-        } on ApiException catch (e) {
+        } on Object catch (e) {
           result = CustomFoodSaveResult(
             food: result.food,
             uploaded: result.uploaded,
@@ -470,7 +492,9 @@ class _CustomFoodSheetState extends ConsumerState<CustomFoodSheet> {
             ScaffoldMessenger.of(context).showSnackBar(
               SnackBar(
                 content: Text(
-                  apiErrorDisplayMessage(Translations.of(context), e),
+                  e is ApiException
+                      ? apiErrorDisplayMessage(Translations.of(context), e)
+                      : Translations.of(context).record.customFood.shareFailed,
                 ),
               ),
             );

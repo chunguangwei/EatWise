@@ -547,6 +547,7 @@ class _Translations$record$today$en extends Translations$record$today$zh_CN {
 	@override String get deleteEntry => 'Delete this entry?';
 	@override String get deleteConfirmAction => 'Delete';
 	@override String get deleted => 'Deleted';
+	@override String get deleteFailed => 'Delete failed. Please try again.';
 	@override String get editEntry => 'Edit';
 	@override String get editTitle => 'Edit entry';
 	@override String get edited => 'Entry updated';
@@ -791,6 +792,7 @@ class _Translations$record$customFood$en extends Translations$record$customFood$
 	@override String get savedOnline => 'Saved';
 	@override String get shareOptIn => 'Share with all users (everyone can find it once approved)';
 	@override String get shareAction => 'Share with all users';
+	@override String get shareFailed => 'Could not confirm submission. Check the review status later.';
 	@override String get submittedReview => 'Submitted for review';
 	@override String get badgePending => 'In review';
 	@override String get badgeApproved => 'Shared';
@@ -2844,6 +2846,7 @@ extension on TranslationsEn {
 			'record.today.deleteEntry' => 'Delete this entry?',
 			'record.today.deleteConfirmAction' => 'Delete',
 			'record.today.deleted' => 'Deleted',
+			'record.today.deleteFailed' => 'Delete failed. Please try again.',
 			'record.today.editEntry' => 'Edit',
 			'record.today.editTitle' => 'Edit entry',
 			'record.today.edited' => 'Entry updated',
@@ -2992,6 +2995,7 @@ extension on TranslationsEn {
 			'record.customFood.savedOnline' => 'Saved',
 			'record.customFood.shareOptIn' => 'Share with all users (everyone can find it once approved)',
 			'record.customFood.shareAction' => 'Share with all users',
+			'record.customFood.shareFailed' => 'Could not confirm submission. Check the review status later.',
 			'record.customFood.submittedReview' => 'Submitted for review',
 			'record.customFood.badgePending' => 'In review',
 			'record.customFood.badgeApproved' => 'Shared',
@@ -3204,10 +3208,10 @@ extension on TranslationsEn {
 			'fasting.home.pendingPlanEffective' => ({required Object date}) => 'Starts automatically on ${date} at 0:00',
 			'fasting.home.pendingPlanCancelBody' => 'Canceling keeps your current plan; this plan change will not take effect.',
 			'fasting.home.pendingPlanCancelled' => 'New plan canceled — your current plan stays',
-			'fasting.home.noPlanSubtitle' => 'Answer 3 quick questions to find your fasting rhythm',
-			'fasting.home.celebrationTitle' => 'Fast complete! Your body just did a quiet deep-clean ✨',
 			_ => null,
 		} ?? switch (path) {
+			'fasting.home.noPlanSubtitle' => 'Answer 3 quick questions to find your fasting rhythm',
+			'fasting.home.celebrationTitle' => 'Fast complete! Your body just did a quiet deep-clean ✨',
 			'fasting.home.celebrationBadge' => 'Fast complete ✨',
 			'fasting.home.signalEmpty' => 'Nothing logged today — log a bite and your signal lights will show up',
 			'fasting.home.budgetEmpty' => ({required Object kcal}) => 'Nothing logged today · Target ${kcal} kcal',
@@ -3718,10 +3722,10 @@ extension on TranslationsEn {
 			'social.feed.reported' => 'Reported. Thanks for the heads-up.',
 			'social.feed.reportFailed' => 'Couldn\'t report. Please try again later.',
 			'social.feed.expand' => 'Expand',
-			'social.feed.collapse' => 'Collapse',
-			'social.feed.justNow' => 'Just now',
 			_ => null,
 		} ?? switch (path) {
+			'social.feed.collapse' => 'Collapse',
+			'social.feed.justNow' => 'Just now',
 			'social.feed.minutesAgo' => ({required Object n}) => '${n} min ago',
 			'social.feed.hoursAgo' => ({required Object n}) => '${n} hr ago',
 			'social.feed.daysAgo' => ({required Object n}) => '${n} d ago',

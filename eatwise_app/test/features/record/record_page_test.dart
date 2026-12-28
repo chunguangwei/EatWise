@@ -139,6 +139,7 @@ void main() {
   Future<void> pumpPage(
     WidgetTester tester, {
     bool allowed = true,
+    StateProvider<RecordRepository>? session,
     VoidCallback? onRemote,
     AnalyticsService? analytics,
     ThemeData? theme,
@@ -156,7 +157,10 @@ void main() {
               throw StateError('offline');
             }),
           healthAllowedProvider.overrideWithValue(allowed),
-          recordRepositoryProvider.overrideWithValue(repository),
+          if (session == null)
+            recordRepositoryProvider.overrideWithValue(repository)
+          else
+            recordRepositoryProvider.overrideWith((ref) => ref.watch(session)),
           if (manualSync != null)
             recordManualSyncProvider.overrideWithValue(manualSync),
           aiEngineAvailabilityFnProvider.overrideWithValue(
@@ -1618,6 +1622,7 @@ void main() {
     WidgetTester tester, {
     bool again = false,
     String meal = '早餐',
+    bool waitForSave = true,
   }) async {
     await tester.enterText(find.byType(TextField).first, '米饭');
     await tester.pumpAndSettle();
@@ -1630,10 +1635,62 @@ void main() {
     await tester.tap(find.widgetWithText(ChoiceChip, meal));
     await tester.pumpAndSettle();
     await tester.tap(again ? find.byTooltip('记录并继续添加') : find.text('确认记录'));
+    if (!waitForSave) {
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      return;
+    }
     await tester.pumpAndSettle();
   }
 
   for (final platform in [TargetPlatform.android, TargetPlatform.iOS]) {
+    testWidgets('切换账号清除草稿和搜索并隔离旧保存 $platform', (tester) async {
+      final session = StateProvider((ref) => repository);
+      final next = RecordRepository(
+        db: db,
+        remote: remote,
+        location: repository.location,
+        userId: 'second',
+      );
+      addTearDown(next.dispose);
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(390, 844);
+      addTearDown(tester.view.reset);
+      await pumpPage(
+        tester,
+        session: session,
+        theme: AppTheme.light().copyWith(platform: platform),
+      );
+      final c = ProviderScope.containerOf(
+        tester.element(find.byType(RecordPage)),
+      );
+      final gate = Completer<void>();
+      (db.foodDao as _DelayedRecordFoodDao).nextRead = gate;
+      await saveRice(tester, again: true, waitForSave: false);
+      await tester.enterText(find.byType(TextField).first, '鸡蛋');
+      await tester.pump();
+      c.read(session.notifier).state = next;
+      await tester.pumpAndSettle();
+      expect(c.read(recordSelectedFoodProvider), isNull);
+      expect(c.read(recordSearchQueryProvider), isEmpty);
+      expect(c.read(recordMealTypeProvider), isNull);
+      expect(
+        tester.widget<TextField>(find.byType(TextField).first).controller!.text,
+        isEmpty,
+      );
+      await saveRice(tester, meal: '午餐');
+      expect(
+        (await next.entriesForDate(DateTime.now().toUtc())).single.mealType,
+        MealType.lunch,
+      );
+      gate.completeError(StateError('first session failed'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('未能保存'), findsNothing);
+      expect(find.text('撤销'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 11));
+      await settleUi(tester);
+    });
+
     testWidgets('横屏按住最近记录跨过首笔到期，松手不能撤销剩余记录 $platform', (tester) async {
       tester.view.devicePixelRatio = 1;
       tester.view.physicalSize = const Size(390, 844);
@@ -1750,6 +1807,132 @@ void main() {
       await settleUi(tester);
     });
   }
+
+  for (final modal in ['detail', 'history', 'delete', 'edit']) {
+    testWidgets('切换仓储后关闭旧弹层并允许重新录入 $modal', (tester) async {
+      remote.mode = FakeRemoteMode.offline;
+      final session = StateProvider((ref) => repository);
+      final next = RecordRepository(
+        db: db,
+        remote: remote,
+        location: repository.location,
+        userId: 'second',
+      );
+      addTearDown(next.dispose);
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(390, 844);
+      addTearDown(tester.view.reset);
+      await pumpPage(tester, session: session);
+      final c = ProviderScope.containerOf(
+        tester.element(find.byType(RecordPage)),
+      );
+      await saveRice(tester);
+      switch (modal) {
+        case 'detail':
+          await tester.enterText(find.byType(TextField).first, '鸡蛋');
+          await tester.pumpAndSettle();
+          await tester.tap(find.widgetWithText(ListTile, '鸡蛋'));
+        case 'history':
+          await saveRice(tester, meal: '晚餐');
+          await tester.tap(find.text('最近记录(2)'));
+        case 'delete':
+          await tester.tap(find.byIcon(Icons.delete_outline_rounded).first);
+        case 'edit':
+          await tester.tap(find.byIcon(Icons.edit_rounded).first);
+      }
+      await tester.pumpAndSettle();
+      final popup = modal == 'delete'
+          ? find.byType(AlertDialog)
+          : find.byType(BottomSheet);
+      expect(popup, findsOneWidget);
+      c.read(session.notifier).state = next;
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(popup, findsNothing);
+      expect(c.read(activeFoodPreviewProvider), isNull);
+      expect(find.text('撤销'), findsNothing);
+      await saveRice(tester, meal: '午餐');
+      expect(
+        (await next.entriesForDate(DateTime.now().toUtc())).single.mealType,
+        MealType.lunch,
+      );
+      await settleUi(tester);
+    });
+  }
+
+  testWidgets('撤销事务失败后重试不重复删除，显示实际餐次', (tester) async {
+    remote.mode = FakeRemoteMode.offline;
+    await pumpPage(tester);
+    await saveRice(tester);
+    final gate = Completer<void>();
+    (db.foodDao as _DelayedRecordFoodDao).nextRead = gate;
+    await tester.tap(find.text('撤销'));
+    await tester.pump();
+    await tester.tap(find.text('撤销'));
+    await tester.pump();
+    expect(
+      await repository.entriesForDate(DateTime.now().toUtc()),
+      hasLength(1),
+    );
+    gate.completeError(StateError('rollback'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('撤销失败'), findsOneWidget);
+    await tester.tap(find.text('撤销'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('已撤销 · 早餐 · 白米饭 · 12.5 克'), findsOneWidget);
+    expect(await repository.entriesForDate(DateTime.now().toUtc()), isEmpty);
+    await settleUi(tester);
+  });
+
+  testWidgets('离线再记恢复后遭拒绝立即清理撤销与沿用餐次', (tester) async {
+    remote.mode = FakeRemoteMode.offline;
+    await pumpPage(tester);
+    await saveRice(tester, again: true);
+    final row = (await repository.entriesForDate(
+      DateTime.now().toUtc(),
+    )).single;
+    remote.mode = FakeRemoteMode.reject;
+    await repository.retryPending();
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pumpAndSettle();
+    expect(repository.undoRemaining(row.localId), Duration.zero);
+    expect(find.text('撤销'), findsNothing);
+    expect(find.textContaining('未能通过服务器校验'), findsOneWidget);
+    await tester.enterText(find.byType(TextField).first, '鸡蛋');
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(ListTile, '鸡蛋'));
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<FoodDetailSheet>(find.byType(FoodDetailSheet)).initialMeal,
+      isNull,
+    );
+    await settleUi(tester);
+  });
+
+  testWidgets('删除事务失败保留原记录并明确提示，重试可删除', (tester) async {
+    remote.mode = FakeRemoteMode.offline;
+    await pumpPage(tester);
+    await saveRice(tester);
+    final gate = Completer<void>();
+    await tester.tap(find.byIcon(Icons.delete_outline_rounded).first);
+    await tester.pumpAndSettle();
+    (db.foodDao as _DelayedRecordFoodDao).nextRead = gate;
+    await tester.tap(find.widgetWithText(TextButton, '删除'));
+    await tester.pump();
+    gate.completeError(StateError('delete rollback'));
+    await tester.pumpAndSettle();
+    expect(find.text('删除失败，请重试'), findsOneWidget);
+    expect(
+      await repository.entriesForDate(DateTime.now().toUtc()),
+      hasLength(1),
+    );
+    await tester.tap(find.byIcon(Icons.delete_outline_rounded).first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(TextButton, '删除'));
+    await tester.pumpAndSettle();
+    expect(await repository.entriesForDate(DateTime.now().toUtc()), isEmpty);
+    await settleUi(tester);
+  });
 
   testWidgets('同名同量选择较早一笔撤销，保留晚餐及其撤销窗口', (tester) async {
     await pumpPage(tester);

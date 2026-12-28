@@ -35,7 +35,9 @@ import 'package:eatwise/features/record/presentation/food_detail_sheet.dart';
 import 'package:eatwise/features/record/presentation/light_record_section.dart';
 import 'package:eatwise/features/record/presentation/meal_type_chips.dart';
 import 'package:eatwise/features/record/presentation/portion_input.dart';
+import 'package:eatwise/features/record/presentation/record_operations.dart';
 import 'package:eatwise/features/record/presentation/record_providers.dart';
+import 'package:eatwise/features/record/presentation/record_session_guard.dart';
 import 'package:eatwise/features/record/presentation/record_strings.dart';
 import 'package:eatwise/features/record/presentation/today_meal_list.dart';
 import 'package:eatwise/features/record/recognition/presentation/frequent_flow.dart';
@@ -43,6 +45,9 @@ import 'package:eatwise/features/record/recognition/presentation/photo_flow.dart
 import 'package:eatwise/features/record/recognition/presentation/voice_flow.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+part 'record_controls.dart';
+part 'record_undo_sheet.dart';
 
 /// M3 记录页（PRD M3：五入口 + 双语搜索 + 份量编辑 + 乐观更新 +
 /// D-11 撤销吐司 + D-20「待同步 N 条」入口）。
@@ -52,30 +57,31 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 /// 扫码记（OFF 条码代理，未收录降级手动搜索/自定义食物）、
 /// 记运动（无 GMS 设备手动兜底，设备级纯本地，见 features/health）。
 /// 不注册路由，由主代理统一集成到 Tab 结构。
-class RecordPage extends ConsumerStatefulWidget {
+class RecordPage extends ConsumerWidget {
   const RecordPage({super.key});
-
   @override
-  ConsumerState<RecordPage> createState() => _RecordPageState();
+  Widget build(BuildContext context, WidgetRef ref) {
+    final owner = ref.watch(recordRepositoryProvider);
+    return _RecordSession(key: ObjectKey(owner));
+  }
 }
 
-typedef _Recent = ({
-  Food food,
-  String amount,
-  String id,
-  Timer timer,
-  int savedAt,
-  MealType meal,
-  int sequence,
-});
+// Account changes dispose the complete editor (including IME and write queue).
+// Viewport and keyboard changes keep the same State.
+class _RecordSession extends ConsumerStatefulWidget {
+  const _RecordSession({super.key});
+  @override
+  ConsumerState<_RecordSession> createState() => _RecordPageState();
+}
+
 typedef _Portion = ({String amount, MealType? meal});
 
-class _RecordPageState extends ConsumerState<RecordPage> {
+class _RecordPageState extends ConsumerState<_RecordSession> {
   final TextEditingController _searchController = TextEditingController();
   final TextEditingController _amountController = TextEditingController();
 
   // Search temporarily replaces the list. Never reuse a previous session's offset.
-  var _mealStorage = PageStorageBucket();
+  final _mealStorage = PageStorageBucket();
   final _controlsScroll = ScrollController(keepScrollOffset: false);
   final FocusNode _searchFocusNode = FocusNode();
 
@@ -89,31 +95,24 @@ class _RecordPageState extends ConsumerState<RecordPage> {
   /// 有效交互步数（≤3 步口径 §2.5：入口点击/选中食物/确认，不含曝光）。
   int _stepCount = 0;
 
-  final _recent = <_Recent>[];
+  final _saves = RecordSaveQueue();
+  late final RecordUndoHistory _history;
+  List<RecentEntry> get _recent => _history.value;
+  void _historyChanged() => setState(() {});
   // The last committed row follows viewport changes until the user takes over.
   String? _highlightEntry;
   Timer? _highlightTimer;
   final _drafts = <String, _Portion>{};
   MealType? _continueMeal;
   int _mealSession = 0;
-  int _sequence = 0;
-  final _undoOptions = ValueNotifier<List<_Recent>>([]);
   bool _pickerOpen = false;
-  final _undoing = <String>{};
-
   void _endContinuation() {
     _mealSession++;
     _continueMeal = null;
   }
 
-  void _refreshOptions() {
-    if (_pickerOpen) _undoOptions.value = _recent.reversed.toList();
-  }
-
   String? _revealEntry;
-  final _pending = <int>{};
-  Future<void>? _tail;
-  bool get _confirming => _pending.contains(_draftRevision);
+  bool get _confirming => _saves.contains(_draftRevision);
   bool _detailOpen = false;
   void _rememberDraft() {
     final current = ref.read(recordSelectedFoodProvider);
@@ -185,6 +184,7 @@ class _RecordPageState extends ConsumerState<RecordPage> {
       if (mounted) setState(() {});
     });
     _searchController.addListener(() {
+      if (!mounted) return;
       final value = _searchController.value;
       final composing =
           value.isComposingRangeValid && !value.composing.isCollapsed;
@@ -200,9 +200,12 @@ class _RecordPageState extends ConsumerState<RecordPage> {
     // T7 同步拒绝用户告警（v1.13.31）：服务端校验拒绝 → 本地记录被回滚
     // 删除，此前 _failures 流无监听=数据凭空消失无任何告知。批量节流：
     // 一次 syncNow 的成片回滚合并为一条 SnackBar（800ms 收集窗）。
-    _bindSyncFeedback(ref.read(recordRepositoryProvider));
+    final owner = ref.read(recordRepositoryProvider);
+    _history = RecordUndoHistory(owner)..addListener(_historyChanged);
+    _bindSyncFeedback(owner);
     // 记录流程起点（§3.3 record_flow_start：进入记录页即触发一次）。
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
       _flowId ??= _analytics.startRecordFlow();
       // 进入记录页：拉取「我的贡献」审核状态（不依赖推送），随后 drain
       // 待提示驳回通知（同步在途/历史积压两条路径都覆盖）。
@@ -243,7 +246,12 @@ class _RecordPageState extends ConsumerState<RecordPage> {
         uploaded: true,
       );
     });
-    _syncFailureSub = repo.failures.listen((_) {
+    _syncFailureSub = repo.failures.listen((failure) {
+      if (!mounted || !identical(repo, ref.read(recordRepositoryProvider))) {
+        return;
+      }
+      if (_recent.firstOrNull?.id == failure.localId) _endContinuation();
+      _removeRecent(failure.localId);
       _syncFailureCount++;
       _syncFailureTimer?.cancel();
       _syncFailureTimer = Timer(
@@ -265,6 +273,7 @@ class _RecordPageState extends ConsumerState<RecordPage> {
   /// 驳回一次性提示：取走待提示队列逐条 snackbar（自定义食物驳回=「记录
   /// 已移除」，纠错驳回=「建议未采纳，数据不变」），取走即清空不重复打扰。
   Future<void> _drainRejectedNotices() async {
+    if (!mounted) return;
     final notices = await ref
         .read(contributionStatusStoreProvider)
         .drainNotices();
@@ -308,10 +317,7 @@ class _RecordPageState extends ConsumerState<RecordPage> {
     _syncFailureTimer?.cancel();
     unawaited(_syncFailureSub?.cancel());
     unawaited(_recoverySub?.cancel());
-    for (final item in _recent) {
-      item.timer.cancel();
-    }
-    _undoOptions.dispose();
+    _history.dispose();
     _searchController.dispose();
     _amountController.dispose();
     _controlsScroll.dispose();
@@ -347,9 +353,10 @@ class _RecordPageState extends ConsumerState<RecordPage> {
         context: context,
         food: food,
         initialAmount: current.amount,
+        owner: repo,
         initialMeal: cached?.meal ?? _continueMeal,
         onAmountChanged: (amount) {
-          if (active() && preview.state == current) {
+          if (active() && preview.mounted && preview.state == current) {
             current = (food: food, amount: amount);
             preview.state = current;
           }
@@ -365,19 +372,17 @@ class _RecordPageState extends ConsumerState<RecordPage> {
     } finally {
       _detailOpen = false;
       if (!submitted && active()) _endContinuation();
-      if (mounted && preview.state == current) preview.state = null;
+      if (active() && preview.mounted && preview.state == current) {
+        preview.state = null;
+      }
     }
   }
 
   void _setManualDraft(Food food, String amount, MealType? meal) {
     // Opening a new editor is a new intent even for an identical food/portion.
     _draftRevision++;
-    ref.read(recordSelectedFoodProvider.notifier).state = food;
-    ref.read(recordAmountTextProvider.notifier).state = amount;
+    setRecordDraft(ref, food, EntrySource.manual, amount: amount, meal: meal);
     if (_amountController.text != amount) _amountController.text = amount;
-    ref.read(recordMealTypeProvider.notifier).state = meal;
-    ref.read(recordLowConfidenceProvider.notifier).state = false;
-    ref.read(recordEntrySourceProvider.notifier).state = EntrySource.manual;
   }
 
   void _selectFood(Food food) {
@@ -412,24 +417,18 @@ class _RecordPageState extends ConsumerState<RecordPage> {
   /// 一键确认：乐观更新入账（UI 立即经流展示）+「已记录·撤销」吐司（D-11）。
   Future<void> _confirm({bool again = false}) async {
     final revision = _draftRevision;
-    if (!_pending.add(revision)) return;
+    if (_saves.contains(revision)) return;
     setState(() => _failedDraftRevision = null);
-    final task = _doConfirm(_tail, again);
-    _tail = task;
     try {
-      await task;
+      await _saves.submit(revision, (previous) => _doConfirm(previous, again));
     } finally {
-      if (identical(_tail, task)) _tail = null;
-      _pending.remove(revision);
       if (mounted) setState(() {});
     }
   }
 
-  void _dismissUndo(_Recent item) {
-    item.timer.cancel();
-    if (!mounted) return;
-    setState(() => _recent.removeWhere((row) => row.id == item.id));
-    _refreshOptions();
+  void _removeRecent(String id) {
+    _history.remove(id);
+    if (_revealEntry == id) _stopFollowing();
   }
 
   int? _failedDraftRevision;
@@ -485,7 +484,11 @@ class _RecordPageState extends ConsumerState<RecordPage> {
       // Freeze everything before waiting. An earlier rejected write does not
       // invalidate the following confirmed draft.
       if (previous != null) await previous;
-      if (repo.isDisposed || store.sessionEpoch != epoch) return;
+      if (repo.isDisposed ||
+          store.sessionEpoch != epoch ||
+          (mounted && !identical(repo, ref.read(recordRepositoryProvider)))) {
+        return;
+      }
       entry = await repo.addEntry(draft);
     } on Object {
       if (mounted && active()) {
@@ -562,10 +565,7 @@ class _RecordPageState extends ConsumerState<RecordPage> {
     if (current) {
       if (!again && _mealSession == session) _endContinuation();
       _drafts.remove(food.id);
-      ref.read(recordSelectedFoodProvider.notifier).state = null;
-      ref.read(recordEntrySourceProvider.notifier).state = EntrySource.manual;
-      ref.read(recordLowConfidenceProvider.notifier).state = false;
-      ref.read(recordMealTypeProvider.notifier).state = null;
+      clearRecordDraft(ref);
     }
     final unchangedSearch = _searchRevision == confirmedSearchRevision;
     if (!again && current && unchangedSearch) {
@@ -573,23 +573,8 @@ class _RecordPageState extends ConsumerState<RecordPage> {
       _searchController.clear();
     }
     if (previous == null) messenger.hideCurrentSnackBar();
-    final _Recent item = (
-      food: food,
-      amount: formatEntryGrams(entry.amountG),
-      id: entry.localId,
-      savedAt: DateTime.now().millisecondsSinceEpoch,
-      sequence: ++_sequence,
-      meal: meal,
-      timer: Timer(repo.undoRemaining(entry.localId), () {
-        final i = _recent.indexWhere((row) => row.id == entry.localId);
-        if (i >= 0) _dismissUndo(_recent[i]);
-      }),
-    );
-    setState(() {
-      if (current && unchangedSearch) _followSavedRow(entry.localId);
-      _recent.add(item);
-    });
-    _refreshOptions();
+    if (current && unchangedSearch) _followSavedRow(entry.localId);
+    _history.add(entry, food, meal);
   }
 
   void _stopFollowing() {
@@ -611,23 +596,11 @@ class _RecordPageState extends ConsumerState<RecordPage> {
     if (!mounted || !identical(owner, ref.read(recordRepositoryProvider))) {
       return;
     }
-    final index = _recent.indexWhere((item) => item.id == id);
-    if (index >= 0) {
-      final item = _recent[index];
-      if (grams == null) {
-        _dismissUndo(item);
-      } else {
-        _recent[index] = (
-          id: id,
-          amount: formatEntryGrams(grams),
-          food: item.food,
-          timer: item.timer,
-          savedAt: item.savedAt,
-          sequence: item.sequence,
-          meal: saved!.mealType ?? item.meal,
-        );
-        _refreshOptions();
-      }
+    if (saved == null) {
+      if (_recent.firstOrNull?.id == id) _endContinuation();
+      _history.remove(id);
+    } else {
+      _history.edit(saved);
     }
     if (grams != null) {
       _followSavedRow(id);
@@ -646,146 +619,6 @@ class _RecordPageState extends ConsumerState<RecordPage> {
         '${labels.edited} · ${MealTypeChips.labelOf(Translations.of(context), meal)}',
       );
     }
-  }
-
-  String _label(_Recent item) {
-    final t = Translations.of(context);
-    final name = displayFoodName(
-      t,
-      item.food,
-      isEn: LocaleSettings.currentLocale == AppLocale.en,
-    );
-    return '$name · ${item.amount} ${t.record.nutrition.gramUnit}';
-  }
-
-  Future<void> _pickUndo() async {
-    if (_pickerOpen || _recent.isEmpty) return;
-    final owner = ref.read(recordRepositoryProvider);
-    for (final item in _recent.toList()) {
-      if (owner.undoRemaining(item.id) == Duration.zero) _dismissUndo(item);
-    }
-    if (_recent.isEmpty) {
-      _showFeedback(Translations.of(context).record.page.undoExpired);
-      return;
-    }
-    _pickerOpen = true;
-    _searchFocusNode.unfocus();
-    _refreshOptions();
-    try {
-      final selected = await showModalBottomSheet<_Recent>(
-        context: context,
-        useSafeArea: true,
-        useRootNavigator: true,
-        builder: (ctx) => ValueListenableBuilder<List<_Recent>>(
-          valueListenable: _undoOptions,
-          builder: (ctx, options, _) {
-            final route = ModalRoute.of(ctx);
-            if (options.isEmpty) {
-              WidgetsBinding.instance.addPostFrameCallback((_) {
-                if (mounted &&
-                    ctx.mounted &&
-                    route?.isCurrent == true &&
-                    _undoOptions.value.isEmpty) {
-                  Navigator.pop(ctx);
-                }
-              });
-              return const SizedBox.shrink();
-            }
-            final t = Translations.of(ctx);
-            return SafeArea(
-              top: false,
-              child: ListView(
-                shrinkWrap: true,
-                children: [
-                  ListTile(
-                    title: Text(t.record.page.recent),
-                    trailing: const CloseButton(),
-                  ),
-                  for (final item in options)
-                    ListTile(
-                      key: ValueKey(item.id),
-                      title: Text(_label(item)),
-                      subtitle: Text(
-                        '${MealTypeChips.labelOf(t, item.meal)} · ${DateTime.fromMillisecondsSinceEpoch(item.savedAt).toIso8601String().substring(11, 19)} · #${item.sequence}',
-                      ),
-                      trailing: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            RecordStrings.of(ctx).toastUndo,
-                            style: TextStyle(
-                              color: Theme.of(
-                                ctx,
-                              ).extension<AppColors>()!.actionPrimary,
-                            ),
-                          ),
-                          _UndoTime(repository: owner, id: item.id),
-                        ],
-                      ),
-                      onTap: () {
-                        if (route?.isCurrent == true) Navigator.pop(ctx, item);
-                      },
-                    ),
-                ],
-              ),
-            );
-          },
-        ),
-      );
-      if (mounted &&
-          selected != null &&
-          identical(owner, ref.read(recordRepositoryProvider))) {
-        await _undo(selected);
-      }
-    } finally {
-      _pickerOpen = false;
-      if (mounted) _undoOptions.value = [];
-    }
-  }
-
-  Future<void> _undo(_Recent item) async {
-    final repo = ref.read(recordRepositoryProvider);
-    final s = RecordStrings.of(context);
-    final localId = item.id;
-    if (!_undoing.add(localId)) return;
-    final labels = Translations.of(context).record.page;
-    if (!_recent.contains(item) ||
-        repo.undoRemaining(localId) == Duration.zero) {
-      _undoing.remove(localId);
-      if (_recent.contains(item)) _dismissUndo(item);
-      _showFeedback(labels.undoExpired);
-      return;
-    }
-    var ok = false;
-    try {
-      ok = await repo.undo(localId);
-    } on Object {
-      ok = false;
-    } finally {
-      _undoing.remove(localId);
-    }
-    if (!mounted || !identical(repo, ref.read(recordRepositoryProvider))) {
-      return;
-    }
-    if (!ok) {
-      final expired = repo.undoRemaining(localId) == Duration.zero;
-      if (expired) _dismissUndo(item);
-      _showFeedback(expired ? labels.undoExpired : labels.undoFailed);
-      return;
-    }
-    if (_recent.lastOrNull?.id == localId) _endContinuation();
-    _dismissUndo(item);
-    if (_revealEntry == localId) _stopFollowing();
-    // 撤销埋点（§3.3 record_undo_click；ID 哈希仅用于事件配对 §1.6-4）。
-    _analytics.track(
-      'record_undo_click',
-      properties: <String, Object?>{
-        'record_id_hash': anonymizedContentId(localId),
-        'after_ms': DateTime.now().millisecondsSinceEpoch - item.savedAt,
-      },
-    );
-    final meal = MealTypeChips.labelOf(Translations.of(context), item.meal);
-    _showFeedback('${s.toastUndone} · $meal · ${_label(item)}');
   }
 
   bool _manualSyncBusy = false;
@@ -881,28 +714,6 @@ class _RecordPageState extends ConsumerState<RecordPage> {
   @override
   Widget build(BuildContext context) {
     ref.listen(localDayProvider, (_, next) => _endContinuation());
-    ref.listen(recordRepositoryProvider, (_, next) {
-      _feedbackTimer?.cancel();
-      _feedback = null;
-      _manualSyncBusy = false;
-      _bindSyncFeedback(next);
-      for (final item in _recent) {
-        item.timer.cancel();
-      }
-      _recent.clear();
-      _sequence = 0;
-      if (_pickerOpen) {
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (mounted) _refreshOptions();
-        });
-      }
-      _mealStorage = PageStorageBucket();
-      _stopFollowing();
-      _drafts.clear();
-      _endContinuation();
-      _draftRevision++;
-      ref.read(detailPreviewProvider.notifier).state = null;
-    });
     ref.listen<Food?>(recordSelectedFoodProvider, (previous, next) {
       _draftRevision++;
     });
@@ -1023,11 +834,11 @@ class _RecordPageState extends ConsumerState<RecordPage> {
                 allowed &&
                 pendingCount > 0 &&
                 _feedback != null;
-            final latest = _recent.lastOrNull;
+            final latest = _recent.firstOrNull;
             final multiple = _recent.length > 1;
             // Expiry can change the action between pointer down and up. Replace
             // the recognizer when either the action or its target changes.
-            Widget undoAction(_Recent item, {bool compact = false}) {
+            Widget undoAction(RecentEntry item, {bool compact = false}) {
               final key = ValueKey((multiple, item.id));
               final label = multiple
                   ? t.record.page.recentCount(count: _recent.length)
@@ -1357,7 +1168,8 @@ class _RecordPageState extends ConsumerState<RecordPage> {
                                     undoAction(latest),
                                     CloseButton(
                                       key: ValueKey(latest.id),
-                                      onPressed: () => _dismissUndo(latest),
+                                      onPressed: () =>
+                                          _history.remove(latest.id),
                                     ),
                                   ],
                                 ),
@@ -1620,6 +1432,19 @@ class _RecordPageState extends ConsumerState<RecordPage> {
                                             key: PageStorageKey(
                                               todayEntries.first.localDate,
                                             ),
+                                            onDeleteFailed: () {
+                                              if (mounted &&
+                                                  identical(
+                                                    owner,
+                                                    ref.read(
+                                                      recordRepositoryProvider,
+                                                    ),
+                                                  )) {
+                                                _showFeedback(
+                                                  t.record.today.deleteFailed,
+                                                );
+                                              }
+                                            },
                                             onChanged: (id, saved) =>
                                                 _entryChanged(owner, id, saved),
                                             entries: todayEntries,
@@ -1839,27 +1664,7 @@ class _RecordPageState extends ConsumerState<RecordPage> {
                                 onClose: () {
                                   _drafts.remove(selected.id);
                                   _endContinuation();
-                                  ref
-                                          .read(
-                                            recordSelectedFoodProvider.notifier,
-                                          )
-                                          .state =
-                                      null;
-                                  ref
-                                      .read(recordEntrySourceProvider.notifier)
-                                      .state = EntrySource
-                                      .manual;
-                                  ref
-                                          .read(
-                                            recordLowConfidenceProvider
-                                                .notifier,
-                                          )
-                                          .state =
-                                      false;
-                                  ref
-                                          .read(recordMealTypeProvider.notifier)
-                                          .state =
-                                      null;
+                                  clearRecordDraft(ref);
                                 },
                                 shadows: shadows,
                               ),
@@ -1942,530 +1747,4 @@ class _RecordPageState extends ConsumerState<RecordPage> {
     EntrySource.manual => 'manual',
     EntrySource.barcode => 'barcode',
   };
-}
-
-class _UndoTime extends StatefulWidget {
-  const _UndoTime({required this.repository, required this.id});
-  final RecordRepository repository;
-  final String id;
-
-  @override
-  State<_UndoTime> createState() => _UndoTimeState();
-}
-
-class _UndoTimeState extends State<_UndoTime> {
-  Timer? _tick;
-  int _seconds = 0;
-
-  @override
-  void initState() {
-    super.initState();
-    _refresh();
-  }
-
-  // Read the original deadline. Reopening or rotating never extends the window.
-  void _refresh() {
-    final left = widget.repository.undoRemaining(widget.id);
-    _seconds = (left.inMicroseconds / Duration.microsecondsPerSecond).ceil();
-    if (_seconds > 0) {
-      _tick = Timer(
-        left - Duration(seconds: _seconds - 1),
-        () => setState(_refresh),
-      );
-    }
-  }
-
-  @override
-  void dispose() {
-    _tick?.cancel();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => Text(
-    Translations.of(context).record.page.undoTime(seconds: _seconds),
-    style: Theme.of(context).extension<AppTextStyles>()!.textXs,
-  );
-}
-
-/// Keep actions readable instead of squeezing five translated labels into one row.
-class _EntryActions extends StatelessWidget {
-  const _EntryActions({required this.children, required this.compact});
-  final bool compact;
-  final List<_EntryCard> children;
-
-  @override
-  Widget build(BuildContext context) {
-    final scale = (MediaQuery.textScalerOf(context).scale(14) / 14).clamp(
-      1.0,
-      1.5,
-    );
-    final minWidth =
-        (LocaleSettings.currentLocale == AppLocale.en ? 74 : 56) * scale;
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        if (compact) {
-          final width = constraints.maxWidth / children.length;
-          final withLabels =
-              width >=
-                  (LocaleSettings.currentLocale == AppLocale.en ? 58 : 48) *
-                      scale &&
-              MediaQuery.sizeOf(context).height >= 340;
-          return Wrap(
-            alignment: WrapAlignment.spaceEvenly,
-            children: [
-              for (final item in children)
-                IconButton(
-                  tooltip: item.label,
-                  padding: withLabels
-                      ? const EdgeInsets.symmetric(horizontal: 2, vertical: 6)
-                      : null,
-                  icon: withLabels
-                      ? SizedBox(
-                          width: width.floorToDouble() - 4,
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(item.icon, size: 20),
-                              Text(
-                                item.label,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: Theme.of(
-                                  context,
-                                ).extension<AppTextStyles>()!.textXs,
-                              ),
-                            ],
-                          ),
-                        )
-                      : Icon(item.icon),
-                  onPressed: item.onTap,
-                  color: Theme.of(
-                    context,
-                  ).extension<AppColors>()!.actionPrimary,
-                  constraints: const BoxConstraints(
-                    minWidth: 48,
-                    minHeight: 48,
-                  ),
-                ),
-            ],
-          );
-        }
-        final capacity = ((constraints.maxWidth + 8) / (minWidth + 8))
-            .floor()
-            .clamp(2, children.length);
-        final columns = capacity == 4 ? 3 : capacity;
-        // Keep all secondary entry methods reachable at large text sizes while
-        // reserving space for search, the draft and its primary confirmation.
-        return ConstrainedBox(
-          constraints: BoxConstraints(
-            maxHeight: MediaQuery.sizeOf(context).height * 0.35,
-          ),
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                for (
-                  var start = 0;
-                  start < children.length;
-                  start += columns
-                ) ...[
-                  if (start > 0) const SizedBox(height: AppSpacing.s2),
-                  IntrinsicHeight(
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        for (
-                          var offset = 0;
-                          offset < columns && start + offset < children.length;
-                          offset++
-                        ) ...[
-                          if (offset > 0) const SizedBox(width: AppSpacing.s2),
-                          children[start + offset],
-                        ],
-                      ],
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          ),
-        );
-      },
-    );
-  }
-}
-
-/// 三入口占位卡片（≥44px 触控区，M8 基线）。
-///
-/// [highlighted]（薄荷走查 P2）：拍照记主入口专用——主色描边 + 浅主色
-/// 底 + 主色文字，与其余三格区分但同构（尺寸/圆角/阴影不变）。
-class _EntryCard extends StatelessWidget {
-  const _EntryCard({
-    required this.icon,
-    required this.label,
-    required this.onTap,
-    this.highlighted = false,
-  });
-
-  final IconData icon;
-  final String label;
-  final VoidCallback onTap;
-  final bool highlighted;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).extension<AppColors>()!;
-    final textStyles = Theme.of(context).extension<AppTextStyles>()!;
-    final radii = Theme.of(context).extension<AppRadii>()!;
-    final shadows = Theme.of(context).extension<AppShadows>()!;
-    return Expanded(
-      child: Semantics(
-        button: true,
-        label: label,
-        child: Material(
-          color: highlighted
-              ? colors.brandPrimary.withValues(alpha: 0.08)
-              : colors.bgSecondary,
-          borderRadius: radii.rLg,
-          child: InkWell(
-            borderRadius: radii.rLg,
-            onTap: onTap,
-            child: Container(
-              constraints: const BoxConstraints(minHeight: 64),
-              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
-              decoration: AppSurfaces.card(colors, shadows, onMaterial: true)
-                  .copyWith(
-                    border: highlighted
-                        ? Border.all(color: colors.brandPrimary, width: 1.5)
-                        : null,
-                  ),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: <Widget>[
-                  Icon(icon, color: colors.brandPrimary),
-                  const SizedBox(height: AppSpacing.s1),
-                  Text(
-                    label,
-                    textAlign: TextAlign.center,
-                    style: highlighted
-                        ? textStyles.textSm.copyWith(
-                            color: colors.actionPrimary,
-                            fontWeight: FontWeight.w600,
-                          )
-                        : textStyles.textSm,
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// 可编辑结果卡：食物名 + 份量编辑 + 营养实时重算 + 确认按钮。
-class _SelectedFoodCard extends ConsumerWidget {
-  const _SelectedFoodCard({
-    required this.compact,
-    required this.tight,
-    required this.wide,
-    required this.onAgain,
-    required this.food,
-    required this.isEn,
-    required this.amountController,
-    required this.onConfirm,
-    required this.busy,
-    required this.saveFailed,
-    required this.onClose,
-    required this.shadows,
-  });
-
-  final bool compact;
-  final bool tight;
-  final bool wide;
-  final VoidCallback onAgain;
-  final Food food;
-  final bool isEn;
-  final TextEditingController amountController;
-  final VoidCallback onConfirm;
-  final bool busy;
-  final bool saveFailed;
-  final VoidCallback onClose;
-  final AppShadows shadows;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final t = Translations.of(context);
-    final s = RecordStrings.of(context);
-    final colors = Theme.of(context).extension<AppColors>()!;
-    final textStyles = Theme.of(context).extension<AppTextStyles>()!;
-    final radii = Theme.of(context).extension<AppRadii>()!;
-    final nutrition = ref.watch(recordDraftNutritionProvider);
-    final lowConfidence = ref.watch(recordLowConfidenceProvider);
-    // 份量必填引导（走查「选中后不知道下一步干嘛」）：空/非法份量 →
-    // 确认禁用 + 行内提示，替代「按钮看似可点、点了才弹错误吐司」。
-    final amountText = ref.watch(recordAmountTextProvider);
-    final parsedAmount = parseFoodAmount(amountText);
-    final amountValid = parsedAmount != null && parsedAmount > 0;
-
-    // On tablets the floating number pad often sits above its anchor and
-    // reports no bottom inset. Keep the food and meal below that anchor.
-    final header = Row(
-      children: <Widget>[
-        Expanded(
-          child: Text(
-            displayFoodName(t, food, isEn: isEn),
-            style: textStyles.textLg,
-          ),
-        ),
-        IconButton(
-          icon: const Icon(Icons.close),
-          onPressed: onClose,
-          tooltip: s.cancelAction,
-        ),
-      ],
-    );
-    return Container(
-      margin: EdgeInsets.all(
-        tight
-            ? 0
-            : compact
-            ? 8
-            : 16,
-      ),
-      padding: EdgeInsets.all(
-        tight
-            ? 4
-            : compact
-            ? 10
-            : 16,
-      ),
-      decoration: BoxDecoration(
-        color: colors.bgSecondary,
-        borderRadius: radii.rLg,
-        boxShadow: shadows.shadowMd,
-      ),
-      child: Flex(
-        direction: tight ? Axis.horizontal : Axis.vertical,
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: tight
-            ? CrossAxisAlignment.center
-            : CrossAxisAlignment.start,
-        children: <Widget>[
-          // 内容区超高（小屏/大字体/键盘）内部滚动；确认按钮固定在滚动区外
-          // 常驻卡底——v1.13.9 封顶内滚后按钮仍可能随内容滚出（真机走查）。
-          Flexible(
-            child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  // 低置信度标「请确认」（PRD M3：不直接入账高风险结果）。
-                  if (lowConfidence && !tight)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: AppSpacing.s2),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: AppSpacing.s2,
-                          vertical: AppSpacing.s1,
-                        ),
-                        decoration: BoxDecoration(
-                          color: colors.brandAccent.withValues(alpha: 0.14),
-                          borderRadius: radii.rSm,
-                        ),
-                        child: Text(
-                          s.cardPleaseConfirm,
-                          style: textStyles.textXs.copyWith(
-                            color: colors.textPrimary,
-                          ),
-                        ),
-                      ),
-                    ),
-                  if (!tight && !wide) header,
-                  const SizedBox(height: AppSpacing.s2),
-                  TextField(
-                    key: const ValueKey('portion-editor'),
-                    controller: amountController,
-                    keyboardType: const TextInputType.numberWithOptions(
-                      decimal: true,
-                    ),
-                    style: textStyles.textBase,
-                    decoration: portionInputDecoration(
-                      t: t,
-                      colors: colors,
-                      radii: radii,
-                      dense: tight || compact,
-                      invalidColor: !amountValid && amountText.isNotEmpty
-                          ? Theme.of(context).colorScheme.error
-                          : null,
-                      helperText: amountValid || tight
-                          ? null
-                          : portionHint(context, amountText),
-                      // 卡片底色 bgSecondary：输入框回填 bgPrimary 保持分层。
-                      fillColor: colors.bgPrimary,
-                    ),
-                    onChanged: (value) =>
-                        ref.read(recordAmountTextProvider.notifier).state =
-                            value,
-                  ),
-                  const SizedBox(height: AppSpacing.s2),
-                  if (wide) header,
-                  if (!tight) const MealTypeChips(),
-                  const SizedBox(height: AppSpacing.s2),
-                  // 份量修改 → 营养换算实时更新（US-3.1）。
-                  if (!tight && nutrition != null)
-                    Wrap(
-                      spacing: AppSpacing.s2,
-                      runSpacing: AppSpacing.s1,
-                      children: <Widget>[
-                        _NutritionChip(
-                          label: s.nutritionKcal,
-                          value:
-                              '${formatEntryKcal(nutrition.kcal)} ${s.kcalUnit}',
-                        ),
-                        _NutritionChip(
-                          label: s.nutritionProtein,
-                          value:
-                              '${nutrition.proteinG.toStringAsFixed(1)} '
-                              '${s.gramUnit}',
-                        ),
-                        _NutritionChip(
-                          label: s.nutritionCarb,
-                          value:
-                              '${nutrition.carbG.toStringAsFixed(1)} '
-                              '${s.gramUnit}',
-                        ),
-                        _NutritionChip(
-                          label: s.nutritionFat,
-                          value:
-                              '${nutrition.fatG.toStringAsFixed(1)} '
-                              '${s.gramUnit}',
-                        ),
-                      ],
-                    ),
-                  const SizedBox(height: AppSpacing.s2),
-
-                  if (saveFailed)
-                    Semantics(
-                      liveRegion: true,
-                      child: Text(
-                        Translations.of(context).record.page.saveFailed,
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          ),
-          SizedBox(height: AppSpacing.s3, width: tight ? 8 : null),
-          Flexible(
-            flex: tight ? 1 : 0,
-            child: SingleChildScrollView(
-              primary: false,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (tight)
-                    Row(
-                      children: [
-                        Expanded(
-                          child: !amountValid && amountText.isNotEmpty
-                              ? PortionRangeHint(amountText)
-                              : Text(
-                                  displayFoodName(t, food, isEn: isEn),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                        ),
-                        if (nutrition != null)
-                          Flexible(
-                            child: FittedBox(
-                              fit: BoxFit.scaleDown,
-                              child: Text(
-                                '${formatEntryKcal(nutrition.kcal)} ${s.kcalUnit}',
-                              ),
-                            ),
-                          ),
-                        MealMenu(
-                          value:
-                              ref.watch(recordMealTypeProvider) ??
-                              suggestMealType(DateTime.now().hour),
-                          onChanged: busy
-                              ? null
-                              : (meal) =>
-                                    ref
-                                            .read(
-                                              recordMealTypeProvider.notifier,
-                                            )
-                                            .state =
-                                        meal,
-                        ),
-                        IconButton(
-                          onPressed: () => FocusScope.of(context).unfocus(),
-                          tooltip: MaterialLocalizations.of(
-                            context,
-                          ).closeButtonTooltip,
-                          icon: const Icon(Icons.keyboard_hide_outlined),
-                        ),
-                      ],
-                    ),
-                  PortionActions(
-                    compact: tight,
-                    onAnother: amountValid && !busy ? onAgain : null,
-                    confirm: amountValid
-                        ? BusyFilledButton(
-                            label: s.confirm,
-                            busyLabel: Translations.of(
-                              context,
-                            ).record.page.saving,
-                            busy: busy,
-                            onPressed: onConfirm,
-                          )
-                        : FilledButton(
-                            onPressed: null,
-                            style: FilledButton.styleFrom(
-                              minimumSize: const Size.fromHeight(
-                                AppSpacing.s12,
-                              ),
-                            ),
-                            child: Text(s.confirm, style: textStyles.textBase),
-                          ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _NutritionChip extends StatelessWidget {
-  const _NutritionChip({required this.label, required this.value});
-
-  final String label;
-  final String value;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).extension<AppColors>()!;
-    final textStyles = Theme.of(context).extension<AppTextStyles>()!;
-    final radii = Theme.of(context).extension<AppRadii>()!;
-    return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.s2,
-        vertical: AppSpacing.s1,
-      ),
-      decoration: BoxDecoration(
-        color: colors.bgPrimary,
-        borderRadius: radii.rSm,
-      ),
-      child: Text(
-        '$label $value',
-        style: textStyles.textXs.copyWith(color: colors.textSecondary),
-      ),
-    );
-  }
 }

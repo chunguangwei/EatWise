@@ -90,18 +90,22 @@ final photoMealEntryWriterProvider = Provider<RecordEntryWriter>((ref) {
   return ref.watch(recordRepositoryProvider).addEntry;
 });
 
-/// 搜索关键词（食物搜索输入框）。
-final recordComposingProvider = StateProvider<bool>((ref) => false);
+/// Editor state follows the repository lifetime, even if the tab isn't mounted.
+/// Rebuilding a repository invalidates all inputs, including same-UID relogin.
+StateProvider<T> _editorField<T>(T initial) => StateProvider<T>((ref) {
+  ref.watch(recordRepositoryProvider);
+  return initial;
+});
 
-final StateProvider<String> recordSearchQueryProvider = StateProvider<String>(
-  (ref) => '',
-);
+/// 搜索关键词（食物搜索输入框）。
+final recordComposingProvider = _editorField<bool>(false);
+
+final recordSearchQueryProvider = _editorField<String>('');
 
 /// 搜索框预填/对焦请求（拍照识别降级对话框的「手动搜索」出口）：
 /// 非 null 即请求——非空串预填进搜索框并同步 [recordSearchQueryProvider]，
 /// 空串仅对焦；消费方（RecordPage）处理完须复位 null。
-final StateProvider<String?> recordSearchPrefillProvider =
-    StateProvider<String?>((ref) => null);
+final recordSearchPrefillProvider = _editorField<String?>(null);
 
 /// 食物搜索（D-16）：本地优先 + 远端 K1 补充（远端结果合入本地缓存）；
 /// dio 不可用/远端失败时静默降级为纯本地 drift 双语搜索。
@@ -161,6 +165,8 @@ final StreamProvider<List<Food>> recordFoodSearchProvider =
         runQuery(ref.read(recordSearchQueryProvider));
       });
       ref.listen(recordRepositoryProvider, (previous, next) {
+        // Stale-while-revalidate is only safe inside one account.
+        controller.add(const []);
         runQuery(ref.read(recordSearchQueryProvider));
       });
       ref.onDispose(() {
@@ -219,18 +225,14 @@ final Provider<DailyNutritionCacheRepair> dailyNutritionCacheRepairProvider =
     });
 
 /// 当前选中的食物（确认前可修改份量）。
-final StateProvider<Food?> recordSelectedFoodProvider = StateProvider<Food?>(
-  (ref) => null,
-);
+final recordSelectedFoodProvider = _editorField<Food?>(null);
 
 /// 份量输入（克，字符串原样持有以便编辑中校验）。
-final StateProvider<String> recordAmountTextProvider = StateProvider<String>(
-  (ref) => '100',
-);
+final recordAmountTextProvider = _editorField<String>('100');
 
 /// The visible detail sheet takes precedence over the background editor.
 typedef FoodPreview = ({Food food, String amount});
-final detailPreviewProvider = StateProvider<FoodPreview?>((ref) => null);
+final detailPreviewProvider = _editorField<FoodPreview?>(null);
 final activeFoodPreviewProvider = Provider<FoodPreview?>((ref) {
   final detail = ref.watch(detailPreviewProvider);
   if (detail != null) return detail;
@@ -264,8 +266,7 @@ final StreamProvider<int> recordPendingCountProvider = StreamProvider<int>((
 
 /// 本次入账选择的餐次（薄荷走查优化点 2；null = 未手动选择，
 /// 确认时按当前时间智能预判，入账/关闭结果卡后复位）。
-final StateProvider<MealType?> recordMealTypeProvider =
-    StateProvider<MealType?>((ref) => null);
+final recordMealTypeProvider = _editorField<MealType?>(null);
 
 /// 今日有效记录流（优化点 2：记录页「今日记录」餐次分组列表数据源）。
 final StreamProvider<List<FoodEntry>> todayEntriesProvider =
@@ -283,7 +284,8 @@ final StreamProvider<List<FoodEntry>> todayEntriesProvider =
 /// 记录条目食物查询（今日记录列表行展示食物名用；按 foodId 缓存）。
 final FutureProviderFamily<Food?, String> entryFoodProvider =
     FutureProvider.family<Food?, String>((ref, foodId) {
-      return ref.watch(recordRepositoryProvider).db.foodDao.getById(foodId);
+      final repo = ref.watch(recordRepositoryProvider);
+      return repo.db.foodDao.getById(foodId, ownerUserId: repo.userId);
     });
 
 /// 今日聚合缓存流（本地预估，§2.6；角标注明「待云端校准」）。
@@ -298,13 +300,34 @@ final StreamProvider<DailyNutritionCache?> recordTodayNutritionProvider =
 
 /// 本次入账的录入方式（四入口各自写入；手动搜索为默认；扫码记见
 /// features/record/barcode/）。
-final StateProvider<EntrySource> recordEntrySourceProvider =
-    StateProvider<EntrySource>((ref) => EntrySource.manual);
+final recordEntrySourceProvider = _editorField<EntrySource>(EntrySource.manual);
+
+/// All single-food entry points reset the same fields. Only manual drafts
+/// explicitly restored by the editor can inherit a previous portion or meal.
+void setRecordDraft(
+  WidgetRef ref,
+  Food food,
+  EntrySource source, {
+  String amount = '',
+  MealType? meal,
+}) {
+  ref.read(recordSelectedFoodProvider.notifier).state = food;
+  ref.read(recordAmountTextProvider.notifier).state = amount;
+  ref.read(recordMealTypeProvider.notifier).state = meal;
+  ref.read(recordLowConfidenceProvider.notifier).state = false;
+  ref.read(recordEntrySourceProvider.notifier).state = source;
+}
+
+void clearRecordDraft(WidgetRef ref) {
+  ref.read(recordSelectedFoodProvider.notifier).state = null;
+  ref.read(recordAmountTextProvider.notifier).state = '';
+  ref.read(recordMealTypeProvider.notifier).state = null;
+  ref.read(recordLowConfidenceProvider.notifier).state = false;
+  ref.read(recordEntrySourceProvider.notifier).state = EntrySource.manual;
+}
 
 /// 结果卡是否标「请确认」（拍照低置信度，PRD M3 异常与边界）。
-final StateProvider<bool> recordLowConfidenceProvider = StateProvider<bool>(
-  (ref) => false,
-);
+final recordLowConfidenceProvider = _editorField<bool>(false);
 
 /// 拍照/相册取图（生产 ImagePicker；测试 override 为 fake）。
 final Provider<PhotoPickerGateway> photoPickerGatewayProvider =
@@ -492,11 +515,12 @@ final Provider<FrequentFoodsQuery> frequentFoodsQueryProvider =
     });
 
 /// 常吃 Top N（PRD M3 常吃复用）。
-final FutureProvider<List<Food>> recordFrequentFoodsProvider =
-    FutureProvider<List<Food>>((ref) {
-      final repo = ref.watch(recordRepositoryProvider);
-      return ref.watch(frequentFoodsQueryProvider).topFrequent(repo.userId);
-    });
+final recordFrequentFoodsProvider = FutureProvider.autoDispose<List<Food>>((
+  ref,
+) {
+  final repo = ref.watch(recordRepositoryProvider);
+  return ref.watch(frequentFoodsQueryProvider).topFrequent(repo.userId);
+});
 
 // ---- M3 轻量记录（饮水 / 体重，PRD M3 功能点 4） ----
 
