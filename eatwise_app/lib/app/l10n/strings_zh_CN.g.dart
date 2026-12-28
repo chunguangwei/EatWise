@@ -904,6 +904,12 @@ class Translations$record$pending$zh_CN {
 
 	// Translations
 
+	/// zh-CN: '本次会话最近补传成功'
+	String get last => '本次会话最近补传成功';
+
+	/// zh-CN: '记录同步状态'
+	String get status => '记录同步状态';
+
 	/// zh-CN: '仅本机'
 	String get local => '仅本机';
 
@@ -3572,6 +3578,27 @@ class Translations$social$compose$zh_CN {
 	/// zh-CN: '重试原稿'
 	String get retryDraft => '重试原稿';
 
+	/// zh-CN: '上次输入尚未确认，请核对后再发布。'
+	String get reviewInput => '上次输入尚未确认，请核对后再发布。';
+
+	/// zh-CN: '请先确认输入法候选词'
+	String get finishInput => '请先确认输入法候选词';
+
+	/// zh-CN: '查看草稿'
+	String get manage => '查看草稿';
+
+	/// zh-CN: '删除这份本机草稿？'
+	String get removePrompt => '删除这份本机草稿？';
+
+	/// zh-CN: '图片草稿'
+	String get photoOnly => '图片草稿';
+
+	/// zh-CN: '上次编辑'
+	String get editedAt => '上次编辑';
+
+	/// zh-CN: '图片和匿名设置'
+	String get options => '图片和匿名设置';
+
 	/// zh-CN: '保留这份草稿吗？草稿仅保存在本机，当前账号可在 7 天内继续编辑。'
 	String get keepPrompt => '保留这份草稿吗？草稿仅保存在本机，当前账号可在 7 天内继续编辑。';
 
@@ -5272,6 +5299,8 @@ extension on Translations {
 			'record.entries.frequent' => '常吃',
 			'record.entries.exercise' => '记运动',
 			'record.entries.comingSoon' => '即将上线，先用手动搜索记一笔吧',
+			'record.pending.last' => '本次会话最近补传成功',
+			'record.pending.status' => '记录同步状态',
 			'record.pending.local' => '仅本机',
 			'record.pending.sending' => '同步中',
 			'record.pending.waiting' => '待同步',
@@ -5622,10 +5651,10 @@ extension on Translations {
 			'fasting.home.nextFast' => ({required Object time}) => '${time} 开始断食',
 			'fasting.home.eatingHint' => ({required Object time}) => '现在处于进食窗口，下一段断食将于 ${time} 自动开始',
 			'fasting.home.planTag' => ({required Object fast, required Object start, required Object end}) => '断食 ${fast} 小时 · 进食窗口 ${start}–${end}',
-			'fasting.home.pendingPlanEdit' => '修改',
-			'fasting.home.pendingPlanApply' => '立即应用',
 			_ => null,
 		} ?? switch (path) {
+			'fasting.home.pendingPlanEdit' => '修改',
+			'fasting.home.pendingPlanApply' => '立即应用',
 			'fasting.home.pendingPlanApplied' => '新方案已立即生效',
 			'fasting.home.pendingPlanRescheduled' => '新方案已更新，将按原定时间生效',
 			'fasting.home.pendingPlanBadge' => '待生效方案',
@@ -6136,10 +6165,10 @@ extension on Translations {
 			'social.feed.emptySubtitle' => '发布你的第一条打卡，给同样在坚持的人一点光。',
 			'social.feed.emptyCta' => '发布打卡',
 			'social.feed.errorTitle' => '打卡流加载失败，请稍后重试',
-			'social.feed.pendingBadge' => '内容审核中，仅自己可见',
-			'social.feed.streakBadge' => ({required Object days}) => '连续 ${days} 天',
 			_ => null,
 		} ?? switch (path) {
+			'social.feed.pendingBadge' => '内容审核中，仅自己可见',
+			'social.feed.streakBadge' => ({required Object days}) => '连续 ${days} 天',
 			'social.feed.like' => '点赞',
 			'social.feed.report' => '举报',
 			'social.feed.reportConfirm' => '确定举报这条打卡吗？举报后内容将下架并提交人工复核。',
@@ -6202,6 +6231,13 @@ extension on Translations {
 			'social.compose.submittedForReview' => '已提交审核，暂时仅自己可见',
 			'social.compose.discardDraft' => '放弃原稿',
 			'social.compose.retryDraft' => '重试原稿',
+			'social.compose.reviewInput' => '上次输入尚未确认，请核对后再发布。',
+			'social.compose.finishInput' => '请先确认输入法候选词',
+			'social.compose.manage' => '查看草稿',
+			'social.compose.removePrompt' => '删除这份本机草稿？',
+			'social.compose.photoOnly' => '图片草稿',
+			'social.compose.editedAt' => '上次编辑',
+			'social.compose.options' => '图片和匿名设置',
 			'social.compose.keepPrompt' => '保留这份草稿吗？草稿仅保存在本机，当前账号可在 7 天内继续编辑。',
 			'social.compose.resume' => '继续编辑',
 			'social.compose.storageError' => '草稿存取失败，请检查设备空间后重试。',

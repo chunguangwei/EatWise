@@ -626,6 +626,7 @@ class _RecordPageState extends ConsumerState<_RecordSession> {
   Timer? _feedbackTimer;
   String? _feedback;
 
+  DateTime? _lastRecovery;
   bool _uploadSuccess = false;
   PendingSyncResult? _retryFeedback;
 
@@ -636,6 +637,7 @@ class _RecordPageState extends ConsumerState<_RecordSession> {
   }) {
     _retryFeedback = retry;
     _uploadSuccess = uploaded;
+    if (uploaded) _lastRecovery = DateTime.now();
     _feedbackTimer?.cancel();
     _feedbackTimer = null;
     setState(() => _feedback = message);
@@ -818,6 +820,40 @@ class _RecordPageState extends ConsumerState<_RecordSession> {
           : AppBar(
               backgroundColor: colors.bgPrimary,
               title: Text(s.pageTitle, style: textStyles.textXl),
+              actions: [
+                if (allowed &&
+                    _lastRecovery != null &&
+                    pendingCount == 0 &&
+                    !keyboardVisible)
+                  IconButton(
+                    key: const ValueKey('record-last-sync'),
+                    tooltip: t.record.pending.status,
+                    icon: Icon(
+                      Icons.cloud_done_outlined,
+                      color: colors.actionPrimary,
+                    ),
+                    onPressed: () {
+                      final when = _lastRecovery!;
+                      final l = MaterialLocalizations.of(context);
+                      showDialog<void>(
+                        context: context,
+                        builder: (ctx) => AlertDialog(
+                          scrollable: true,
+                          title: Text(t.record.pending.status),
+                          content: Text(
+                            '${t.record.pending.last}\n${l.formatMediumDate(when)} ${l.formatTimeOfDay(TimeOfDay.fromDateTime(when))}',
+                          ),
+                          actions: [
+                            TextButton(
+                              onPressed: () => Navigator.pop(ctx),
+                              child: Text(l.closeButtonLabel),
+                            ),
+                          ],
+                        ),
+                      );
+                    },
+                  ),
+              ],
             ),
       body: SafeArea(
         child: LayoutBuilder(
@@ -843,23 +879,30 @@ class _RecordPageState extends ConsumerState<_RecordSession> {
             Widget syncLabel(IconData icon, String text, {int? count}) {
               final glyph = Icon(icon, size: 18, color: colors.actionPrimary);
               return SizedBox(
-                width: 46,
-                height: 36,
+                width: 52,
+                height: 38,
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     if (count != null)
-                      Badge.count(count: count, child: glyph)
+                      Badge.count(
+                        count: count,
+                        backgroundColor: colors.actionPrimary,
+                        textColor: colors.onActionPrimary,
+                        child: glyph,
+                      )
                     else
                       glyph,
-                    FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Text(
-                        text,
-                        style: TextStyle(
-                          color: colors.actionPrimary,
-                          fontSize: 11,
-                          height: 1.2,
+                    Flexible(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          text,
+                          style: TextStyle(
+                            color: colors.actionPrimary,
+                            fontSize: 12,
+                            height: 1.2,
+                          ),
                         ),
                       ),
                     ),

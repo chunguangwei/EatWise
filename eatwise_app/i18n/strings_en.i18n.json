@@ -227,6 +227,8 @@
       "comingSoon": "Coming soon — search manually to log for now"
     },
     "pending": {
+      "last": "Last successful retry this session",
+      "status": "Record sync status",
       "local": "Local",
       "sending": "Syncing",
       "waiting": "Pending",
@@ -1368,6 +1370,13 @@
       "submittedForReview": "Submitted for review. Only you can see it for now.",
       "discardDraft": "Discard draft",
       "retryDraft": "Retry original post",
+      "reviewInput": "Check the unfinished input before posting.",
+      "finishInput": "Finish composing first",
+      "manage": "View draft",
+      "removePrompt": "Delete this local draft?",
+      "photoOnly": "Photo draft",
+      "editedAt": "Last edited",
+      "options": "Photo and anonymity",
       "keepPrompt": "Keep this draft on this device for 7 days? Only this account can resume it.",
       "resume": "Resume draft",
       "storageError": "Draft unavailable. Check device storage and retry.",
