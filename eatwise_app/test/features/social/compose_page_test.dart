@@ -143,6 +143,76 @@ void main() {
     expect(store.read('A')!.composing, isFalse);
     await unmount(tester);
   });
+  for (final wide in [false, true]) {
+    testWidgets('未确认拼音先选词，重开草稿核对取消后再确认仅发一次 wide=$wide', (tester) async {
+      await pumpCompose(tester);
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = wide
+          ? const Size(844, 390)
+          : const Size(390, 844);
+      final field = find.byType(TextField);
+      await tester.pumpAndSettle();
+      final user = ProviderScope.containerOf(
+        tester.element(field),
+        listen: false,
+      ).read(account.notifier);
+      await tester.tap(field);
+      await tester.pump();
+      if (wide) tester.view.viewInsets = const FakeViewPadding(bottom: 240);
+      tester.testTextInput.updateEditingValue(
+        const TextEditingValue(
+          text: '早餐fan',
+          selection: TextSelection.collapsed(offset: 5),
+          composing: TextRange(start: 2, end: 5),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final send = wide ? find.byTooltip('发布') : find.text('发布');
+      await tester.tap(send);
+      await tester.pumpAndSettle();
+      expect(api.createCalls, 0);
+      expect(find.text('请先确认输入法候选词'), findsOneWidget);
+      expect(
+        tester.widget<TextField>(field).controller!.value.composing,
+        const TextRange(start: 2, end: 5),
+      );
+      user.state = 'B';
+      await tester.pumpAndSettle();
+      user.state = 'A';
+      await tester.pumpAndSettle();
+      expect(find.text('上次输入尚未确认，请核对后再发布。'), findsOneWidget);
+      await tester.tap(send);
+      await tester.pumpAndSettle();
+      expect(api.createCalls, 0);
+      await tester.tap(find.text('返回编辑'));
+      await tester.pumpAndSettle();
+      expect(api.createCalls, 0);
+      await tester.tap(send);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('已核对，继续'));
+      await tester.pumpAndSettle();
+      expect(api.createCalls, 1);
+      await unmount(tester);
+    });
+  }
+  testWidgets('旋转导致组合区清空但没有选词，保留核对提示', (tester) async {
+    await pumpCompose(tester);
+    await tester.tap(find.byType(TextField));
+    await tester.pump();
+    const composing = TextEditingValue(
+      text: 'fan',
+      selection: TextSelection.collapsed(offset: 3),
+      composing: TextRange(start: 0, end: 3),
+    );
+    tester.testTextInput.updateEditingValue(composing);
+    await tester.pump();
+    tester.testTextInput.updateEditingValue(
+      composing.copyWith(composing: TextRange.empty),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('上次输入尚未确认，请核对后再发布。'), findsOneWidget);
+    await unmount(tester);
+  });
   testWidgets('横屏拼音组合不中断且收键盘后保留草稿', (tester) async {
     addTearDown(tester.view.reset);
     await pumpCompose(tester);

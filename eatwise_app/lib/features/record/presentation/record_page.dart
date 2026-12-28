@@ -833,6 +833,8 @@ class _RecordPageState extends ConsumerState<_RecordSession> {
                       color: colors.actionPrimary,
                     ),
                     onPressed: () {
+                      // Android Back can hide the IME without releasing focus.
+                      _searchFocusNode.unfocus();
                       final when = _lastRecovery!;
                       final l = MaterialLocalizations.of(context);
                       showDialog<void>(

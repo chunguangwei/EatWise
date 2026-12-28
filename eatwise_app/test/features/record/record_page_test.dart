@@ -527,11 +527,18 @@ void main() {
     tester.view.viewInsets = FakeViewPadding.zero;
     await tester.pumpAndSettle();
     expect(success, findsNothing);
+    final search = tester.state<EditableTextState>(
+      find.byType(EditableText).first,
+    );
+    expect(search.widget.focusNode.hasFocus, isTrue);
     await tester.tap(find.byKey(const ValueKey('record-last-sync')));
     await tester.pumpAndSettle();
     expect(find.textContaining('本次会话最近补传成功'), findsOneWidget);
     await tester.tap(find.byType(TextButton).last);
     await tester.pumpAndSettle();
+    expect(search.widget.focusNode.hasFocus, isFalse);
+    expect(search.widget.controller.text, '鸡蛋');
+    expect(tester.testTextInput.isVisible, isFalse);
     await tester.pump(const Duration(seconds: 6));
     await repository.retryPending();
     await tester.pumpAndSettle();
