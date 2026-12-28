@@ -424,6 +424,8 @@ void main() {
     await tester.tap(find.text('确认记录'));
     await tester.pump();
     expect(confirmed, '200');
+    expect(field.focusNode!.hasFocus, isFalse);
+    expect(tester.testTextInput.isVisible, isFalse);
   });
 
   testWidgets('英文语言环境：名称/来源/注释切英文', (tester) async {

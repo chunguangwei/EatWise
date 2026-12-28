@@ -20,6 +20,7 @@ import 'package:eatwise/features/record/domain/record_models.dart';
 import 'package:eatwise/features/record/presentation/portion_input.dart'
     show nutritionFieldValidator;
 import 'package:eatwise/features/record/presentation/record_providers.dart';
+import 'package:eatwise/features/record/presentation/record_session_guard.dart';
 import 'package:eatwise/features/record/presentation/record_strings.dart';
 import 'package:eatwise/features/record/recognition/data/photo_picker_gateway.dart';
 import 'package:eatwise/features/record/recognition/presentation/photo_flow.dart';
@@ -76,18 +77,22 @@ Future<void> startBarcodeContributeFlow(
   WidgetRef ref,
   String code,
 ) async {
+  final owner = ref.read(recordRepositoryProvider);
   final result = await showModalBottomSheet<BarcodeContributeResult>(
     context: context,
     isScrollControlled: true,
     // 键盘避让已收进 AppBottomSheet 骨架（外层再垫会双倍扣高）。
-    builder: (_) => BarcodeContributeSheet(barcode: code),
+    useSafeArea: true,
+    useRootNavigator: true,
+    builder: (_) => RecordSessionGuard(
+      owner: owner,
+      child: BarcodeContributeSheet(barcode: code),
+    ),
   );
   if (result == null || !context.mounted) return;
   // 各结局食物都已落本地：回填结果卡，份量必填留空（与其他入口口径一致）。
-  ref.read(recordSelectedFoodProvider.notifier).state = result.food;
-  ref.read(recordAmountTextProvider.notifier).state = '';
-  ref.read(recordEntrySourceProvider.notifier).state = EntrySource.barcode;
-  ref.read(recordLowConfidenceProvider.notifier).state = false;
+  setRecordDraft(ref, result.food, EntrySource.barcode);
+
   final t = Translations.of(context).record.barcode.contribute;
   final text = switch (result.outcome) {
     BarcodeContributeOutcome.submitted => t.submitted,

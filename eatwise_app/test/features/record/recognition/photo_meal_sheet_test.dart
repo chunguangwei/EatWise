@@ -176,6 +176,24 @@ void main() {
     ]);
   }
 
+  testWidgets('批量餐次与未提交手动草稿隔离', (tester) async {
+    recognitionService.outcome = await comboOutcome();
+    await pumpPage(tester);
+    final c = ProviderScope.containerOf(
+      tester.element(find.byType(RecordPage)),
+    );
+    c.read(recordMealTypeProvider.notifier).state = MealType.breakfast;
+    await tester.pumpAndSettle();
+    await pickPhotoAndRecognize(tester);
+    await tester.tap(inSheet(find.widgetWithText(ChoiceChip, '晚餐')));
+    await tester.pumpAndSettle();
+    expect(c.read(recordMealTypeProvider), MealType.breakfast);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(c.read(recordMealTypeProvider), MealType.breakfast);
+    await settleUi(tester);
+  });
+
   testWidgets('组合餐明细卡：三条明细，克数预填 + 营养实时换算 + 未命中标记', (tester) async {
     recognitionService.outcome = await comboOutcome();
     await pumpPage(tester);
@@ -355,6 +373,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
     await tester.pump();
     expect(drafts.map((d) => d.amountG), [200, 50, 60]);
+    expect(drafts.map((d) => d.mealUtc).toSet(), hasLength(1));
     await settleUi(tester);
   });
 

@@ -97,8 +97,7 @@ String syncPushErrorCode(Map<String, dynamic> result) {
 ///
 /// - 上行：POST /sync/push（规格 §2.3 ops 协议，≤100/批串行）；
 ///   逐条 applied/conflict/error 映射四态迁移所需的 [PushOutcome]：
-///   网络/超时/5xx/429/401 → [PushRetryable]（T5 保数据，401 为登出场景
-///   数据按 T15 保留待重登后续传）；其余 4xx → [PushReject]（T7 回滚）。
+///   整批失败保留队列，只有与请求键匹配的明确业务拒绝才回滚。
 /// - 下行：GET /sync/pull（syncToken 增量，§2.4），落 drift 时
 ///   不覆盖本地 pending/submitting/conflicted 记录（§2.4 防腐）。
 final class RemoteRecordSync implements RecordRemote {
@@ -271,27 +270,22 @@ final class RemoteRecordSync implements RecordRemote {
         if (code.isEmpty || code == kInvalidPushResponse) {
           return const PushRetryable(kInvalidPushResponse);
         }
-        if (code == 'INTERNAL_ERROR') return PushRetryable(code);
-        return PushReject(code);
+        // Unknown codes may describe transient server or authentication errors.
+        return switch (code) {
+          'VALIDATION_ERROR' || 'NOT_FOUND' => PushReject(code),
+          _ => PushRetryable(code),
+        };
       default:
         return const PushRetryable(kInvalidPushResponse);
     }
   }
 
-  /// 请求级失败（整批同结果）：网络/超时/5xx/429/401 → 可重试（T5）；
-  /// 其余 4xx → 校验拒绝（T7）。
+  /// A gateway or batch failure cannot establish the fate of a single op.
   PushOutcome _outcomeFromError(ApiException error) {
     if (error is NetworkApiException || error is TimeoutApiException) {
       _online = false;
-      return PushRetryable(error.code);
     }
-    if (error is BusinessApiException) {
-      if (error.isRetryable || error.httpStatus == 401) {
-        return PushRetryable(error.code);
-      }
-      return PushReject(error.code);
-    }
-    return const PushRetryable('NETWORK_ERROR');
+    return PushRetryable(error.code);
   }
 
   // ===== 下行 =====

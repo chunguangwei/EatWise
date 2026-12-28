@@ -189,6 +189,38 @@ void main() {
       expect(remote.isOnline, isFalse);
     });
 
+    for (final status in [400, 403, 404, 408, 409, 429, 502]) {
+      test('整批 HTTP $status 不得触发单条记录回滚', () async {
+        adapter.stub(
+          '/sync/push',
+          StubResponse.json(
+            status,
+            StubResponse.errorEnvelope('VALIDATION_ERROR', 'gateway'),
+          ),
+        );
+        expect(await remote.push(makeEntry()), isA<PushRetryable>());
+      });
+    }
+
+    for (final code in [
+      'TIMEOUT',
+      'RATE_LIMITED',
+      'UNKNOWN_ERROR',
+      'AUTH_TOKEN_INVALID',
+    ]) {
+      test('未确认的单笔错误 $code 保留本地记录', () async {
+        final entry = makeEntry();
+        stubPush([
+          pushResult(
+            clientRequestId: entry.clientRequestId,
+            status: 'error',
+            errorCode: code,
+          ),
+        ]);
+        expect(await remote.push(entry), isA<PushRetryable>());
+      });
+    }
+
     test('5xx → PushRetryable；成功请求翻回在线', () async {
       adapter.stub(
         '/sync/push',

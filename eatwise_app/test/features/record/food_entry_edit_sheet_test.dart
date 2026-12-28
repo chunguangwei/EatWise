@@ -54,6 +54,7 @@ void main() {
   Future<RecordRepository> pumpSheet(
     WidgetTester tester,
     FoodEntry entry, {
+    ValueChanged<FoodEntry>? onSaved,
     TargetPlatform platform = TargetPlatform.android,
   }) async {
     final repository = RecordRepository(
@@ -74,7 +75,11 @@ void main() {
               body: Builder(
                 builder: (context) => Center(
                   child: ElevatedButton(
-                    onPressed: () => showFoodEntryEditSheet(context, entry),
+                    onPressed: () => showFoodEntryEditSheet(
+                      context,
+                      entry,
+                      onSaved: onSaved,
+                    ),
                     child: const Text('open'),
                   ),
                 ),
@@ -84,6 +89,8 @@ void main() {
         ),
       ),
     );
+    final c = ProviderScope.containerOf(tester.element(find.text('open')));
+    c.read(recordMealTypeProvider.notifier).state = MealType.breakfast;
     await tester.tap(find.text('open'));
     await tester.pumpAndSettle();
     return repository;
@@ -241,7 +248,8 @@ void main() {
     );
     expect(daily!.kcal, closeTo(232, 0.01));
 
-    // 弹层关闭后餐次 provider 复位，防残留污染下次入账。
+    final c = ProviderScope.containerOf(tester.element(find.text('open')));
+    expect(c.read(recordMealTypeProvider), MealType.breakfast);
     await repository.dispose();
   });
 
@@ -317,7 +325,8 @@ void main() {
     );
     final entry = await addEntry(createRepo);
     await createRepo.dispose();
-    final repository = await pumpSheet(tester, entry);
+    final updates = <FoodEntry>[];
+    final repository = await pumpSheet(tester, entry, onSaved: updates.add);
     final gate = Completer<void>();
     (db.foodEntryDao as _DelayedEntryDao).nextRead = gate;
     await tester.enterText(find.byType(TextField), '200');
@@ -328,6 +337,7 @@ void main() {
     await tester.pumpAndSettle();
     gate.complete();
     await tester.pumpAndSettle();
+    expect(updates.single.amountG, 200);
     expect(tester.takeException(), isNull);
     expect(find.text('open'), findsOneWidget);
     expect((await db.foodEntryDao.getByLocalId(entry.localId))!.amountG, 200);

@@ -657,6 +657,7 @@ final class RecordRepository {
       });
 
       if (!_disposed && failure != null) {
+        _cancelPush(localId);
         _failures.add(failure!);
       }
       if (!followUp) return acknowledged;

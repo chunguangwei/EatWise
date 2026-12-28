@@ -26,6 +26,7 @@ import 'package:eatwise/features/record/domain/record_models.dart';
 import 'package:eatwise/features/record/presentation/meal_type_chips.dart';
 import 'package:eatwise/features/record/presentation/portion_input.dart';
 import 'package:eatwise/features/record/presentation/record_providers.dart';
+import 'package:eatwise/features/record/presentation/record_session_guard.dart';
 import 'package:eatwise/features/record/presentation/record_strings.dart';
 import 'package:eatwise/features/record/recognition/domain/photo_recognition_logic.dart';
 import 'package:eatwise/features/record/recognition/domain/recognition_models.dart';
@@ -59,16 +60,22 @@ Future<PhotoMealResult?> showPhotoMealConfirmSheet(
   EntrySource entrySource = EntrySource.photo,
   bool showRetake = true,
 }) {
+  final owner = ref.read(recordRepositoryProvider);
   return showModalBottomSheet<PhotoMealResult>(
     context: context,
     isScrollControlled: true,
+    useSafeArea: true,
+    useRootNavigator: true,
     isDismissible: false,
     enableDrag: false,
     // 键盘避让已收进 AppBottomSheet 骨架（外层再垫会双倍扣高）。
-    builder: (_) => PhotoMealConfirmSheet(
-      items: items,
-      entrySource: entrySource,
-      showRetake: showRetake,
+    builder: (_) => RecordSessionGuard(
+      owner: owner,
+      child: PhotoMealConfirmSheet(
+        items: items,
+        entrySource: entrySource,
+        showRetake: showRetake,
+      ),
     ),
   );
 }
@@ -124,6 +131,7 @@ class _PhotoMealConfirmSheetState extends ConsumerState<PhotoMealConfirmSheet> {
   final _scrollController = ScrollController();
   bool _saving = false;
   bool _saveFailed = false;
+  MealType? _meal;
   var _loggedCount = 0;
   var _pendingReviewCount = 0;
 
@@ -138,15 +146,21 @@ class _PhotoMealConfirmSheetState extends ConsumerState<PhotoMealConfirmSheet> {
     for (final row in _rows) {
       if (!row.item.isMatched) unawaited(_findSimilar(row));
     }
-    // 餐次 chips 共用全局 provider——进弹层先复位，避免残留上次选择。
-    ref.read(recordMealTypeProvider.notifier).state = null;
   }
 
   /// 未命中行模糊搜索：递减前缀逐个查，首个非空结果取前 3 条。
   Future<void> _findSimilar(_MealRow row) async {
     final repo = ref.read(recordRepositoryProvider);
     for (final query in fuzzyQueryCandidates(row.item.name)) {
-      final hits = await repo.searchFoods(query, limit: 3);
+      if (!mounted || !_rows.contains(row)) return;
+      final List<Food> hits;
+      try {
+        hits = await repo.searchFoods(query, limit: 3);
+      } on Object {
+        // Similar-food suggestions are optional. Keep manual editing available.
+        return;
+      }
+      if (!mounted || !_rows.contains(row)) return;
       if (hits.isNotEmpty) {
         if (mounted) setState(() => _similar[row] = hits);
         return;
@@ -249,7 +263,8 @@ class _PhotoMealConfirmSheetState extends ConsumerState<PhotoMealConfirmSheet> {
     final duringFast = ref.read(isFastingInProgressProvider);
     // 餐次（走查修）：拍照/自由记流曾完全不传 mealType，仓储一律按当前
     // 小时智能预判；现在与搜索/详情流同款 chips，未点选时传 null 走预判。
-    final mealType = ref.read(recordMealTypeProvider);
+    final mealType = _meal;
+    final mealUtc = DateTime.now().toUtc();
     try {
       for (final entry in pending) {
         final row = entry.row;
@@ -265,6 +280,7 @@ class _PhotoMealConfirmSheetState extends ConsumerState<PhotoMealConfirmSheet> {
               source: CustomFoodSource.llmEstimate,
             ),
           );
+          if (!mounted) return;
           food = saved.food;
           row.resolvedFood = food;
           row.shouldContribute = saved.uploaded;
@@ -277,11 +293,12 @@ class _PhotoMealConfirmSheetState extends ConsumerState<PhotoMealConfirmSheet> {
             debugPrint('[PhotoMeal] 送审失败（食物已落个人库，不影响入账）：$e');
           }
         }
+        if (!mounted) return;
         await writeEntry(
           RecordDraft(
             foodId: food.id,
             amountG: entry.grams,
-            mealUtc: DateTime.now().toUtc(),
+            mealUtc: mealUtc,
             source: widget.entrySource,
             duringFast: duringFast,
             mealType: mealType,
@@ -384,7 +401,13 @@ class _PhotoMealConfirmSheetState extends ConsumerState<PhotoMealConfirmSheet> {
               const SizedBox(height: AppSpacing.s2),
             ],
             // 餐次选择（与搜索确认卡/详情弹层同款；整批条目共用一个餐次）。
-            AbsorbPointer(absorbing: _saving, child: const MealTypeChips()),
+            AbsorbPointer(
+              absorbing: _saving,
+              child: MealTypeChips(
+                value: _meal,
+                onChanged: (value) => setState(() => _meal = value),
+              ),
+            ),
             const SizedBox(height: AppSpacing.s2),
           ],
         ),

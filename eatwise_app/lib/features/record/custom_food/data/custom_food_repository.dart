@@ -152,6 +152,7 @@ final class CustomFoodRepository {
         barcode: barcode,
         evidenceImageUrl: evidenceImageUrl,
       );
+      checkActiveSession();
       await db.foodDao.setContributionStatus(
         foodId,
         status,
@@ -160,6 +161,7 @@ final class CustomFoodRepository {
       return status;
     } on BusinessApiException catch (e) {
       if (e.code == 'FOOD_CONTRIBUTE_REJECTED') {
+        checkActiveSession();
         await db.foodDao.setContributionStatus(
           foodId,
           'rejected',
