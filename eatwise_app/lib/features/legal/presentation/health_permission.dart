@@ -4,14 +4,18 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 class HealthPermission extends ConsumerWidget {
-  const HealthPermission({super.key});
+  const HealthPermission({this.sheet = false, super.key});
+  final bool sheet;
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = Translations.of(context);
     return Column(
+      mainAxisSize: sheet ? MainAxisSize.min : MainAxisSize.max,
       children: [
-        Expanded(
+        Flexible(
+          fit: sheet ? FlexFit.loose : FlexFit.tight,
           child: ListView(
+            shrinkWrap: sheet,
             padding: const EdgeInsets.fromLTRB(24, 20, 24, 12),
             children: [
               Text(
@@ -23,8 +27,13 @@ class HealthPermission extends ConsumerWidget {
             ],
           ),
         ),
+        if (sheet)
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text(t.record.pending.later),
+          ),
         Padding(
-          padding: const EdgeInsets.fromLTRB(24, 8, 24, 12),
+          padding: const EdgeInsets.fromLTRB(24, 4, 24, 12),
           child: SizedBox(
             width: double.infinity,
             child: FilledButton(

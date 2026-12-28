@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:connectivity_plus/connectivity_plus.dart';
-
 import 'package:eatwise/app/l10n/strings.g.dart';
 import 'package:eatwise/app/router/app_router.dart';
 import 'package:eatwise/core/analytics/analytics_environment.dart';
@@ -49,6 +48,7 @@ import 'package:eatwise/features/record/presentation/record_providers.dart';
 import 'package:eatwise/features/reports/application/weight_log_store.dart';
 import 'package:eatwise/features/settings/application/settings_prefs_sync.dart';
 import 'package:eatwise/features/settings/application/settings_providers.dart';
+import 'package:eatwise/features/social/data/draft_store.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -128,6 +128,9 @@ Future<void> main() async {
   await environmentReady;
   final container = ProviderContainer(
     overrides: <Override>[
+      draftPathProvider.overrideWithValue(
+        '${(await getApplicationSupportDirectory()).path}/community_drafts.db',
+      ),
       analyticsEnvironmentProvider.overrideWith((ref) {
         ref.onDispose(environment.dispose);
         return environment;

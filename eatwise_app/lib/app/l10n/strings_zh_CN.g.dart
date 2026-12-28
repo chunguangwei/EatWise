@@ -904,6 +904,21 @@ class Translations$record$pending$zh_CN {
 
 	// Translations
 
+	/// zh-CN: '仅本机'
+	String get local => '仅本机';
+
+	/// zh-CN: '同步中'
+	String get sending => '同步中';
+
+	/// zh-CN: '待同步'
+	String get waiting => '待同步';
+
+	/// zh-CN: '已同步'
+	String get done => '已同步';
+
+	/// zh-CN: '暂不授权'
+	String get later => '暂不授权';
+
 	/// zh-CN: '${count} 条 · 重试'
 	String shortRetry({required Object count}) => '${count} 条 · 重试';
 
@@ -3557,8 +3572,14 @@ class Translations$social$compose$zh_CN {
 	/// zh-CN: '重试原稿'
 	String get retryDraft => '重试原稿';
 
-	/// zh-CN: '保留这份草稿吗？仅在本次应用运行期间为当前账号保留，关闭应用后会清除。'
-	String get keepPrompt => '保留这份草稿吗？仅在本次应用运行期间为当前账号保留，关闭应用后会清除。';
+	/// zh-CN: '保留这份草稿吗？草稿仅保存在本机，当前账号可在 7 天内继续编辑。'
+	String get keepPrompt => '保留这份草稿吗？草稿仅保存在本机，当前账号可在 7 天内继续编辑。';
+
+	/// zh-CN: '继续编辑'
+	String get resume => '继续编辑';
+
+	/// zh-CN: '草稿存取失败，请检查设备空间后重试。'
+	String get storageError => '草稿存取失败，请检查设备空间后重试。';
 
 	/// zh-CN: '保留草稿'
 	String get keepDraft => '保留草稿';
@@ -5251,6 +5272,11 @@ extension on Translations {
 			'record.entries.frequent' => '常吃',
 			'record.entries.exercise' => '记运动',
 			'record.entries.comingSoon' => '即将上线，先用手动搜索记一笔吧',
+			'record.pending.local' => '仅本机',
+			'record.pending.sending' => '同步中',
+			'record.pending.waiting' => '待同步',
+			'record.pending.done' => '已同步',
+			'record.pending.later' => '暂不授权',
 			'record.pending.shortRetry' => ({required Object count}) => '${count} 条 · 重试',
 			'record.pending.networkError' => '网络异常',
 			'record.pending.uploading' => '正在同步记录…',
@@ -5598,13 +5624,13 @@ extension on Translations {
 			'fasting.home.planTag' => ({required Object fast, required Object start, required Object end}) => '断食 ${fast} 小时 · 进食窗口 ${start}–${end}',
 			'fasting.home.pendingPlanEdit' => '修改',
 			'fasting.home.pendingPlanApply' => '立即应用',
+			_ => null,
+		} ?? switch (path) {
 			'fasting.home.pendingPlanApplied' => '新方案已立即生效',
 			'fasting.home.pendingPlanRescheduled' => '新方案已更新，将按原定时间生效',
 			'fasting.home.pendingPlanBadge' => '待生效方案',
 			'fasting.home.pendingPlanEffective' => ({required Object date}) => '将于 ${date} 0:00 自动生效',
 			'fasting.home.pendingPlanCancelBody' => '取消后将继续使用当前方案，本次换方案不再生效。',
-			_ => null,
-		} ?? switch (path) {
 			'fasting.home.pendingPlanCancelled' => '已取消新方案，当前方案保持不变',
 			'fasting.home.noPlanSubtitle' => '3 个小问题，帮你找到最适合的断食节奏',
 			'fasting.home.celebrationTitle' => '断食完成！身体悄悄做了次大扫除 ✨',
@@ -6112,13 +6138,13 @@ extension on Translations {
 			'social.feed.errorTitle' => '打卡流加载失败，请稍后重试',
 			'social.feed.pendingBadge' => '内容审核中，仅自己可见',
 			'social.feed.streakBadge' => ({required Object days}) => '连续 ${days} 天',
+			_ => null,
+		} ?? switch (path) {
 			'social.feed.like' => '点赞',
 			'social.feed.report' => '举报',
 			'social.feed.reportConfirm' => '确定举报这条打卡吗？举报后内容将下架并提交人工复核。',
 			'social.feed.reported' => '已举报，感谢反馈',
 			'social.feed.reportFailed' => '举报失败，请稍后重试',
-			_ => null,
-		} ?? switch (path) {
 			'social.feed.expand' => '展开',
 			'social.feed.collapse' => '收起',
 			'social.feed.justNow' => '刚刚',
@@ -6176,7 +6202,9 @@ extension on Translations {
 			'social.compose.submittedForReview' => '已提交审核，暂时仅自己可见',
 			'social.compose.discardDraft' => '放弃原稿',
 			'social.compose.retryDraft' => '重试原稿',
-			'social.compose.keepPrompt' => '保留这份草稿吗？仅在本次应用运行期间为当前账号保留，关闭应用后会清除。',
+			'social.compose.keepPrompt' => '保留这份草稿吗？草稿仅保存在本机，当前账号可在 7 天内继续编辑。',
+			'social.compose.resume' => '继续编辑',
+			'social.compose.storageError' => '草稿存取失败，请检查设备空间后重试。',
 			'social.compose.keepDraft' => '保留草稿',
 			'social.compose.leaveDraft' => '退出后不会保留正文和图片，请在此页重试。',
 			'auth.login.title' => '登录',
