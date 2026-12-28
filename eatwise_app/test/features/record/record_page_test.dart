@@ -1090,6 +1090,10 @@ void main() {
         ),
       );
       await tester.pump();
+      expect(
+        find.byKey(const ValueKey('record-keyboard-sync')).hitTestable(),
+        findsOneWidget,
+      );
       // The pending banner disappears after synchronization while IME composition
       // is still active. Neither it nor keyboard resizing may replace the editor.
       remote.mode = FakeRemoteMode.success;
@@ -1643,6 +1647,36 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  for (final platform in [TargetPlatform.android, TargetPlatform.iOS]) {
+    testWidgets('继续添加第二笔自动聚焦数字输入且不重置餐次 $platform', (tester) async {
+      await pumpPage(
+        tester,
+        theme: AppTheme.light().copyWith(platform: platform),
+      );
+      await saveRice(tester, again: true);
+      tester.testTextInput.enterText('米饭');
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(ListTile, '白米饭'));
+      await tester.pumpAndSettle();
+      final edit = tester.state<EditableTextState>(
+        find.byType(EditableText).last,
+      );
+      expect(edit.widget.focusNode.hasPrimaryFocus, isTrue);
+      tester.testTextInput.enterText('3.5');
+      await tester.pumpAndSettle();
+      expect(edit.widget.controller.text, '3.5');
+      expect(
+        tester
+            .widget<ChoiceChip>(find.widgetWithText(ChoiceChip, '早餐'))
+            .selected,
+        isTrue,
+      );
+      Navigator.of(edit.context).pop();
+      await tester.pump(const Duration(seconds: 11));
+      await tester.pumpAndSettle();
+      await settleUi(tester);
+    });
+  }
   for (final platform in [TargetPlatform.android, TargetPlatform.iOS]) {
     testWidgets('切换账号清除草稿和搜索并隔离旧保存 $platform', (tester) async {
       final session = StateProvider((ref) => repository);

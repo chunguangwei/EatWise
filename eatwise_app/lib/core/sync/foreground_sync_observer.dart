@@ -9,6 +9,7 @@ class ForegroundSyncObserver extends WidgetsBindingObserver {
     required this.isLoggedIn,
     required this.triggerSync,
     this.hasPending = _noPending,
+    this.onReconnect,
     AppLifecycleState initialState = AppLifecycleState.resumed,
     DateTime Function()? now,
   }) : _foreground = initialState == AppLifecycleState.resumed,
@@ -19,6 +20,21 @@ class ForegroundSyncObserver extends WidgetsBindingObserver {
   final bool Function() isLoggedIn;
   final bool Function() hasPending;
   final void Function() triggerSync;
+  final void Function()? onReconnect;
+  Timer? _linkTimer;
+  bool? _online;
+
+  void networkChanged(bool online) {
+    if (_disposed || _online == online) return;
+    final restored = _online == false && online;
+    _online = online;
+    _linkTimer?.cancel();
+    if (!restored || !canRetry) return;
+    _linkTimer = Timer(const Duration(milliseconds: 450), () {
+      if (canRetry) (onReconnect ?? _trigger)();
+    });
+  }
+
   final DateTime Function() _now;
 
   static const Duration minInterval = Duration(minutes: 1);
@@ -29,12 +45,13 @@ class ForegroundSyncObserver extends WidgetsBindingObserver {
   bool _disposed = false;
   Timer? _retryTimer;
 
-  bool get _shouldRetry =>
+  bool get canRetry =>
       !_disposed && _foreground && isLoggedIn() && hasPending();
 
   /// 激活待上传条件时立即重试；后续计数变化保留既有重试时钟。
   void updateConditions() {
-    if (!_shouldRetry) {
+    if (!canRetry) {
+      _linkTimer?.cancel();
       _retryTimer?.cancel();
       _retryTimer = null;
       return;
@@ -42,7 +59,7 @@ class ForegroundSyncObserver extends WidgetsBindingObserver {
     if (_retryTimer != null) return;
     _retryTimer = Timer.periodic(retryInterval, (_) {
       // 即使订阅通知尚未到达，也再次核对登录与 pending，防止匿名上行。
-      if (!_shouldRetry) {
+      if (!canRetry) {
         updateConditions();
         return;
       }
@@ -58,6 +75,7 @@ class ForegroundSyncObserver extends WidgetsBindingObserver {
 
   void dispose() {
     _disposed = true;
+    _linkTimer?.cancel();
     _retryTimer?.cancel();
     _retryTimer = null;
   }
@@ -66,7 +84,7 @@ class ForegroundSyncObserver extends WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (_disposed) return;
     _foreground = state == AppLifecycleState.resumed;
-    if (_shouldRetry) {
+    if (canRetry) {
       updateConditions();
       return;
     }

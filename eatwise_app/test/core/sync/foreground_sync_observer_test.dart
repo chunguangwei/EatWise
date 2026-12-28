@@ -4,6 +4,45 @@ import 'package:flutter_test/flutter_test.dart';
 
 /// 前台回切同步触发器：resumed 触发 / 1 分钟节流 / 登录门控 / 非 resumed 忽略。
 void main() {
+  testWidgets('恢复网络合并抖动，后台、清队列和销毁取消重试', (tester) async {
+    var calls = 0;
+    var pending = true;
+    final o = ForegroundSyncObserver(
+      isLoggedIn: () => true,
+      hasPending: () => pending,
+      triggerSync: () {},
+      onReconnect: () => calls++,
+    );
+    addTearDown(o.dispose);
+    void bounce() {
+      o
+        ..networkChanged(false)
+        ..networkChanged(true)
+        ..networkChanged(true);
+    }
+
+    o.networkChanged(true);
+    await tester.pump(const Duration(seconds: 1));
+    expect(calls, 0);
+    bounce();
+    await tester.pump(const Duration(milliseconds: 200));
+    bounce();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(calls, 1);
+    bounce();
+    pending = false;
+    await tester.pump(const Duration(seconds: 1));
+    pending = true;
+    bounce();
+    o.didChangeAppLifecycleState(AppLifecycleState.paused);
+    await tester.pump(const Duration(seconds: 1));
+    o.didChangeAppLifecycleState(AppLifecycleState.resumed);
+    bounce();
+    o.dispose();
+    await tester.pump(const Duration(seconds: 1));
+    expect(calls, 1);
+  });
+
   testWidgets('前台 pending 每 30 秒重试，恢复前台绕过普通节流', (tester) async {
     var syncs = 0;
     final observer = ForegroundSyncObserver(

@@ -130,6 +130,13 @@ final class RecordSyncEngine {
 
   Future<void>? _inFlight;
 
+  // The pre-reconnect flight can still be waiting for a dead socket.
+  // Wait for it to settle, then recheck ownership and the durable queue.
+  Future<void> retryOnReconnect(bool Function() stillPending) async {
+    if (_inFlight != null) await syncNow();
+    if (_active && stillPending()) await syncNow();
+  }
+
   /// Every trigger joins the same round. Manual callers wait for its actual
   /// outcome; background triggers keep recoverable API failures silent.
   Future<void> syncNow({bool propagateErrors = false}) async {

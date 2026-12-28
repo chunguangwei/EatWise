@@ -353,6 +353,7 @@ class _RecordPageState extends ConsumerState<_RecordSession> {
         context: context,
         food: food,
         initialAmount: current.amount,
+        focusAmount: _continueMeal != null,
         owner: repo,
         initialMeal: cached?.meal ?? _continueMeal,
         onAmountChanged: (amount) {
@@ -771,6 +772,29 @@ class _RecordPageState extends ConsumerState<_RecordSession> {
         : syncing
         ? t.record.pending.uploading
         : s.pendingBanner(uploads?.retry ?? 0);
+    final VoidCallback? syncAction = !allowed
+        ? () => showModalBottomSheet<void>(
+            useRootNavigator: true,
+            isScrollControlled: true,
+            useSafeArea: true,
+            context: context,
+            builder: (context) => Consumer(
+              builder: (context, ref, _) {
+                ref.listen(healthAllowedProvider, (_, ok) {
+                  if (ok && ModalRoute.of(context)?.isCurrent == true) {
+                    Navigator.pop(context);
+                  }
+                });
+                return const FractionallySizedBox(
+                  heightFactor: .88,
+                  child: SafeArea(child: HealthPermission()),
+                );
+              },
+            ),
+          )
+        : syncing
+        ? null
+        : _retryPending;
     final today = ref.watch(recordTodayNutritionProvider).value;
     final selected = ref.watch(recordSelectedFoodProvider);
     // 搜索结果为流式本地先行（stale-while-revalidate）：valueOrNull 让
@@ -938,8 +962,10 @@ class _RecordPageState extends ConsumerState<_RecordSession> {
                       width: splitLog
                           ? (constraints.maxWidth *
                                     (pendingCount > 0 || showFeedback
-                                        ? .43
-                                        : .355))
+                                        ? .40
+                                        : savedStrip
+                                        ? .355
+                                        : .32))
                                 .clamp(208.0, 320.0)
                           : compactInput
                           ? (constraints.maxWidth * .39).clamp(208.0, 340.0)
@@ -989,8 +1015,49 @@ class _RecordPageState extends ConsumerState<_RecordSession> {
                                             ? t.record.search.shortHint
                                             : s.searchHint,
                                         prefixIcon:
-                                            keyboardVisible ||
-                                                _searchFocusNode.hasFocus
+                                            keyboardVisible &&
+                                                pendingCount > 0 &&
+                                                selected == null
+                                            ? Row(
+                                                mainAxisSize: MainAxisSize.min,
+                                                children: [
+                                                  IconButton(
+                                                    key: const ValueKey(
+                                                      'record-keyboard-sync',
+                                                    ),
+                                                    tooltip: bannerText,
+                                                    onPressed: syncAction,
+                                                    icon: Badge.count(
+                                                      count: pendingCount,
+                                                      child: Icon(
+                                                        !allowed
+                                                            ? Icons.lock_outline
+                                                            : syncing
+                                                            ? Icons
+                                                                  .cloud_sync_outlined
+                                                            : Icons
+                                                                  .cloud_upload_outlined,
+                                                        color: colors
+                                                            .actionPrimary,
+                                                      ),
+                                                    ),
+                                                  ),
+                                                  IconButton(
+                                                    icon: const Icon(
+                                                      Icons
+                                                          .keyboard_hide_outlined,
+                                                    ),
+                                                    tooltip: t
+                                                        .record
+                                                        .weight
+                                                        .hideKeys,
+                                                    onPressed: _searchFocusNode
+                                                        .unfocus,
+                                                  ),
+                                                ],
+                                              )
+                                            : keyboardVisible ||
+                                                  _searchFocusNode.hasFocus
                                             ? IconButton(
                                                 icon: const Icon(
                                                   Icons.keyboard_hide_outlined,
@@ -1198,38 +1265,7 @@ class _RecordPageState extends ConsumerState<_RecordSession> {
                                     borderRadius: radii.rMd,
                                     child: InkWell(
                                       borderRadius: radii.rMd,
-                                      onTap: !allowed
-                                          ? () => showModalBottomSheet<void>(
-                                              useRootNavigator: true,
-                                              isScrollControlled: true,
-                                              useSafeArea: true,
-                                              context: context,
-                                              builder: (context) => Consumer(
-                                                builder: (context, ref, _) {
-                                                  ref.listen(
-                                                    healthAllowedProvider,
-                                                    (_, ok) {
-                                                      if (ok &&
-                                                          ModalRoute.of(
-                                                                context,
-                                                              )?.isCurrent ==
-                                                              true) {
-                                                        Navigator.pop(context);
-                                                      }
-                                                    },
-                                                  );
-                                                  return const FractionallySizedBox(
-                                                    heightFactor: .88,
-                                                    child: SafeArea(
-                                                      child: HealthPermission(),
-                                                    ),
-                                                  );
-                                                },
-                                              ),
-                                            )
-                                          : syncing
-                                          ? null
-                                          : _retryPending,
+                                      onTap: syncAction,
                                       child: Container(
                                         constraints: const BoxConstraints(
                                           minHeight: 48,
