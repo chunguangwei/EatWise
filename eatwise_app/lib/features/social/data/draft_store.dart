@@ -11,6 +11,7 @@ typedef PostDraft = ({
   bool anonymous,
   int avatar,
   bool uncertain,
+  bool composing,
 });
 
 final draftPathProvider = Provider<String?>((_) => null);
@@ -36,6 +37,13 @@ class DraftStore {
       db.execute(
         'CREATE TABLE IF NOT EXISTS drafts(uid TEXT PRIMARY KEY, body TEXT NOT NULL, photo BLOB, url TEXT, anonymous INTEGER, avatar INTEGER, uncertain INTEGER, updated INTEGER)',
       );
+      if (!db
+          .select('PRAGMA table_info(drafts)')
+          .any((row) => row['name'] == 'composing')) {
+        db.execute(
+          'ALTER TABLE drafts ADD COLUMN composing INTEGER NOT NULL DEFAULT 0',
+        );
+      }
       _database = db;
       return db;
     } on Object {
@@ -66,6 +74,14 @@ class DraftStore {
     }
   }
 
+  DateTime? updated(String uid) {
+    if (!has(uid)) return null;
+    final value = _db.select('SELECT updated FROM drafts WHERE uid=?', [
+      uid,
+    ]).firstOrNull?['updated'];
+    return value is int ? DateTime.fromMillisecondsSinceEpoch(value) : null;
+  }
+
   PostDraft? read(String uid) {
     if (uid == 'anonymous') return null;
     prune();
@@ -81,6 +97,7 @@ class DraftStore {
       anonymous: row['anonymous'] == 1,
       avatar: row['avatar'] as int,
       uncertain: row['uncertain'] == 1,
+      composing: row['composing'] == 1,
     );
   }
 
@@ -94,17 +111,18 @@ class DraftStore {
       draft.anonymous ? 1 : 0,
       draft.avatar,
       draft.uncertain ? 1 : 0,
+      draft.composing ? 1 : 0,
       DateTime.now().millisecondsSinceEpoch,
       uid,
     ];
     if (previous != null && identical(previous.photo, draft.photo)) {
       _db.execute(
-        'UPDATE drafts SET body=?,url=?,anonymous=?,avatar=?,uncertain=?,updated=? WHERE uid=?',
+        'UPDATE drafts SET body=?,url=?,anonymous=?,avatar=?,uncertain=?,composing=?,updated=? WHERE uid=?',
         values,
       );
     } else {
       _db.execute(
-        'INSERT OR REPLACE INTO drafts(body,url,anonymous,avatar,uncertain,updated,uid,photo) VALUES(?,?,?,?,?,?,?,?)',
+        'INSERT OR REPLACE INTO drafts(body,url,anonymous,avatar,uncertain,composing,updated,uid,photo) VALUES(?,?,?,?,?,?,?,?,?)',
         [...values, draft.photo],
       );
     }

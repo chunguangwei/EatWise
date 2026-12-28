@@ -90,6 +90,23 @@ class _ComposePageState extends ConsumerState<_AccountDraft>
   Timer? _saveTimer;
   bool _storageError = false;
   bool _changed = false;
+  bool _review = false;
+  final _optionsKey = GlobalKey();
+  bool _revealOptions = false;
+  void _showOptions() {
+    _revealOptions = true;
+    FocusScope.of(context).unfocus();
+  }
+
+  TextEditingValue? _suspended;
+  bool get _composing =>
+      _controller.value.isComposingRangeValid &&
+      !_controller.value.composing.isCollapsed;
+  void _inputChanged() {
+    if (_suspended != null) return;
+    _scheduleSave();
+  }
+
   void _scheduleSave() {
     if (_finished || _uid == 'anonymous') return;
     _changed = true;
@@ -105,7 +122,28 @@ class _ComposePageState extends ConsumerState<_AccountDraft>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state != AppLifecycleState.resumed) _flush();
+    if (state == AppLifecycleState.resumed) {
+      final original = _suspended;
+      if (original != null) {
+        if (_controller.text != original.text) {
+          _controller.value = TextEditingValue(
+            text: original.text,
+            selection: original.selection,
+          );
+          _review = true;
+        }
+        _suspended = null;
+        if (mounted) setState(() {});
+      }
+    } else {
+      if (_composing && _suspended == null) {
+        _changed = true;
+        _flush();
+        _suspended = _controller.value;
+      } else {
+        _flush();
+      }
+    }
   }
 
   bool get _dirty => _controller.text.isNotEmpty || _photo != null;
@@ -124,31 +162,33 @@ class _ComposePageState extends ConsumerState<_AccountDraft>
       _storageError = true;
     }
     if (draft != null) _controller.text = draft.text;
-    _controller.addListener(_scheduleSave);
+    _controller.addListener(_inputChanged);
     if (draft == null) return;
     _photo = draft.photo;
     _photoUrl = draft.url;
     _anonymous = draft.anonymous;
     _avatarId = draft.avatar;
     _unconfirmed = draft.uncertain;
+    _review = draft.composing;
   }
 
   bool _remember() {
     _saveTimer?.cancel();
     if (_finished || _uid == 'anonymous' || !_changed) return true;
     try {
-      if (!_dirty) {
+      if (!_dirty && _suspended == null) {
         _cache.remove(_uid);
         _changed = false;
         return true;
       }
       _cache.save(_uid, (
-        text: _controller.text,
+        text: _suspended?.text ?? _controller.text,
         photo: _photo,
         url: _photoUrl,
         anonymous: _anonymous,
         avatar: _avatarId,
         uncertain: _unconfirmed,
+        composing: _review || _composing || _suspended != null,
       ));
       _changed = false;
       return true;
@@ -301,6 +341,15 @@ class _ComposePageState extends ConsumerState<_AccountDraft>
   }
 
   Future<void> _publish() async {
+    if (_composing || _suspended != null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(Translations.of(context).social.compose.finishInput),
+        ),
+      );
+      return;
+    }
+
     if (_submitting || _polishing) return;
     final t = Translations.of(context);
     FocusManager.instance.primaryFocus?.unfocus();
@@ -686,6 +735,16 @@ class _ComposePageState extends ConsumerState<_AccountDraft>
         MediaQuery.sizeOf(context).height -
                 MediaQuery.viewInsetsOf(context).bottom <
             320;
+    if (!compact && _revealOptions) {
+      _revealOptions = false;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        final anchor = _optionsKey.currentContext;
+        if (anchor != null) {
+          unawaited(Scrollable.ensureVisible(anchor, alignment: 0.12));
+        }
+      });
+    }
     return PopScope(
       canPop: !_submitting && !_dirty,
       onPopInvokedWithResult: (didPop, result) {
@@ -757,7 +816,7 @@ class _ComposePageState extends ConsumerState<_AccountDraft>
                             TextField(
                               controller: _controller,
                               readOnly: _submitting,
-                              minLines: compact ? 1 : 6,
+                              minLines: compact ? 2 : 6,
                               maxLines: compact ? 3 : 6,
                               scrollPadding: EdgeInsets.all(compact ? 4 : 20),
                               maxLength: maxChars,
@@ -782,6 +841,8 @@ class _ComposePageState extends ConsumerState<_AccountDraft>
                                   FocusManager.instance.primaryFocus?.unfocus(),
                               // 任何编辑作废润色前快照（撤销入口随之消失，不会覆盖新文字）。
                               onChanged: (_) {
+                                if (_suspended != null) return;
+                                _review = false;
                                 _failure = null;
                                 _textRevision++;
                                 _prePolishText = null;
@@ -798,13 +859,18 @@ class _ComposePageState extends ConsumerState<_AccountDraft>
                                 errorText: _storageError
                                     ? t.social.compose.storageError
                                     : null,
+                                helperText: _review && !compact
+                                    ? t.social.compose.reviewInput
+                                    : null,
+                                helperMaxLines: 2,
                                 hintText: t.social.compose.hint,
                               ),
                             ),
                             // AI 润色（端侧视觉模型；服务为 null = 开关关/模型未就绪 →
                             // 隐藏入口）；润色成功后出现常驻「撤销润色」，继续编辑即消失。
-                            if (ref.watch(postPolishServiceProvider) !=
-                                null) ...<Widget>[
+                            if (!compact &&
+                                ref.watch(postPolishServiceProvider) !=
+                                    null) ...<Widget>[
                               Align(
                                 alignment: Alignment.centerRight,
                                 child: TextButton.icon(
@@ -848,41 +914,48 @@ class _ComposePageState extends ConsumerState<_AccountDraft>
                                   ),
                                 ),
                             ],
-                            const SizedBox(height: AppSpacing.s2),
-                            // 配图：选图即上传，上传中禁用发布；失败可重试或不带图发布。
-                            _buildPhotoSection(t),
-                            if (_photo != null)
-                              Padding(
-                                padding: const EdgeInsets.only(
-                                  top: AppSpacing.s2,
-                                ),
-                                child: Text(
-                                  t.social.compose.photoReviewHint,
-                                  style: textStyles.textSm.copyWith(
-                                    color: colors.textSecondary,
+                            if (!compact) ...[
+                              const SizedBox(height: AppSpacing.s2),
+                              // 配图：选图即上传，上传中禁用发布；失败可重试或不带图发布。
+                              KeyedSubtree(
+                                key: _optionsKey,
+                                child: _buildPhotoSection(t),
+                              ),
+                              if (_photo != null)
+                                Padding(
+                                  padding: const EdgeInsets.only(
+                                    top: AppSpacing.s2,
+                                  ),
+                                  child: Text(
+                                    t.social.compose.photoReviewHint,
+                                    style: textStyles.textSm.copyWith(
+                                      color: colors.textSecondary,
+                                    ),
                                   ),
                                 ),
-                              ),
-                            const SizedBox(height: AppSpacing.s2),
-                            // 匿名发布 + 默认头像选择。
-                            _buildAnonymousSection(t, colors, textStyles),
+                              const SizedBox(height: AppSpacing.s2),
+                              // 匿名发布 + 默认头像选择。
+                              _buildAnonymousSection(t, colors, textStyles),
+                            ],
                           ],
                         ),
                       ),
                     ),
-                    const SizedBox(height: AppSpacing.s6),
-                    BusyFilledButton(
-                      label: _unconfirmed
-                          ? t.social.compose.retryDraft
-                          : _photo != null
-                          ? t.social.compose.submitForReview
-                          : t.social.compose.publish,
-                      busyLabel: _photo != null
-                          ? t.social.compose.submitForReview
-                          : t.social.compose.publish,
-                      busy: _submitting || _uploading || _polishing,
-                      onPressed: _publish,
-                    ),
+                    if (!compact) ...[
+                      const SizedBox(height: AppSpacing.s6),
+                      BusyFilledButton(
+                        label: _unconfirmed
+                            ? t.social.compose.retryDraft
+                            : _photo != null
+                            ? t.social.compose.submitForReview
+                            : t.social.compose.publish,
+                        busyLabel: _photo != null
+                            ? t.social.compose.submitForReview
+                            : t.social.compose.publish,
+                        busy: _submitting || _uploading || _polishing,
+                        onPressed: _publish,
+                      ),
+                    ],
                     if (_failure != null)
                       Semantics(
                         liveRegion: true,
@@ -907,10 +980,39 @@ class _ComposePageState extends ConsumerState<_AccountDraft>
                 ),
               ),
               if (compact)
-                IconButton.filledTonal(
-                  tooltip: t.record.weight.hideKeys,
-                  icon: const Icon(Icons.keyboard_hide_outlined),
-                  onPressed: () => FocusScope.of(context).unfocus(),
+                SizedBox(
+                  width: MediaQuery.sizeOf(context).width > 500 ? 152 : 100,
+                  child: SingleChildScrollView(
+                    child: Wrap(
+                      alignment: WrapAlignment.center,
+                      children: [
+                        IconButton.filledTonal(
+                          tooltip: t.record.weight.hideKeys,
+                          icon: const Icon(Icons.keyboard_hide_outlined),
+                          onPressed: () => FocusScope.of(context).unfocus(),
+                        ),
+                        IconButton(
+                          tooltip: t.social.compose.options,
+                          icon: Icon(
+                            _anonymous
+                                ? Icons.visibility_off_outlined
+                                : Icons.tune,
+                          ),
+                          onPressed: _showOptions,
+                        ),
+                        IconButton.filled(
+                          tooltip: _photo != null
+                              ? t.social.compose.submitForReview
+                              : t.social.compose.publish,
+                          icon: const Icon(Icons.send_outlined),
+                          onPressed:
+                              _submitting || _uploading || _polishing || _review
+                              ? null
+                              : _publish,
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
             ],
           ),

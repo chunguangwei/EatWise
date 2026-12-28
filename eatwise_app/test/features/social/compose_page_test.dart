@@ -113,11 +113,42 @@ void main() {
     expect(store.has('A'), isFalse);
     await unmount(tester);
   });
+  testWidgets('切后台未确认拼音不被迟到的候选覆盖，恢复后选词照常保存', (tester) async {
+    await pumpCompose(tester);
+    final field = find.byType(TextField);
+    final store = ProviderScope.containerOf(
+      tester.element(field),
+    ).read(draftStoreProvider);
+    await tester.tap(field);
+    await tester.pump();
+    tester.testTextInput.updateEditingValue(
+      const TextEditingValue(
+        text: '早餐pin',
+        selection: TextSelection.collapsed(offset: 5),
+        composing: TextRange(start: 2, end: 5),
+      ),
+    );
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    expect(store.read('A')!.composing, isTrue);
+    final controller = tester.widget<TextField>(field).controller!;
+    controller.text = '早餐品';
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(store.read('A')!.text, '早餐pin');
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pump();
+    expect(controller.text, '早餐pin');
+    await tester.enterText(field, '早餐拼盘');
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(store.read('A')!.text, '早餐拼盘');
+    expect(store.read('A')!.composing, isFalse);
+    await unmount(tester);
+  });
   testWidgets('横屏拼音组合不中断且收键盘后保留草稿', (tester) async {
     addTearDown(tester.view.reset);
+    await pumpCompose(tester);
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(390, 844);
-    await pumpCompose(tester);
+    await tester.pump();
     await tester.tap(find.byType(TextField));
     await tester.pump();
     final editor = find.byType(EditableText);
@@ -133,6 +164,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.state<EditableTextState>(editor), same(state));
     expect(state.widget.controller.value, draft);
+    expect(find.byTooltip('图片和匿名设置').hitTestable(), findsOneWidget);
+    expect(find.byTooltip('发布').hitTestable(), findsOneWidget);
+    expect(find.text('添加图片'), findsNothing);
     expect(state.widget.focusNode.hasFocus, isTrue);
     tester.testTextInput.enterText('拼');
     await tester.tap(find.byIcon(Icons.keyboard_hide_outlined));

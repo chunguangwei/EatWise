@@ -575,6 +575,8 @@ class _Translations$record$pending$en extends Translations$record$pending$zh_CN 
 	final TranslationsEn _root; // ignore: unused_field
 
 	// Translations
+	@override String get last => 'Last successful retry this session';
+	@override String get status => 'Record sync status';
 	@override String get local => 'Local';
 	@override String get sending => 'Syncing';
 	@override String get waiting => 'Pending';
@@ -1845,6 +1847,13 @@ class _Translations$social$compose$en extends Translations$social$compose$zh_CN 
 	@override String get submittedForReview => 'Submitted for review. Only you can see it for now.';
 	@override String get discardDraft => 'Discard draft';
 	@override String get retryDraft => 'Retry original post';
+	@override String get reviewInput => 'Check the unfinished input before posting.';
+	@override String get finishInput => 'Finish composing first';
+	@override String get manage => 'View draft';
+	@override String get removePrompt => 'Delete this local draft?';
+	@override String get photoOnly => 'Photo draft';
+	@override String get editedAt => 'Last edited';
+	@override String get options => 'Photo and anonymity';
 	@override String get keepPrompt => 'Keep this draft on this device for 7 days? Only this account can resume it.';
 	@override String get resume => 'Resume draft';
 	@override String get storageError => 'Draft unavailable. Check device storage and retry.';
@@ -2866,6 +2875,8 @@ extension on TranslationsEn {
 			'record.entries.frequent' => 'Usual',
 			'record.entries.exercise' => 'Exercise',
 			'record.entries.comingSoon' => 'Coming soon — search manually to log for now',
+			'record.pending.last' => 'Last successful retry this session',
+			'record.pending.status' => 'Record sync status',
 			'record.pending.local' => 'Local',
 			'record.pending.sending' => 'Syncing',
 			'record.pending.waiting' => 'Pending',
@@ -3216,10 +3227,10 @@ extension on TranslationsEn {
 			'fasting.home.nextFast' => ({required Object time}) => 'Fast starts at ${time}',
 			'fasting.home.eatingHint' => ({required Object time}) => 'You are in the eating window — fasting resumes automatically at ${time}',
 			'fasting.home.planTag' => ({required Object fast, required Object start, required Object end}) => '${fast}-hour fast · Eating window ${start}–${end}',
-			'fasting.home.pendingPlanEdit' => 'Edit',
-			'fasting.home.pendingPlanApply' => 'Apply now',
 			_ => null,
 		} ?? switch (path) {
+			'fasting.home.pendingPlanEdit' => 'Edit',
+			'fasting.home.pendingPlanApply' => 'Apply now',
 			'fasting.home.pendingPlanApplied' => 'New plan applied immediately',
 			'fasting.home.pendingPlanRescheduled' => 'New plan updated — still takes effect as scheduled',
 			'fasting.home.pendingPlanBadge' => 'Upcoming plan',
@@ -3730,10 +3741,10 @@ extension on TranslationsEn {
 			'social.feed.emptySubtitle' => 'Post your first check-in and light the way for others.',
 			'social.feed.emptyCta' => 'Check in',
 			'social.feed.errorTitle' => 'Couldn\'t load the feed. Please try again.',
-			'social.feed.pendingBadge' => 'Under review — visible only to you',
-			'social.feed.streakBadge' => ({required Object days}) => '${days}-day streak',
 			_ => null,
 		} ?? switch (path) {
+			'social.feed.pendingBadge' => 'Under review — visible only to you',
+			'social.feed.streakBadge' => ({required Object days}) => '${days}-day streak',
 			'social.feed.like' => 'Like',
 			'social.feed.report' => 'Report',
 			'social.feed.reportConfirm' => 'Report this check-in? It will be taken down and sent for manual review.',
@@ -3796,6 +3807,13 @@ extension on TranslationsEn {
 			'social.compose.submittedForReview' => 'Submitted for review. Only you can see it for now.',
 			'social.compose.discardDraft' => 'Discard draft',
 			'social.compose.retryDraft' => 'Retry original post',
+			'social.compose.reviewInput' => 'Check the unfinished input before posting.',
+			'social.compose.finishInput' => 'Finish composing first',
+			'social.compose.manage' => 'View draft',
+			'social.compose.removePrompt' => 'Delete this local draft?',
+			'social.compose.photoOnly' => 'Photo draft',
+			'social.compose.editedAt' => 'Last edited',
+			'social.compose.options' => 'Photo and anonymity',
 			'social.compose.keepPrompt' => 'Keep this draft on this device for 7 days? Only this account can resume it.',
 			'social.compose.resume' => 'Resume draft',
 			'social.compose.storageError' => 'Draft unavailable. Check device storage and retry.',

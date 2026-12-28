@@ -15,11 +15,28 @@ void main() {
     anonymous: true,
     avatar: 3,
     uncertain: true,
+    composing: true,
   );
   setUp(() {
     final dir = Directory.systemTemp.createTempSync('compose-test');
     addTearDown(() => dir.deleteSync(recursive: true));
     path = '${dir.path}/draft.db';
+  });
+  test('旧版草稿无拼音状态列，升级保留原文且默认已确认', () {
+    sqlite3.open(path)
+      ..execute(
+        'CREATE TABLE drafts(uid TEXT PRIMARY KEY, body TEXT NOT NULL, photo BLOB, url TEXT, anonymous INTEGER, avatar INTEGER, uncertain INTEGER, updated INTEGER)',
+      )
+      ..execute('INSERT INTO drafts VALUES(?,?,NULL,NULL,0,0,0,?)', [
+        'A',
+        '旧内容',
+        DateTime.now().millisecondsSinceEpoch,
+      ])
+      ..close();
+    final store = DraftStore(path);
+    addTearDown(store.close);
+    expect(store.read('A')!.text, '旧内容');
+    expect(store.read('A')!.composing, isFalse);
   });
   test('多次编辑后关闭数据库重开，图片、回执状态、匿名头像和账号隔离', () {
     DraftStore(path)
@@ -37,6 +54,8 @@ void main() {
     expect(restored.anonymous, isTrue);
     expect(restored.avatar, 3);
     expect(restored.uncertain, isTrue);
+    expect(restored.composing, isTrue);
+    expect(store.updated('a'), isNotNull);
     expect(store.has('anonymous'), isFalse);
     expect(store.read('b')!.text, 'B');
     store.remove('a');

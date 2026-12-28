@@ -1,7 +1,9 @@
 import 'package:eatwise/app/l10n/strings.g.dart';
 import 'package:eatwise/core/theme/app_colors.dart';
 import 'package:eatwise/core/theme/app_theme.dart';
+import 'package:eatwise/features/auth/application/auth_providers.dart';
 import 'package:eatwise/features/social/application/feed_controller.dart';
+import 'package:eatwise/features/social/data/draft_store.dart';
 import 'package:eatwise/features/social/data/social_api.dart';
 import 'package:eatwise/features/social/presentation/community_feed_page.dart';
 import 'package:eatwise/features/social/presentation/compose_page.dart';
@@ -31,6 +33,7 @@ void main() {
   });
 
   List<Override> overrides() => <Override>[
+    authUserIdProvider.overrideWithValue('A'),
     socialApiProvider.overrideWithValue(api),
     socialNowProvider.overrideWithValue(() => fixedNow),
     streakApiProvider.overrideWithValue(FakeStreakApi()),
@@ -78,6 +81,37 @@ void main() {
     await tester.pump(const Duration(milliseconds: 1));
   }
 
+  testWidgets('草稿预览显示时间，取消删除保留，确认仅清理本账号', (tester) async {
+    await pumpFeed(tester);
+    final store = ProviderScope.containerOf(
+      tester.element(find.byType(CommunityFeedPage)),
+    ).read(draftStoreProvider);
+    const draft = (
+      text: '原稿',
+      photo: null,
+      url: null,
+      anonymous: false,
+      avatar: 0,
+      uncertain: false,
+      composing: false,
+    );
+    store.save('A', draft);
+    store.save('B', draft);
+    await tester.pumpAndSettle();
+    for (final cancel in [true, false]) {
+      await tester.tap(find.byTooltip('查看草稿'));
+      await tester.pumpAndSettle();
+      expect(find.text('原稿'), findsOneWidget);
+      expect(find.textContaining('上次编辑'), findsOneWidget);
+      await tester.tap(find.text('放弃原稿'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(cancel ? '取消' : '放弃原稿'));
+      await tester.pumpAndSettle();
+      expect(store.has('A'), cancel);
+      expect(store.has('B'), isTrue);
+    }
+    await unmount(tester);
+  });
   testWidgets('加载中骨架 → 空态引导发布（文案 + CTA + FAB）', (tester) async {
     await pumpFeed(tester);
     expect(find.text('这里在等今天第一口美食登场。'), findsOneWidget);

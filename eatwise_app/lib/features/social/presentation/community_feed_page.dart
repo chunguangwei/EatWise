@@ -83,6 +83,94 @@ class _CommunityFeedPageState extends ConsumerState<CommunityFeedPage> {
     }
   }
 
+  Future<void> _inspectDraft(String uid, DraftStore store) async {
+    final t = Translations.of(context);
+    bool current() => mounted && ref.read(authUserIdProvider) == uid;
+    try {
+      final draft = store.read(uid);
+      final edited = store.updated(uid);
+      if (draft == null || edited == null) return;
+      final l = MaterialLocalizations.of(context);
+      final time =
+          '${l.formatMediumDate(edited)} ${l.formatTimeOfDay(TimeOfDay.fromDateTime(edited))}';
+      final action = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => Consumer(
+          builder: (ctx, ref, _) {
+            if (ref.watch(authUserIdProvider) != uid) {
+              return const SizedBox.shrink();
+            }
+            return AlertDialog(
+              scrollable: true,
+              title: Text(t.social.compose.manage),
+              content: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    '${t.social.compose.editedAt} · $time',
+                    style: Theme.of(ctx).textTheme.bodySmall,
+                  ),
+                  const SizedBox(height: 12),
+                  Text(
+                    draft.text.isEmpty
+                        ? t.social.compose.photoOnly
+                        : draft.text,
+                    maxLines: 5,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  if (draft.photo != null && draft.text.isNotEmpty)
+                    Text(t.social.compose.photoOnly),
+                ],
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(ctx, false),
+                  child: Text(t.social.compose.discardDraft),
+                ),
+                FilledButton(
+                  onPressed: () => Navigator.pop(ctx, true),
+                  child: Text(t.social.compose.resume),
+                ),
+              ],
+            );
+          },
+        ),
+      );
+      if (!mounted || !current() || action == null) return;
+      if (action) {
+        await context.push<void>('/community/compose');
+        return;
+      }
+      final discard = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          scrollable: true,
+          title: Text(t.social.compose.removePrompt),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: Text(t.common.action.cancel),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: Text(t.social.compose.discardDraft),
+            ),
+          ],
+        ),
+      );
+      if (discard == true && current() && store.updated(uid) == edited) {
+        store.remove(uid);
+      }
+    } on Object {
+      if (mounted && current()) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(t.social.compose.storageError)));
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = Translations.of(context);
@@ -117,10 +205,30 @@ class _CommunityFeedPageState extends ConsumerState<CommunityFeedPage> {
                   return Padding(
                     padding: const EdgeInsetsDirectional.only(end: 12),
                     child: resume
-                        ? TextButton.icon(
-                            onPressed: () => context.push('/community/compose'),
-                            icon: const Icon(Icons.edit_note),
-                            label: Text(t.social.compose.resume),
+                        ? Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              IconButton(
+                                tooltip: t.social.compose.manage,
+                                onPressed: () => _inspectDraft(uid, store),
+                                icon: const Icon(Icons.more_horiz),
+                              ),
+                              TextButton(
+                                onPressed: () =>
+                                    context.push('/community/compose'),
+                                child: ConstrainedBox(
+                                  constraints: BoxConstraints(
+                                    maxWidth:
+                                        MediaQuery.sizeOf(context).width * .27,
+                                  ),
+                                  child: Text(
+                                    t.social.compose.resume,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                              ),
+                            ],
                           )
                         : SizedBox.square(
                             dimension: 48,
