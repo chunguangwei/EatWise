@@ -74,6 +74,7 @@ class _TodayMealListState extends State<TodayMealList> {
 
   final _target = GlobalKey();
   final _heading = GlobalKey();
+  final _title = GlobalKey();
   (String, String?)? _lastTarget;
   Size? _viewport;
 
@@ -125,6 +126,18 @@ class _TodayMealListState extends State<TodayMealList> {
       if (heading != null && heading.attached) {
         final top = viewport.getOffsetToReveal(heading, 0).offset;
         if (top >= end && offset > top) offset = top;
+        // A disappearing feedback strip can leave only part of the title.
+        // Keep the entire title if the target still fits, else start at the meal.
+        final title = _title.currentContext?.findRenderObject();
+        if (title is RenderBox &&
+            title.attached &&
+            offset > 0 &&
+            offset < top) {
+          final titleStart = viewport.getOffsetToReveal(title, 0).offset;
+          if (offset < titleStart + title.size.height && top >= end) {
+            offset = end <= 0 ? 0 : top;
+          }
+        }
       }
       offset = offset.clamp(position.minScrollExtent, position.maxScrollExtent);
       if ((position.pixels - offset).abs() > .5) position.jumpTo(offset);
@@ -173,6 +186,7 @@ class _TodayMealListState extends State<TodayMealList> {
                 if (!narrow)
                   Text(
                     t.record.today.title,
+                    key: _title,
                     style: textStyles.textLg.copyWith(
                       color: colors.textPrimary,
                       fontWeight: FontWeight.w600,

@@ -54,6 +54,7 @@ Future<void> showFoodDetailSheet({
   required void Function(String, MealType, bool) onConfirm,
   RecordRepository? owner,
   MealType? initialMeal,
+  bool focusAmount = false,
   String initialAmount = '',
   ValueChanged<String>? onAmountChanged,
 }) {
@@ -73,6 +74,7 @@ Future<void> showFoodDetailSheet({
         food: food,
         initialMeal: initialMeal,
         initialAmount: initialAmount,
+        focusAmount: focusAmount,
         onAmountChanged: onAmountChanged,
         onConfirm: (amountText, meal, again) {
           if (submitted || ModalRoute.of(sheetContext)?.isCurrent != true) {
@@ -97,6 +99,7 @@ class FoodDetailSheet extends ConsumerStatefulWidget {
     required this.onConfirm,
     this.initialMeal,
     this.initialAmount = '',
+    this.focusAmount = false,
     this.onAmountChanged,
     super.key,
   });
@@ -107,6 +110,7 @@ class FoodDetailSheet extends ConsumerStatefulWidget {
   /// 「确认记录」回调（份量输入原文，校验由既有入账流程统一做）。
   final void Function(String, MealType, bool) onConfirm;
   final MealType? initialMeal;
+  final bool focusAmount;
   final String initialAmount;
   final ValueChanged<String>? onAmountChanged;
 
@@ -342,6 +346,7 @@ class _FoodDetailSheetState extends ConsumerState<FoodDetailSheet>
                 child: TextField(
                   controller: _amountController,
                   focusNode: amountFocus,
+                  autofocus: widget.focusAmount,
                   onChanged: widget.onAmountChanged,
                   textInputAction: TextInputAction.done,
                   keyboardType: const TextInputType.numberWithOptions(

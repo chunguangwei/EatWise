@@ -73,6 +73,27 @@ void main() {
   }
 
   test(
+    'reconnect during an offline flight retries only after it settles',
+    () async {
+      final (db, _, engine, remote) = await setup();
+      remote.retryable = true;
+      final first = engine.syncNow();
+      await remote.entered.future;
+      final next = engine.retryOnReconnect(() {
+        remote.retryable = false;
+        return true;
+      });
+      expect(remote.pushes, 1);
+      remote.gate.complete();
+      await Future.wait([first, next]);
+      expect(remote.pushes, 2);
+      expect(
+        (await db.select(db.foodEntries).get()).single.syncStatus,
+        SyncStatus.synced,
+      );
+    },
+  );
+  test(
     'manual caller joins an in-flight retry and waits for the real upload',
     () async {
       final (_, _, engine, remote) = await setup();

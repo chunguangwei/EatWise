@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:typed_data';
 
+import 'package:connectivity_plus/connectivity_plus.dart';
+
 import 'package:eatwise/app/l10n/strings.g.dart';
 import 'package:eatwise/app/router/app_router.dart';
 import 'package:eatwise/core/analytics/analytics_environment.dart';
@@ -229,7 +231,8 @@ final _foregroundSyncLifecycleProvider = Provider<void>((ref) {
     },
   );
   ref.onDispose(healthLifecycle.dispose);
-  final observer = ForegroundSyncObserver(
+  late final ForegroundSyncObserver observer;
+  observer = ForegroundSyncObserver(
     isLoggedIn: () => authGate.loggedIn,
     hasPending: () =>
         ref.read(healthAllowedProvider) &&
@@ -238,7 +241,28 @@ final _foregroundSyncLifecycleProvider = Provider<void>((ref) {
     initialState:
         WidgetsBinding.instance.lifecycleState ?? AppLifecycleState.resumed,
     triggerSync: () => unawaited(ref.read(recordSyncEngineProvider).syncNow()),
+    onReconnect: () {
+      final engine = ref.read(recordSyncEngineProvider);
+      unawaited(
+        engine.retryOnReconnect(
+          () =>
+              observer.canRetry &&
+              identical(engine, ref.read(recordSyncEngineProvider)),
+        ),
+      );
+    },
   );
+  final links = Connectivity().onConnectivityChanged.listen(
+    (links) {
+      observer.networkChanged(
+        links.any((link) => link != ConnectivityResult.none),
+      );
+    },
+    onError: (Object _) {
+      /* periodic retry remains available */
+    },
+  );
+  ref.onDispose(() => unawaited(links.cancel()));
   WidgetsBinding.instance.addObserver(observer);
   authGate.addListener(observer.updateConditions);
   ref.listen(weightPendingProvider, (_, _) => observer.updateConditions());
