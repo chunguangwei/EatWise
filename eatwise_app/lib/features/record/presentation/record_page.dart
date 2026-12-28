@@ -786,10 +786,7 @@ class _RecordPageState extends ConsumerState<_RecordSession> {
                     Navigator.pop(context);
                   }
                 });
-                return const FractionallySizedBox(
-                  heightFactor: .88,
-                  child: SafeArea(child: HealthPermission()),
-                );
+                return const SafeArea(child: HealthPermission(sheet: true));
               },
             ),
           )
@@ -843,6 +840,34 @@ class _RecordPageState extends ConsumerState<_RecordSession> {
                 selected == null &&
                 constraints.maxWidth >= 440 &&
                 constraints.maxHeight < 450;
+            Widget syncLabel(IconData icon, String text, {int? count}) {
+              final glyph = Icon(icon, size: 18, color: colors.actionPrimary);
+              return SizedBox(
+                width: 46,
+                height: 36,
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    if (count != null)
+                      Badge.count(count: count, child: glyph)
+                    else
+                      glyph,
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        text,
+                        style: TextStyle(
+                          color: colors.actionPrimary,
+                          fontSize: 11,
+                          height: 1.2,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            }
+
             final narrowPane = splitLog && constraints.maxWidth < 600;
             final narrowStatus = narrowPane && allowed && !syncing;
             final errorText =
@@ -1030,9 +1055,9 @@ class _RecordPageState extends ConsumerState<_RecordSession> {
                                                       t.record.weight.hideKeys,
                                                   onPressed:
                                                       _searchFocusNode.unfocus,
-                                                  icon: Icon(
+                                                  icon: syncLabel(
                                                     Icons.cloud_done_outlined,
-                                                    color: colors.actionPrimary,
+                                                    t.record.pending.done,
                                                   ),
                                                 ),
                                               )
@@ -1048,19 +1073,36 @@ class _RecordPageState extends ConsumerState<_RecordSession> {
                                                     ),
                                                     tooltip: bannerText,
                                                     onPressed: syncAction,
-                                                    icon: Badge.count(
+                                                    icon: syncLabel(
+                                                      !allowed
+                                                          ? Icons.lock_outline
+                                                          : syncing
+                                                          ? Icons
+                                                                .cloud_sync_outlined
+                                                          : Icons
+                                                                .cloud_upload_outlined,
+                                                      !allowed
+                                                          ? t
+                                                                .record
+                                                                .pending
+                                                                .local
+                                                          : syncing
+                                                          ? t
+                                                                .record
+                                                                .pending
+                                                                .sending
+                                                          : _retryFeedback ==
+                                                                PendingSyncResult
+                                                                    .network
+                                                          ? t
+                                                                .record
+                                                                .pending
+                                                                .networkError
+                                                          : t
+                                                                .record
+                                                                .pending
+                                                                .waiting,
                                                       count: pendingCount,
-                                                      child: Icon(
-                                                        !allowed
-                                                            ? Icons.lock_outline
-                                                            : syncing
-                                                            ? Icons
-                                                                  .cloud_sync_outlined
-                                                            : Icons
-                                                                  .cloud_upload_outlined,
-                                                        color: colors
-                                                            .actionPrimary,
-                                                      ),
                                                     ),
                                                   ),
                                                   IconButton(

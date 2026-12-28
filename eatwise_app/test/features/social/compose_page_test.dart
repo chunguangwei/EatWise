@@ -9,6 +9,7 @@ import 'package:eatwise/features/auth/application/auth_providers.dart';
 import 'package:eatwise/features/social/application/feed_controller.dart';
 import 'package:eatwise/features/social/application/post_polish_providers.dart';
 import 'package:eatwise/features/social/application/post_polish_service.dart';
+import 'package:eatwise/features/social/data/draft_store.dart';
 import 'package:eatwise/features/social/presentation/compose_page.dart';
 import 'package:eatwise/features/streak/application/streak_controller.dart';
 import 'package:eatwise/features/streak/data/streak_api.dart';
@@ -93,6 +94,25 @@ void main() {
     await tester.pump(const Duration(milliseconds: 1));
   }
 
+  testWidgets('自动保存最后一次编辑，切后台立即刷新，清空不复活', (tester) async {
+    await pumpCompose(tester);
+    final field = find.byType(TextField);
+    final store = ProviderScope.containerOf(
+      tester.element(field),
+    ).read(draftStoreProvider);
+    await tester.enterText(field, '第一版');
+    await tester.enterText(field, '第二版');
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(store.read('A')!.text, '第二版');
+    await tester.enterText(field, '刚刚编辑');
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    expect(store.read('A')!.text, '刚刚编辑');
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.enterText(field, '');
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(store.has('A'), isFalse);
+    await unmount(tester);
+  });
   testWidgets('横屏拼音组合不中断且收键盘后保留草稿', (tester) async {
     addTearDown(tester.view.reset);
     tester.view.devicePixelRatio = 1;

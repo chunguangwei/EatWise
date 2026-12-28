@@ -259,6 +259,10 @@ void main() {
     final button = find.widgetWithText(FilledButton, '同意使用健康数据');
     expect(button.hitTestable(), findsOneWidget);
     expect(tester.getRect(button).bottom, lessThanOrEqualTo(369));
+    await tester.tap(find.text('暂不授权'));
+    await tester.pumpAndSettle();
+    expect(button, findsNothing);
+    expect(find.textContaining('已保存在本机'), findsOneWidget);
     await settleUi(tester);
   });
 

@@ -575,6 +575,11 @@ class _Translations$record$pending$en extends Translations$record$pending$zh_CN 
 	final TranslationsEn _root; // ignore: unused_field
 
 	// Translations
+	@override String get local => 'Local';
+	@override String get sending => 'Syncing';
+	@override String get waiting => 'Pending';
+	@override String get done => 'Synced';
+	@override String get later => 'Not now';
 	@override String shortRetry({required Object count}) => 'Retry (${count})';
 	@override String get networkError => 'Network error';
 	@override String get uploading => 'Syncing records…';
@@ -1840,7 +1845,9 @@ class _Translations$social$compose$en extends Translations$social$compose$zh_CN 
 	@override String get submittedForReview => 'Submitted for review. Only you can see it for now.';
 	@override String get discardDraft => 'Discard draft';
 	@override String get retryDraft => 'Retry original post';
-	@override String get keepPrompt => 'Keep this draft for this account until the app closes?';
+	@override String get keepPrompt => 'Keep this draft on this device for 7 days? Only this account can resume it.';
+	@override String get resume => 'Resume draft';
+	@override String get storageError => 'Draft unavailable. Check device storage and retry.';
 	@override String get keepDraft => 'Keep draft';
 	@override String get leaveDraft => 'Text and photos are discarded on exit. Retry here.';
 }
@@ -2859,6 +2866,11 @@ extension on TranslationsEn {
 			'record.entries.frequent' => 'Usual',
 			'record.entries.exercise' => 'Exercise',
 			'record.entries.comingSoon' => 'Coming soon — search manually to log for now',
+			'record.pending.local' => 'Local',
+			'record.pending.sending' => 'Syncing',
+			'record.pending.waiting' => 'Pending',
+			'record.pending.done' => 'Synced',
+			'record.pending.later' => 'Not now',
 			'record.pending.shortRetry' => ({required Object count}) => 'Retry (${count})',
 			'record.pending.networkError' => 'Network error',
 			'record.pending.uploading' => 'Syncing records…',
@@ -3206,13 +3218,13 @@ extension on TranslationsEn {
 			'fasting.home.planTag' => ({required Object fast, required Object start, required Object end}) => '${fast}-hour fast · Eating window ${start}–${end}',
 			'fasting.home.pendingPlanEdit' => 'Edit',
 			'fasting.home.pendingPlanApply' => 'Apply now',
+			_ => null,
+		} ?? switch (path) {
 			'fasting.home.pendingPlanApplied' => 'New plan applied immediately',
 			'fasting.home.pendingPlanRescheduled' => 'New plan updated — still takes effect as scheduled',
 			'fasting.home.pendingPlanBadge' => 'Upcoming plan',
 			'fasting.home.pendingPlanEffective' => ({required Object date}) => 'Starts automatically on ${date} at 0:00',
 			'fasting.home.pendingPlanCancelBody' => 'Canceling keeps your current plan; this plan change will not take effect.',
-			_ => null,
-		} ?? switch (path) {
 			'fasting.home.pendingPlanCancelled' => 'New plan canceled — your current plan stays',
 			'fasting.home.noPlanSubtitle' => 'Answer 3 quick questions to find your fasting rhythm',
 			'fasting.home.celebrationTitle' => 'Fast complete! Your body just did a quiet deep-clean ✨',
@@ -3720,13 +3732,13 @@ extension on TranslationsEn {
 			'social.feed.errorTitle' => 'Couldn\'t load the feed. Please try again.',
 			'social.feed.pendingBadge' => 'Under review — visible only to you',
 			'social.feed.streakBadge' => ({required Object days}) => '${days}-day streak',
+			_ => null,
+		} ?? switch (path) {
 			'social.feed.like' => 'Like',
 			'social.feed.report' => 'Report',
 			'social.feed.reportConfirm' => 'Report this check-in? It will be taken down and sent for manual review.',
 			'social.feed.reported' => 'Reported. Thanks for the heads-up.',
 			'social.feed.reportFailed' => 'Couldn\'t report. Please try again later.',
-			_ => null,
-		} ?? switch (path) {
 			'social.feed.expand' => 'Expand',
 			'social.feed.collapse' => 'Collapse',
 			'social.feed.justNow' => 'Just now',
@@ -3784,7 +3796,9 @@ extension on TranslationsEn {
 			'social.compose.submittedForReview' => 'Submitted for review. Only you can see it for now.',
 			'social.compose.discardDraft' => 'Discard draft',
 			'social.compose.retryDraft' => 'Retry original post',
-			'social.compose.keepPrompt' => 'Keep this draft for this account until the app closes?',
+			'social.compose.keepPrompt' => 'Keep this draft on this device for 7 days? Only this account can resume it.',
+			'social.compose.resume' => 'Resume draft',
+			'social.compose.storageError' => 'Draft unavailable. Check device storage and retry.',
 			'social.compose.keepDraft' => 'Keep draft',
 			'social.compose.leaveDraft' => 'Text and photos are discarded on exit. Retry here.',
 			'auth.login.title' => 'Sign in',

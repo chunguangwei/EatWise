@@ -16,6 +16,7 @@ import 'package:eatwise/features/record/recognition/data/photo_picker_gateway.da
 import 'package:eatwise/features/social/application/feed_controller.dart';
 import 'package:eatwise/features/social/application/post_polish_providers.dart';
 import 'package:eatwise/features/social/application/post_polish_service.dart';
+import 'package:eatwise/features/social/data/draft_store.dart';
 import 'package:eatwise/features/social/data/post_retry_store.dart';
 import 'package:eatwise/features/social/domain/social_avatars.dart';
 import 'package:eatwise/features/streak/application/streak_controller.dart';
@@ -26,17 +27,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 final composePhotoPickerProvider = Provider<PhotoPickerGateway>((ref) {
   return ImagePickerPhotoGateway();
 });
-
-// Keep unpublished text and image bytes in memory only. Never auto-publish.
-typedef _Draft = ({
-  String text,
-  Uint8List? photo,
-  String? url,
-  bool anonymous,
-  int avatar,
-  bool uncertain,
-});
-final _drafts = Provider((ref) => <String, _Draft>{});
 
 /// 打卡发布页（M5：文字 ≤500 字计数 + 配图 + streak 徽章 + 乐观发布）。
 ///
@@ -58,7 +48,8 @@ class _AccountDraft extends ConsumerStatefulWidget {
   ConsumerState<_AccountDraft> createState() => _ComposePageState();
 }
 
-class _ComposePageState extends ConsumerState<_AccountDraft> {
+class _ComposePageState extends ConsumerState<_AccountDraft>
+    with WidgetsBindingObserver {
   String? _message;
   bool _unconfirmed = false;
   String? get _failure => _unconfirmed
@@ -95,7 +86,28 @@ class _ComposePageState extends ConsumerState<_AccountDraft> {
   int _avatarId = 0;
 
   late final String _uid;
-  late final Map<String, _Draft> _cache;
+  late final DraftStore _cache;
+  Timer? _saveTimer;
+  bool _storageError = false;
+  bool _changed = false;
+  void _scheduleSave() {
+    if (_finished || _uid == 'anonymous') return;
+    _changed = true;
+    _saveTimer?.cancel();
+    _saveTimer = Timer(const Duration(milliseconds: 350), _flush);
+  }
+
+  void _flush() {
+    if (!_changed || _finished) return;
+    final ok = _remember();
+    if (mounted && _storageError == ok) setState(() => _storageError = !ok);
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed) _flush();
+  }
+
   bool get _dirty => _controller.text.isNotEmpty || _photo != null;
   bool _finished = false;
 
@@ -103,10 +115,17 @@ class _ComposePageState extends ConsumerState<_AccountDraft> {
   void initState() {
     super.initState();
     _uid = ref.read(authUserIdProvider);
-    _cache = ref.read(_drafts);
-    final draft = _cache[_uid];
+    _cache = ref.read(draftStoreProvider);
+    WidgetsBinding.instance.addObserver(this);
+    PostDraft? draft;
+    try {
+      draft = _cache.read(_uid);
+    } on Object {
+      _storageError = true;
+    }
+    if (draft != null) _controller.text = draft.text;
+    _controller.addListener(_scheduleSave);
     if (draft == null) return;
-    _controller.text = draft.text;
     _photo = draft.photo;
     _photoUrl = draft.url;
     _anonymous = draft.anonymous;
@@ -114,24 +133,34 @@ class _ComposePageState extends ConsumerState<_AccountDraft> {
     _unconfirmed = draft.uncertain;
   }
 
-  void _remember() {
-    if (_finished || _uid == 'anonymous') return;
-    if (!_dirty) {
-      _cache.remove(_uid);
-      return;
+  bool _remember() {
+    _saveTimer?.cancel();
+    if (_finished || _uid == 'anonymous' || !_changed) return true;
+    try {
+      if (!_dirty) {
+        _cache.remove(_uid);
+        _changed = false;
+        return true;
+      }
+      _cache.save(_uid, (
+        text: _controller.text,
+        photo: _photo,
+        url: _photoUrl,
+        anonymous: _anonymous,
+        avatar: _avatarId,
+        uncertain: _unconfirmed,
+      ));
+      _changed = false;
+      return true;
+    } on Object {
+      return false;
     }
-    _cache[_uid] = (
-      text: _controller.text,
-      photo: _photo,
-      url: _photoUrl,
-      anonymous: _anonymous,
-      avatar: _avatarId,
-      uncertain: _unconfirmed,
-    );
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _saveTimer?.cancel();
     _remember();
     _controller.dispose();
     super.dispose();
@@ -148,6 +177,7 @@ class _ComposePageState extends ConsumerState<_AccountDraft> {
       setState(() {
         _failure = null;
         _photo = bytes;
+        _scheduleSave();
         _photoUrl = null;
       });
       await _uploadPhoto(bytes);
@@ -170,6 +200,7 @@ class _ComposePageState extends ConsumerState<_AccountDraft> {
       if (!mounted || seq != _uploadSeq) return;
       setState(() {
         _photoUrl = uploaded.url;
+        _scheduleSave();
         _uploading = false;
       });
     } on ApiException catch (e) {
@@ -302,6 +333,7 @@ class _ComposePageState extends ConsumerState<_AccountDraft> {
     final navigator = Navigator.of(context);
     final route = ModalRoute.of(context);
     final streakDays = ref.read(streakControllerProvider).currentStreak;
+    _flush();
     setState(() => _submitting = true);
     try {
       if (hasPhoto && imageUrl == null) {
@@ -363,13 +395,17 @@ class _ComposePageState extends ConsumerState<_AccountDraft> {
         }
       }
       if (result is PublishOk) {
-        final stored = _cache[uid];
-        if (stored != null &&
-            stored.text.trim() == text &&
-            identical(stored.photo, _photo) &&
-            stored.anonymous == anonymous &&
-            (!anonymous || stored.avatar == avatarId)) {
-          _cache.remove(uid);
+        try {
+          final stored = _cache.read(uid);
+          if (stored != null &&
+              stored.text.trim() == text &&
+              identical(stored.photo, _photo) &&
+              stored.anonymous == anonymous &&
+              (!anonymous || stored.avatar == avatarId)) {
+            _cache.remove(uid);
+          }
+        } on Object {
+          _storageError = true;
         }
         if (mounted && !sessionChanged() && route?.isCurrent == false) {
           _controller.clear();
@@ -387,7 +423,11 @@ class _ComposePageState extends ConsumerState<_AccountDraft> {
       switch (result) {
         case PublishOk(:final post):
           _finished = true;
-          _cache.remove(uid);
+          if (_storageError) {
+            messenger.showSnackBar(
+              SnackBar(content: Text(t.social.compose.storageError)),
+            );
+          }
           navigator.pop();
           if (post.auditStatus == 'pending') {
             messenger.showSnackBar(
@@ -401,6 +441,7 @@ class _ComposePageState extends ConsumerState<_AccountDraft> {
               ? t.social.compose.publishUnconfirmed
               : t.social.compose.publishFailed;
           _unconfirmed = unconfirmed;
+          _scheduleSave();
       }
     } finally {
       if (mounted) setState(() => _submitting = false);
@@ -445,10 +486,16 @@ class _ComposePageState extends ConsumerState<_AccountDraft> {
         route?.isCurrent == true &&
         !_submitting &&
         _dirty) {
-      if (discard) {
-        _cache.remove(_uid);
-      } else {
-        _remember();
+      try {
+        if (discard) {
+          _cache.remove(_uid);
+        } else if (!_remember()) {
+          setState(() => _storageError = true);
+          return;
+        }
+      } on Object {
+        setState(() => _storageError = true);
+        return;
       }
       _finished = true;
       Navigator.pop(context);
@@ -514,6 +561,7 @@ class _ComposePageState extends ConsumerState<_AccountDraft> {
                     : () => setState(() {
                         // 递增代际作废在途上传，已上传的图不回收（帖子里可复用）。
                         _uploadSeq++;
+                        _scheduleSave();
                         _failure = null;
                         _photo = null;
                         _photoUrl = null;
@@ -565,6 +613,7 @@ class _ComposePageState extends ConsumerState<_AccountDraft> {
               : (v) => setState(() {
                   _failure = null;
                   _anonymous = v;
+                  _scheduleSave();
                 }),
           title: Text(t.social.compose.anonymous, style: textStyles.textBase),
           subtitle: Text(
@@ -599,6 +648,7 @@ class _ComposePageState extends ConsumerState<_AccountDraft> {
                             : () => setState(() {
                                 _failure = null;
                                 _avatarId = i;
+                                _scheduleSave();
                               }),
                         customBorder: const CircleBorder(),
                         child: CircleAvatar(
@@ -694,7 +744,7 @@ class _ComposePageState extends ConsumerState<_AccountDraft> {
                       color: colors.bgSecondary,
                       borderRadius: radii.rLg,
                       child: Container(
-                        padding: const EdgeInsets.all(AppSpacing.s4),
+                        padding: EdgeInsets.all(compact ? 4 : AppSpacing.s4),
                         decoration: AppSurfaces.card(
                           colors,
                           shadows,
@@ -707,7 +757,9 @@ class _ComposePageState extends ConsumerState<_AccountDraft> {
                             TextField(
                               controller: _controller,
                               readOnly: _submitting,
-                              maxLines: 6,
+                              minLines: compact ? 1 : 6,
+                              maxLines: compact ? 3 : 6,
+                              scrollPadding: EdgeInsets.all(compact ? 4 : 20),
                               maxLength: maxChars,
                               buildCounter:
                                   (
@@ -715,14 +767,16 @@ class _ComposePageState extends ConsumerState<_AccountDraft> {
                                     required currentLength,
                                     required isFocused,
                                     maxLength,
-                                  }) => Text(
-                                    t.social.compose.charCount(
-                                      n: currentLength,
+                                  }) => compact
+                                  ? null
+                                  : Text(
+                                      t.social.compose.charCount(
+                                        n: currentLength,
+                                      ),
+                                      style: textStyles.textXs.copyWith(
+                                        color: colors.textSecondary,
+                                      ),
                                     ),
-                                    style: textStyles.textXs.copyWith(
-                                      color: colors.textSecondary,
-                                    ),
-                                  ),
                               // 点输入框外任意处收键盘（iOS 无返回手势收起，缺它键盘关不掉）。
                               onTapOutside: (_) =>
                                   FocusManager.instance.primaryFocus?.unfocus(),
@@ -734,6 +788,16 @@ class _ComposePageState extends ConsumerState<_AccountDraft> {
                                 setState(() {});
                               },
                               decoration: InputDecoration(
+                                isDense: compact,
+                                contentPadding: compact
+                                    ? const EdgeInsets.symmetric(
+                                        horizontal: 10,
+                                        vertical: 6,
+                                      )
+                                    : null,
+                                errorText: _storageError
+                                    ? t.social.compose.storageError
+                                    : null,
                                 hintText: t.social.compose.hint,
                               ),
                             ),

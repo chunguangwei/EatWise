@@ -5,7 +5,9 @@ import 'package:eatwise/core/theme/app_radii.dart';
 import 'package:eatwise/core/theme/app_spacing.dart';
 import 'package:eatwise/core/theme/app_text_styles.dart';
 import 'package:eatwise/core/widgets/state_views.dart';
+import 'package:eatwise/features/auth/application/auth_providers.dart';
 import 'package:eatwise/features/social/application/feed_controller.dart';
+import 'package:eatwise/features/social/data/draft_store.dart';
 import 'package:eatwise/features/social/presentation/post_card.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -104,19 +106,41 @@ class _CommunityFeedPageState extends ConsumerState<CommunityFeedPage> {
               onPressed: _refresh,
               icon: const Icon(Icons.refresh),
             ),
-          Padding(
-            padding: const EdgeInsetsDirectional.only(end: 12),
-            child: SizedBox.square(
-              dimension: 48,
-              child: FloatingActionButton.small(
-                heroTag: 'community-compose',
-                backgroundColor: colors.actionPrimary,
-                foregroundColor: colors.onActionPrimary,
-                tooltip: t.social.compose.title,
-                onPressed: () => context.push('/community/compose'),
-                child: Icon(Icons.add, color: colors.onActionPrimary),
-              ),
-            ),
+          Consumer(
+            builder: (context, ref, _) {
+              final uid = ref.watch(authUserIdProvider);
+              final store = ref.watch(draftStoreProvider);
+              return StreamBuilder<String>(
+                stream: store.changes.stream,
+                builder: (context, _) {
+                  final resume = store.has(uid);
+                  return Padding(
+                    padding: const EdgeInsetsDirectional.only(end: 12),
+                    child: resume
+                        ? TextButton.icon(
+                            onPressed: () => context.push('/community/compose'),
+                            icon: const Icon(Icons.edit_note),
+                            label: Text(t.social.compose.resume),
+                          )
+                        : SizedBox.square(
+                            dimension: 48,
+                            child: FloatingActionButton.small(
+                              heroTag: 'community-compose',
+                              backgroundColor: colors.actionPrimary,
+                              foregroundColor: colors.onActionPrimary,
+                              tooltip: t.social.compose.title,
+                              onPressed: () =>
+                                  context.push('/community/compose'),
+                              child: Icon(
+                                Icons.add,
+                                color: colors.onActionPrimary,
+                              ),
+                            ),
+                          ),
+                  );
+                },
+              );
+            },
           ),
         ],
       ),
