@@ -74,12 +74,16 @@ class AppViewport extends StatelessWidget {
 /// Keep one scrolling surface and reading order as the window changes.
 class AdaptiveSections extends StatelessWidget {
   const AdaptiveSections({
+    this.splitWidth = 760,
+    this.eager = false,
     this.header = const [],
     required this.primary,
     required this.secondary,
     required this.padding,
     super.key,
   });
+  final double splitWidth;
+  final bool eager;
   final List<Widget> header;
   final List<Widget> primary;
   final List<Widget> secondary;
@@ -88,30 +92,31 @@ class AdaptiveSections extends StatelessWidget {
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, bounds) {
       final wide =
-          bounds.maxWidth - padding.horizontal >= 760 &&
+          bounds.maxWidth - padding.horizontal >= splitWidth &&
           MediaQuery.textScalerOf(context).scale(16) <= 21;
       Widget column(List<Widget> items) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: items,
       );
+      final sections = <Widget>[
+        ...header,
+        if (wide)
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(child: column(primary)),
+              const SizedBox(width: 24),
+              Expanded(child: column(secondary)),
+            ],
+          )
+        else ...[
+          ...primary,
+          ...secondary,
+        ],
+      ];
       return ListView(
         padding: padding,
-        children: [
-          ...header,
-          if (wide)
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(child: column(primary)),
-                const SizedBox(width: 24),
-                Expanded(child: column(secondary)),
-              ],
-            )
-          else ...[
-            ...primary,
-            ...secondary,
-          ],
-        ],
+        children: eager ? [column(sections)] : sections,
       );
     },
   );

@@ -645,7 +645,8 @@ class _RecordPageState extends ConsumerState<_RecordSession> {
   void _updateFeedbackTimer() {
     if (_feedback == null) return;
     if (!TickerMode.valuesOf(context).enabled) _feedback = null;
-    if (_feedback == null || MediaQuery.viewInsetsOf(context).bottom > 0) {
+    if (_feedback == null ||
+        (!_uploadSuccess && MediaQuery.viewInsetsOf(context).bottom > 0)) {
       _feedbackTimer?.cancel();
       _feedbackTimer = null;
       return;
@@ -1016,8 +1017,28 @@ class _RecordPageState extends ConsumerState<_RecordSession> {
                                             : s.searchHint,
                                         prefixIcon:
                                             keyboardVisible &&
-                                                pendingCount > 0 &&
-                                                selected == null
+                                                _uploadSuccess &&
+                                                _feedback != null
+                                            ? Semantics(
+                                                liveRegion: true,
+                                                label: _feedback,
+                                                child: IconButton(
+                                                  key: const ValueKey(
+                                                    'record-keyboard-synced',
+                                                  ),
+                                                  tooltip:
+                                                      t.record.weight.hideKeys,
+                                                  onPressed:
+                                                      _searchFocusNode.unfocus,
+                                                  icon: Icon(
+                                                    Icons.cloud_done_outlined,
+                                                    color: colors.actionPrimary,
+                                                  ),
+                                                ),
+                                              )
+                                            : keyboardVisible &&
+                                                  pendingCount > 0 &&
+                                                  selected == null
                                             ? Row(
                                                 mainAxisSize: MainAxisSize.min,
                                                 children: [

@@ -487,7 +487,7 @@ void main() {
     });
   }
 
-  testWidgets('键盘收起后才开始显示补传结果', (tester) async {
+  testWidgets('键盘内即时反馈补传成功，收起键盘不重复提示', (tester) async {
     remote.mode = FakeRemoteMode.offline;
     await repository.addEntry(
       RecordDraft(
@@ -513,11 +513,16 @@ void main() {
     remote.mode = FakeRemoteMode.success;
     await repository.retryPending();
     await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey('record-keyboard-synced')).hitTestable(),
+      findsOneWidget,
+    );
+    expect(tester.testTextInput.isVisible, isTrue);
     await tester.pump(const Duration(seconds: 7));
-    expect(success, findsNothing);
+    expect(find.byKey(const ValueKey('record-keyboard-synced')), findsNothing);
     tester.view.viewInsets = FakeViewPadding.zero;
     await tester.pumpAndSettle();
-    expect(success, findsOneWidget);
+    expect(success, findsNothing);
     await tester.pump(const Duration(seconds: 6));
     await repository.retryPending();
     await tester.pumpAndSettle();

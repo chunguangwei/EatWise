@@ -102,6 +102,7 @@ class _NutritionDataPageState extends ConsumerState<NutritionDataPage> {
         child: ScrollDepthTracker(
           page: 'analytics',
           child: AdaptiveSections(
+            splitWidth: 624,
             padding: const EdgeInsets.all(AppSpacing.s4),
             header: [
               Center(
@@ -184,11 +185,11 @@ class _NutritionDataPageState extends ConsumerState<NutritionDataPage> {
               const SizedBox(height: AppSpacing.s6),
             ],
             secondary: <Widget>[
-              const _HealthBurnSection(),
-              const SizedBox(height: AppSpacing.s4),
               TrendChartSection(
                 showRecordAction: signal.hasData && intake != null,
               ),
+              const SizedBox(height: AppSpacing.s4),
+              const _HealthBurnSection(),
               TextButton.icon(
                 onPressed: () => context.push('/data/reports'),
                 icon: const Icon(Icons.insights_rounded),

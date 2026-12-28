@@ -1037,6 +1037,7 @@ class _Translations$fasting$home$en extends Translations$fasting$home$zh_CN {
 	@override String attributionEating({required Object date}) => 'Your next fast will count toward ${date}';
 	@override String extendedBadge({required Object minutes}) => 'Extended +${minutes} min';
 	@override String get extendLimit => 'You can extend by up to 4 hours per fast';
+	@override String nextFast({required Object time}) => 'Fast starts at ${time}';
 	@override String eatingHint({required Object time}) => 'You are in the eating window — fasting resumes automatically at ${time}';
 	@override String planTag({required Object fast, required Object start, required Object end}) => '${fast}-hour fast · Eating window ${start}–${end}';
 	@override String get pendingPlanEdit => 'Edit';
@@ -1839,6 +1840,8 @@ class _Translations$social$compose$en extends Translations$social$compose$zh_CN 
 	@override String get submittedForReview => 'Submitted for review. Only you can see it for now.';
 	@override String get discardDraft => 'Discard draft';
 	@override String get retryDraft => 'Retry original post';
+	@override String get keepPrompt => 'Keep this draft for this account until the app closes?';
+	@override String get keepDraft => 'Keep draft';
 	@override String get leaveDraft => 'Text and photos are discarded on exit. Retry here.';
 }
 
@@ -3198,6 +3201,7 @@ extension on TranslationsEn {
 			'fasting.home.attributionEating' => ({required Object date}) => 'Your next fast will count toward ${date}',
 			'fasting.home.extendedBadge' => ({required Object minutes}) => 'Extended +${minutes} min',
 			'fasting.home.extendLimit' => 'You can extend by up to 4 hours per fast',
+			'fasting.home.nextFast' => ({required Object time}) => 'Fast starts at ${time}',
 			'fasting.home.eatingHint' => ({required Object time}) => 'You are in the eating window — fasting resumes automatically at ${time}',
 			'fasting.home.planTag' => ({required Object fast, required Object start, required Object end}) => '${fast}-hour fast · Eating window ${start}–${end}',
 			'fasting.home.pendingPlanEdit' => 'Edit',
@@ -3207,9 +3211,9 @@ extension on TranslationsEn {
 			'fasting.home.pendingPlanBadge' => 'Upcoming plan',
 			'fasting.home.pendingPlanEffective' => ({required Object date}) => 'Starts automatically on ${date} at 0:00',
 			'fasting.home.pendingPlanCancelBody' => 'Canceling keeps your current plan; this plan change will not take effect.',
-			'fasting.home.pendingPlanCancelled' => 'New plan canceled — your current plan stays',
 			_ => null,
 		} ?? switch (path) {
+			'fasting.home.pendingPlanCancelled' => 'New plan canceled — your current plan stays',
 			'fasting.home.noPlanSubtitle' => 'Answer 3 quick questions to find your fasting rhythm',
 			'fasting.home.celebrationTitle' => 'Fast complete! Your body just did a quiet deep-clean ✨',
 			'fasting.home.celebrationBadge' => 'Fast complete ✨',
@@ -3721,9 +3725,9 @@ extension on TranslationsEn {
 			'social.feed.reportConfirm' => 'Report this check-in? It will be taken down and sent for manual review.',
 			'social.feed.reported' => 'Reported. Thanks for the heads-up.',
 			'social.feed.reportFailed' => 'Couldn\'t report. Please try again later.',
-			'social.feed.expand' => 'Expand',
 			_ => null,
 		} ?? switch (path) {
+			'social.feed.expand' => 'Expand',
 			'social.feed.collapse' => 'Collapse',
 			'social.feed.justNow' => 'Just now',
 			'social.feed.minutesAgo' => ({required Object n}) => '${n} min ago',
@@ -3780,6 +3784,8 @@ extension on TranslationsEn {
 			'social.compose.submittedForReview' => 'Submitted for review. Only you can see it for now.',
 			'social.compose.discardDraft' => 'Discard draft',
 			'social.compose.retryDraft' => 'Retry original post',
+			'social.compose.keepPrompt' => 'Keep this draft for this account until the app closes?',
+			'social.compose.keepDraft' => 'Keep draft',
 			'social.compose.leaveDraft' => 'Text and photos are discarded on exit. Retry here.',
 			'auth.login.title' => 'Sign in',
 			'auth.login.subtitle' => 'Sign in with your username and password',

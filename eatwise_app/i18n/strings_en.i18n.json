@@ -631,6 +631,7 @@
       "attributionEating": "Your next fast will count toward ${date}",
       "extendedBadge": "Extended +${minutes} min",
       "extendLimit": "You can extend by up to 4 hours per fast",
+      "nextFast": "Fast starts at ${time}",
       "eatingHint": "You are in the eating window — fasting resumes automatically at ${time}",
       "planTag": "${fast}-hour fast · Eating window ${start}–${end}",
       "pendingPlanEdit": "Edit",
@@ -1362,6 +1363,8 @@
       "submittedForReview": "Submitted for review. Only you can see it for now.",
       "discardDraft": "Discard draft",
       "retryDraft": "Retry original post",
+      "keepPrompt": "Keep this draft for this account until the app closes?",
+      "keepDraft": "Keep draft",
       "leaveDraft": "Text and photos are discarded on exit. Retry here."
     }
   },

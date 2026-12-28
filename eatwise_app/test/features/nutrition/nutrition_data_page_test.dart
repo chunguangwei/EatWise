@@ -110,6 +110,21 @@ void main() {
     await tester.pump(const Duration(milliseconds: 1));
   }
 
+  testWidgets('短横屏摄入目标与趋势标题在首屏并排显示', (tester) async {
+    await seedToday(kcal: 460, proteinG: 20, carbG: 40, fatG: 10);
+    await pumpPage(tester, size: const Size(2040, 1020));
+    final energy = find.text('摄入与目标');
+    final trend = find.text('近 7 日趋势');
+    expect(energy.hitTestable(), findsOneWidget);
+    expect(trend.hitTestable(), findsOneWidget);
+    expect(
+      tester.getTopLeft(trend).dx,
+      greaterThan(tester.getTopRight(energy).dx),
+    );
+    expect(tester.takeException(), isNull);
+    await unmount(tester);
+  });
+
   testWidgets('历史评价区分偏高、偏低、范围内，避免按当前餐次指导', (tester) async {
     await seedToday(
       date: '2026-07-27',

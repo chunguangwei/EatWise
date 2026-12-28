@@ -17,7 +17,7 @@ import 'package:eatwise/features/fasting/application/fasting_notification_texts.
 import 'package:eatwise/features/fasting/data/fasting_plan_sync.dart';
 import 'package:eatwise/features/fasting/domain/fasting_clock.dart';
 import 'package:eatwise/features/fasting/domain/fasting_engine.dart';
-import 'package:eatwise/features/fasting/domain/fasting_plan.dart';
+
 import 'package:eatwise/features/fasting/domain/fasting_types.dart';
 import 'package:eatwise/features/fasting/domain/nutrient_value.dart';
 import 'package:eatwise/features/fasting/presentation/fasting_celebration.dart';
@@ -321,86 +321,56 @@ class _TimerBody extends ConsumerWidget {
     final extendedMinutes = timer.cycle?.extendedMinutes ?? 0;
     final extendLimitReached = extendedMinutes >= kExtendMaxMinutes;
 
-    // 双主按钮（设计稿 §4.2-① 环下横排；进食态点击给出提示）。
-    // 2026-10-01 真机走查五轮：进食态「置灰=死按钮」被当成坏按钮——
-    // 改「可点 + 明确反馈」：进食态点击弹 SnackBar 告知断食自动开始
-    // 时刻（视觉仍用 fillSubtle 浅底 + textSecondary 区分非行动态，
-    // 但文字/边框保持清晰可读，不再灰成一团）；断食态不变（绿实心
-    // 主行动 + 白底绿描边次级，对齐连胜卡「去补签」胶囊语言）。
     final actions = <Widget>[
-      // 液态玻璃光泽（v1.17.0）：断食态主行动叠受光渐变；
-      // 进食态浅底非行动按钮不叠（光泽=可行动暗示）。
       ButtonGloss(
-        enabled: isFasting,
+        enabled: true,
         child: FilledButton.icon(
           onPressed: () {
             if (isFasting) {
               _showEndFastDialog(context, ref);
             } else {
-              _showEatingHint(context, plan);
+              context.go('/record');
             }
           },
           style: FilledButton.styleFrom(
-            backgroundColor: isFasting
-                ? colors.actionPrimary
-                : colors.fillSubtle,
-            foregroundColor: isFasting
-                ? colors.onActionPrimary
-                : colors.textSecondary,
-            // 进食态补描边（2026-10-01 安卓走查）：fillSubtle 浅底
-            // 与页面灰底近乎同色，无描边时按钮整体隐形。
-            side: isFasting
-                ? BorderSide.none
-                : BorderSide(
-                    color: colors.textSecondary.withValues(alpha: 0.4),
-                  ),
+            backgroundColor: colors.actionPrimary,
+            foregroundColor: colors.onActionPrimary,
             minimumSize: const Size.fromHeight(AppSpacing.s14),
             shape: const StadiumBorder(),
-            elevation: isFasting ? 3 : 0,
-            shadowColor: colors.brandPrimary.withValues(alpha: 0.45),
           ),
-          icon: const Icon(Icons.flag_rounded, size: 20),
+          icon: Icon(
+            isFasting ? Icons.flag_rounded : Icons.add_rounded,
+            size: 20,
+          ),
           label: Text(
-            t.fasting.home.endFast,
-            style: textStyles.textBase.copyWith(
-              color: isFasting ? colors.onActionPrimary : colors.textSecondary,
-              fontWeight: FontWeight.w600,
-            ),
+            isFasting ? t.fasting.home.endFast : t.home.data.cta,
+            style: textStyles.textBase.copyWith(fontWeight: FontWeight.w600),
           ),
         ),
       ),
-
-      OutlinedButton.icon(
-        onPressed: isFasting && extendLimitReached
-            ? null // 达上限：下方 extendLimit 文案解释（T7，D-10）
-            : () {
-                if (isFasting) {
-                  controller.extend();
-                } else {
-                  _showEatingHint(context, plan);
-                }
-              },
-        style: OutlinedButton.styleFrom(
-          backgroundColor: isFasting ? colors.bgSecondary : colors.fillSubtle,
-          foregroundColor: isFasting
-              ? colors.brandPrimary
-              : colors.textSecondary,
-          disabledForegroundColor: colors.textSecondary,
-          side: BorderSide(
-            color: isFasting && !extendLimitReached
-                ? colors.brandPrimary
-                : colors.textSecondary.withValues(alpha: 0.4),
-            width: isFasting && !extendLimitReached ? 1.5 : 1,
+      if (isFasting)
+        OutlinedButton.icon(
+          onPressed: extendLimitReached ? null : () => controller.extend(),
+          style: OutlinedButton.styleFrom(
+            backgroundColor: colors.bgSecondary,
+            foregroundColor: colors.actionPrimary,
+            minimumSize: const Size.fromHeight(AppSpacing.s14),
+            shape: const StadiumBorder(),
           ),
-          minimumSize: const Size.fromHeight(AppSpacing.s14),
-          shape: const StadiumBorder(),
+          icon: const Icon(Icons.more_time_rounded, size: 20),
+          label: Text(
+            t.fasting.home.extend,
+            style: textStyles.textBase.copyWith(fontWeight: FontWeight.w600),
+          ),
+        )
+      else
+        Center(
+          child: Text(
+            t.fasting.home.nextFast(time: _formatMinutes(plan.eatEndMinutes)),
+            textAlign: TextAlign.center,
+            style: textStyles.textSm.copyWith(color: colors.textPrimary),
+          ),
         ),
-        icon: const Icon(Icons.more_time_rounded, size: 20),
-        label: Text(
-          t.fasting.home.extend,
-          style: textStyles.textBase.copyWith(fontWeight: FontWeight.w600),
-        ),
-      ),
     ];
 
     // 首页主体滚动区（包进 ScrollDepthTracker 前先成型，避免整棵子树
@@ -656,17 +626,6 @@ class _TimerBody extends ConsumerWidget {
   /// 进食态点击反馈（2026-10-01 走查五轮：置灰死按钮被当成坏按钮）——
   /// 进食窗口内双主按钮无动作（T11），但点击必须给明确反馈：告知当前
   /// 状态与下一段断食自动开始的时刻（= 进食窗口结束锚点）。
-  void _showEatingHint(BuildContext context, FastingPlan plan) {
-    final t = Translations.of(context);
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          t.fasting.home.eatingHint(time: _formatMinutes(plan.eatEndMinutes)),
-        ),
-      ),
-    );
-  }
-
   /// 结束断食两步确认弹窗（§3.2：点按钮先报 fasting_end_click，弹窗内
   /// 「确认结束」→ fasting_end_confirm + 执行结束；「继续断食」→
   /// fasting_end_cancel）。D-08 预判不达标时展示警示文案。
@@ -1036,13 +995,18 @@ class _HomeGaugeSection extends ConsumerWidget {
                   ),
                   const SizedBox(width: 16),
                   Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        buttons.first,
-                        const SizedBox(height: 12),
-                        buttons.last,
-                      ],
+                    child: Center(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 300),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            buttons.first,
+                            const SizedBox(height: 12),
+                            buttons.last,
+                          ],
+                        ),
+                      ),
                     ),
                   ),
                 ],

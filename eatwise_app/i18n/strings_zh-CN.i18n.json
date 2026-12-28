@@ -631,6 +631,7 @@
       "attributionEating": "下一段断食将计入 ${date}",
       "extendedBadge": "已延长 +${minutes} 分钟",
       "extendLimit": "单次最多延长 4 小时",
+      "nextFast": "${time} 开始断食",
       "eatingHint": "现在处于进食窗口，下一段断食将于 ${time} 自动开始",
       "planTag": "断食 ${fast} 小时 · 进食窗口 ${start}–${end}",
       "pendingPlanEdit": "修改",
@@ -1361,6 +1362,8 @@
       "submittedForReview": "已提交审核，暂时仅自己可见",
       "discardDraft": "放弃原稿",
       "retryDraft": "重试原稿",
+      "keepPrompt": "保留这份草稿吗？仅在本次应用运行期间为当前账号保留，关闭应用后会清除。",
+      "keepDraft": "保留草稿",
       "leaveDraft": "退出后不会保留正文和图片，请在此页重试。"
     }
   },
