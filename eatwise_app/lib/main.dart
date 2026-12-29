@@ -42,9 +42,12 @@ import 'package:eatwise/features/legal/data/privacy_consent_store.dart';
 import 'package:eatwise/features/moderation/data/admin_pending_alert.dart';
 import 'package:eatwise/features/onboarding/application/onboarding_controller.dart';
 import 'package:eatwise/features/onboarding/application/onboarding_gate.dart';
+import 'package:eatwise/features/onboarding/application/profile_sync.dart';
 import 'package:eatwise/features/record/application/water_reminder_planner.dart';
 import 'package:eatwise/features/record/custom_food/presentation/custom_food_providers.dart';
 import 'package:eatwise/features/record/presentation/record_providers.dart';
+import 'package:eatwise/features/reports/application/reports_controller.dart'
+    show weightPlanProvider;
 import 'package:eatwise/features/reports/application/weight_log_store.dart';
 import 'package:eatwise/features/settings/application/settings_prefs_sync.dart';
 import 'package:eatwise/features/settings/application/settings_providers.dart';
@@ -221,11 +224,40 @@ Future<void> main() async {
   );
 }
 
+final _authenticatedProfile = Provider((ref) {
+  if (ref.watch(authUserIdProvider) == 'anonymous' ||
+      !ref.watch(healthAllowedProvider)) {
+    return const AsyncData<Never?>(null);
+  }
+  return ref.watch(userMeProvider);
+});
+
 /// 同步触发器与 ProviderContainer 同生命周期，不在页面切换时重复注册。
 final _foregroundSyncLifecycleProvider = Provider<void>((ref) {
   final authGate = ref.read(authGateProvider);
+  ref.listen(_authenticatedProfile, (_, next) {
+    final me = next.asData?.value;
+    if (me != null &&
+        authGate.loggedIn &&
+        ref.read(healthAllowedProvider) &&
+        restoreWeightPlan(
+          ref.read(sharedPreferencesProvider),
+          ref.read(authUserIdProvider),
+          me,
+        )) {
+      ref.invalidate(weightPlanProvider);
+      ref.invalidate(nutritionGoalProvider);
+    }
+  });
+  void refreshPlan() {
+    if (authGate.loggedIn && ref.read(healthAllowedProvider)) {
+      ref.invalidate(userMeProvider);
+    }
+  }
+
   final healthLifecycle = AppLifecycleListener(
     onResume: () {
+      refreshPlan();
       if (!ref.read(exerciseSyncConsentStoreProvider).consented) return;
       final health = ref.read(healthSyncControllerProvider);
       if (health.status != HealthSyncStatus.connecting) {
@@ -245,6 +277,7 @@ final _foregroundSyncLifecycleProvider = Provider<void>((ref) {
         WidgetsBinding.instance.lifecycleState ?? AppLifecycleState.resumed,
     triggerSync: () => unawaited(ref.read(recordSyncEngineProvider).syncNow()),
     onReconnect: () {
+      refreshPlan();
       final engine = ref.read(recordSyncEngineProvider);
       unawaited(
         engine.retryOnReconnect(
@@ -273,6 +306,7 @@ final _foregroundSyncLifecycleProvider = Provider<void>((ref) {
   ref.listen(healthAllowedProvider, (was, allowed) {
     observer.updateConditions();
     if (allowed && authGate.loggedIn) {
+      refreshPlan();
       unawaited(ref.read(recordSyncEngineProvider).syncNow());
     }
   });

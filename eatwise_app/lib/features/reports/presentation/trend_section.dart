@@ -11,6 +11,7 @@ import 'package:eatwise/features/reports/application/report_aggregation.dart'
     show TrendBucket, TrendPoint;
 import 'package:eatwise/features/reports/application/reports_controller.dart';
 import 'package:eatwise/features/reports/domain/weight_curve_unlock.dart';
+import 'package:eatwise/features/reports/domain/weight_progress.dart';
 import 'package:eatwise/features/reports/presentation/fasting_trend_grid.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -65,8 +66,19 @@ class _ReportTrendSectionState extends ConsumerState<ReportTrendSection> {
     final targetKg = dimension == ReportDimension.weight
         ? ref.watch(weightTargetProvider)
         : null;
-    final lastIdx = points.lastIndexWhere((p) => p.value != null);
-    final latestWeight = lastIdx >= 0 ? points[lastIdx].value : null;
+    final weights = targetKg == null
+        ? null
+        : ref.watch(reportWeightProvider).valueOrNull;
+    final latestWeight = weights == null || weights.isEmpty
+        ? null
+        : weights[weights.keys.reduce((a, b) => a.compareTo(b) > 0 ? a : b)];
+    final remaining = targetKg == null || latestWeight == null
+        ? null
+        : remainingWeightKg(
+            ref.watch(weightPlanProvider)?.start,
+            latestWeight,
+            targetKg,
+          );
     // P3 体重曲线解锁钩子：记录 <3 条时图表盖半透明遮罩引导继续记录。
     final weightUnlockRemaining = dimension == ReportDimension.weight
         ? weightRecordsToUnlock(ref.watch(weightRecordCountProvider))
@@ -296,14 +308,12 @@ class _ReportTrendSectionState extends ConsumerState<ReportTrendSection> {
                 ),
               ),
             // 当前体重与目标差值（最新一条记录 vs 目标）。
-            if (targetKg != null && latestWeight != null)
+            if (remaining != null)
               Padding(
                 padding: const EdgeInsets.only(top: AppSpacing.s2),
                 child: Text(
-                  latestWeight - targetKg > 0.05
-                      ? trend.toGoal(
-                          kg: (latestWeight - targetKg).toStringAsFixed(1),
-                        )
+                  remaining > 0
+                      ? trend.toGoal(kg: remaining.toStringAsFixed(1))
                       : trend.goalReached,
                   style: textStyles.textSm.copyWith(
                     color: colors.textSecondary,

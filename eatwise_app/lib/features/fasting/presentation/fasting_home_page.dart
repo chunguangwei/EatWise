@@ -532,7 +532,7 @@ class _TimerBody extends ConsumerWidget {
               ),
             ),
           ),
-        const SizedBox(height: AppSpacing.s6),
+        const SizedBox(height: AppSpacing.s3),
         // 三环仪表 + 三列图例（2026-09-30 UI 换代 v2：开口式多环仪表 +
         // 三列图例，华为运动健康「今日」页语言——断食/热量/饮水三指标并置
         // 同一盘面，图例即三指标读数，不再重复渲染指标卡）。
@@ -569,7 +569,7 @@ class _TimerBody extends ConsumerWidget {
             ),
           ),
         ],
-        const SizedBox(height: AppSpacing.s6),
+        const SizedBox(height: AppSpacing.s3),
         if (!landscape)
           Row(
             children: [
@@ -1011,8 +1011,15 @@ class _HomeGaugeSection extends ConsumerWidget {
             },
           )
         else
-          ring,
-        const SizedBox(height: AppSpacing.s4),
+          SizedBox.square(
+            dimension:
+                ((MediaQuery.sizeOf(context).height -
+                            MediaQuery.paddingOf(context).vertical) -
+                        622)
+                    .clamp(180.0, 240.0),
+            child: FittedBox(child: ring),
+          ),
+        const SizedBox(height: AppSpacing.s2),
         // 三列图例（断食/热量/饮水；短标签 + 大数字 + 目标行）。
         GaugeLegendRow(
           items: <GaugeLegendItem>[

@@ -10,6 +10,7 @@ import 'package:eatwise/features/onboarding/application/onboarding_controller.da
 import 'package:eatwise/features/reports/application/reports_controller.dart'
     show weightPlanProvider;
 import 'package:eatwise/features/reports/application/weight_log_store.dart';
+import 'package:eatwise/features/reports/domain/weight_progress.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -52,7 +53,7 @@ final FutureProvider<int?> earliestWeightLogUtcProvider = FutureProvider<int?>((
 ///
 /// 仅当档案设了 targetWeightKg 且能确定起始体重（档案体重优先，缺失回落
 /// 最新记录）时渲染；未设目标不渲染保持首页简洁。已减 = 起始体重 − 最新
-/// 体重记录（无记录按起始体重计，显示 0）；目标 = 起始体重 − 目标体重。
+/// 体重记录（无记录按起始体重计，显示 0）；文案直接显示目标体重。
 /// 周数口径（v1.16.2 修订）：锚定**减重目标设定日**（saveProfile 落锚，
 /// 不随断食方案变更重置——旧口径按方案 startedAtUtc 算，换方案/方案下行
 /// 采纳即回第 1 周，与连胜口径错位，wcg 走查「连续 12 天却第 1 周」）；
@@ -99,16 +100,19 @@ class PlanProgressBar extends ConsumerWidget {
         ref.watch(earliestWeightLogUtcProvider).valueOrNull ??
         store.loadActivePlan()?.startedAtUtc;
     final nowUtc = ref.watch(fastingClockProvider)();
-    final week = anchorUtc == null || anchorUtc >= nowUtc
-        ? 1
-        : (nowUtc - anchorUtc) ~/ (7 * 24 * 3600) + 1;
+    final week = weightPlanWeek(
+      DateTime.fromMillisecondsSinceEpoch(nowUtc * 1000),
+      anchorUtc == null
+          ? null
+          : DateTime.fromMillisecondsSinceEpoch(anchorUtc * 1000),
+    );
 
     final progress = (lostKg / goalKg).clamp(0.0, 1.0);
     final text = lostKg >= 0
         ? t.fasting.home.planProgress(
             week: week,
             lost: lostKg.toStringAsFixed(1),
-            goal: goalKg.toStringAsFixed(1),
+            goal: targetKg.toStringAsFixed(1),
           )
         : t.fasting.home.planProgressBehind(
             week: week,

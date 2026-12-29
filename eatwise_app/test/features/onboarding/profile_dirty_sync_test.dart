@@ -252,4 +252,54 @@ void main() {
     expect(prefs.getString(dirtyKey), isNull);
     expect(calls.last, const <String, Object?>{'heightCm': 171});
   });
+
+  test('旧保存未返回时修改目标，单通道顺序提交且时间与目标配对', () async {
+    final first = Completer<UserMeView>();
+    const me = UserMeView(id: uid, username: 'u', maskedPhone: '');
+    final requests = <Map<String, Object?>>[];
+    final sync = RemoteProfileSyncService(
+      (patch) async {
+        requests.add(patch);
+        if (requests.length == 1) return first.future;
+        return me;
+      },
+      () => true,
+      prefs,
+      () => uid,
+    );
+    final original = sync.submit({
+      'targetWeightKg': 65,
+      ...planMetadata(65, 100),
+    });
+    final latest = sync.submit({
+      'targetWeightKg': 64,
+      ...planMetadata(64, 200),
+    });
+    expect(requests, hasLength(1));
+    first.complete(me);
+    await Future.wait([original, latest]);
+    expect(requests, hasLength(2));
+    expect(requests.last, {'targetWeightKg': 64, ...planMetadata(64, 200)});
+    expect(prefs.containsKey(dirtyKey), isFalse);
+  });
+  test('目标保存断网向表单返回错误，后续清空覆盖旧目标和日期', () async {
+    final s = build(fail: true);
+    await expectLater(
+      s.sync.submit({'targetWeightKg': 65, ...planMetadata(65, 100)}),
+      throwsA(isA<NetworkApiException>()),
+    );
+    expect(prefs.containsKey(dirtyKey), isTrue);
+    final retry = build();
+    await retry.sync.submit({
+      'targetWeightKg': null,
+      'targetDate': null,
+      ...planMetadata(null, null),
+    });
+    expect(retry.calls.single, {
+      'targetWeightKg': null,
+      'targetDate': null,
+      ...planMetadata(null, null),
+    });
+    expect(prefs.containsKey(dirtyKey), isFalse);
+  });
 }

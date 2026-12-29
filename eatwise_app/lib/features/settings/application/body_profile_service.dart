@@ -1,3 +1,4 @@
+import 'package:eatwise/core/network/api_exception.dart';
 import 'package:eatwise/features/auth/application/auth_controller.dart';
 import 'package:eatwise/features/auth/application/auth_providers.dart';
 import 'package:eatwise/features/fasting/domain/fasting_clock.dart';
@@ -33,7 +34,7 @@ final class BodyProfileService {
   OnboardingProfile initialProfile(UserMeView? me) {
     if (!_ref.read(healthAllowedProvider)) return OnboardingProfile.empty;
     final local = _store.loadProfile();
-    if (local != null && !local.isEmpty) return local;
+    if (local != null && local.hasAnyData) return local;
     if (me == null) return local ?? OnboardingProfile.empty;
     return OnboardingProfile(
       sex: switch (me.gender) {
@@ -52,38 +53,66 @@ final class BodyProfileService {
 
   /// 保存：本地档案 + 重算营养目标落盘并刷新目标 Provider；
   /// 已登录再 PATCH（档案字段，字段级 LWW；减重目标显式传 null 支持清空）。
-  Future<NutritionGoalSnapshot> save(OnboardingProfile profile) async {
+  Future<NutritionGoalSnapshot> save(
+    OnboardingProfile profile, {
+    OnboardingProfile? baseline,
+  }) async {
     if (!_ref.read(healthAllowedProvider)) throw StateError('Consent required');
     final uid = _ref.read(authUserIdProvider);
     // 筛查作答仅存本地且不在本表单内编辑——保留已存值，不被表单保存抹掉。
     final screening =
         profile.eatingDisorderScreening ??
         _store.loadProfile()?.eatingDisorderScreening;
-    final merged = profile.copyWith(eatingDisorderScreening: () => screening);
-    _store.saveProfile(merged);
+    final store = _store;
+    final current = store.loadProfile();
+    // 编辑期间后台可能已同步新目标。表单未改的计划字段不应回写旧值。
+    final known =
+        baseline != null &&
+        store is SharedPreferencesOnboardingStore &&
+        store.planVersion >= 0;
+    final keepTarget =
+        known &&
+        baseline.targetWeightKg == profile.targetWeightKg &&
+        baseline.targetDate == profile.targetDate;
+    final keepStart = known && baseline.weightKg == profile.weightKg;
+    final merged = profile.copyWith(
+      eatingDisorderScreening: () => screening,
+      weightKg: keepStart ? () => current?.weightKg : null,
+      targetWeightKg: keepTarget ? () => current?.targetWeightKg : null,
+      targetDate: keepTarget ? () => current?.targetDate : null,
+    );
+    store.saveProfile(merged);
+    final patch = <String, Object?>{
+      ...serverProfilePatch(merged, includeNullTargets: true),
+      ...planMetadata(merged.targetWeightKg, store.loadTargetWeightSetAtUtc()),
+    };
+    if (keepTarget) {
+      patch.removeWhere(
+        (k, _) =>
+            const {'targetWeightKg', 'targetDate', 'settingsPrefs'}.contains(k),
+      );
+    }
+    if (keepStart) {
+      patch.remove('weightKg');
+    }
     final goal = _recomputeGoal(merged);
     _ref.invalidate(nutritionGoalProvider);
     // 体重目标线（阶段 C）：档案保存后趋势页目标参考线即刻刷新。
     _ref.invalidate(weightPlanProvider);
-    if (_isLoggedIn()) {
-      try {
-        await _ref
-            .read(userApiProvider)
-            .patchMe(serverProfilePatch(merged, includeNullTargets: true));
-        _ref.invalidate(userMeProvider);
-      } on Object {
-        if (!_ref.read(healthAllowedProvider) ||
-            uid != _ref.read(authUserIdProvider)) {
-          rethrow;
-        }
-        // 上行失败：置脏进同步轮重试链（v1.13.31，档案不再永久丢失），
-        // UI 报错行为不变（原样上抛由表单提示）。
-        _ref
-            .read(profileSyncServiceProvider)
-            .markDirtyAndTryFlush(
-              serverProfilePatch(merged, includeNullTargets: true),
-            );
-        rethrow;
+    if (_isLoggedIn() &&
+        (patch.isNotEmpty ||
+            _ref
+                .read(sharedPreferencesProvider)
+                .containsKey('profile_dirty_$uid'))) {
+      final sync = _ref.read(profileSyncServiceProvider);
+      if (sync is RemoteProfileSyncService) {
+        await sync.submit(patch);
+      } else {
+        sync.markDirtyAndTryFlush(patch);
+        await sync.flushDirty();
+      }
+      if (uid != _ref.read(authUserIdProvider)) {
+        throw const SessionChangedException();
       }
     }
     return goal;

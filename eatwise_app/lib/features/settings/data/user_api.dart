@@ -53,6 +53,7 @@ final class UserMeView {
     this.activityLevel,
     this.goal,
     this.targetWeightKg,
+    this.version,
     this.targetDate,
     this.onboardingStatus,
     this.role = 'user',
@@ -98,6 +99,7 @@ final class UserMeView {
 
   /// 阶段 B 减重目标：目标体重（kg；未设置为 null）。
   final double? targetWeightKg;
+  final int? version;
 
   /// 阶段 B 减重目标：目标日期（YYYY-MM-DD；未设置为 null）。
   final String? targetDate;
@@ -135,6 +137,7 @@ final class UserMeView {
       weightKg: (json['weightKg'] as num?)?.toDouble(),
       activityLevel: json['activityLevel'] as String?,
       goal: json['goal'] as String?,
+      version: json['version'] as int?,
       targetWeightKg: (json['targetWeightKg'] as num?)?.toDouble(),
       targetDate: json['targetDate'] as String?,
       onboardingStatus: json['onboardingStatus'] as String?,
