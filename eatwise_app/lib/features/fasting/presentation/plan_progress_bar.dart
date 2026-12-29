@@ -86,6 +86,7 @@ class PlanProgressBar extends ConsumerWidget {
     final progress = profile.start == null || goalKg == 0
         ? null
         : (lostKg / goalKg).clamp(0.0, 1.0);
+    final measured = ref.watch(_bounds)?.last;
     final summary = t.fasting.home.weightComparison(
       current: weightText(currentKg),
       target: weightText(targetKg),
@@ -165,6 +166,13 @@ class PlanProgressBar extends ConsumerWidget {
                   ),
                 ],
               ),
+              if (measured != null && latestKg != null)
+                Text(
+                  t.reports.trend.measuredOn(date: localDayKey(measured)),
+                  style: textStyles.textSm.copyWith(
+                    color: colors.textSecondary,
+                  ),
+                ),
               if (progress != null) ...[
                 const SizedBox(height: AppSpacing.s1),
                 // 保留实际比例，未达标时用独立的终点标记区分接近与达标。

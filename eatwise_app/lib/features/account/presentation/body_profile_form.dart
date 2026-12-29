@@ -74,6 +74,7 @@ class _BodyProfileFormState extends ConsumerState<BodyProfileForm> {
           : formatWeightForUnit(widget.initial.weightKg!, _unit),
     );
     widget.units?.fields[_weightController] = _applyUnit;
+    widget.units?.focus[_weightController] = _weightFocus;
     // 初始值合法（来自已持久化档案），直接上报一次供父级初始化。
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _emit();
@@ -83,6 +84,7 @@ class _BodyProfileFormState extends ConsumerState<BodyProfileForm> {
   @override
   void dispose() {
     widget.units?.fields.remove(_weightController);
+    widget.units?.focus.remove(_weightController);
     _birthYearController.dispose();
     _heightController.dispose();
     _heightFocus.dispose();
@@ -156,10 +158,10 @@ class _BodyProfileFormState extends ConsumerState<BodyProfileForm> {
   /// 其他体重输入经 listen 同步换算，三处输入共用）。
   void _onUnitChanged(WeightUnit unit) {
     if (unit == _unit) return;
-    if (!canConvertWeight(_weightController.text)) {
+    if (widget.units?.change(unit, manual: true) == false ||
+        !canConvertWeight(_weightController.text)) {
       return;
     }
-    if (widget.units?.change(unit) == false) return;
     ref.read(weightUnitProvider.notifier).setUnit(unit);
     _applyUnit(unit); // 偏好已由他处更改时，本字段可能仍保留原单位。
   }

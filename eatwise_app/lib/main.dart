@@ -239,6 +239,11 @@ final _foregroundSyncLifecycleProvider = Provider<void>((ref) {
     final me = next.asData?.value;
     if (me != null &&
         authGate.loggedIn &&
+        me.id == ref.read(authUserIdProvider)) {
+      ref.read(settingsPrefsSyncProvider).receiveWeightUnit(me);
+    }
+    if (me != null &&
+        authGate.loggedIn &&
         ref.read(healthAllowedProvider) &&
         restoreWeightPlan(
           ref.read(sharedPreferencesProvider),

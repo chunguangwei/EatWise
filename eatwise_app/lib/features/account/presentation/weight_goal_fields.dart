@@ -49,6 +49,7 @@ class WeightGoalFields extends ConsumerStatefulWidget {
 }
 
 class _WeightGoalFieldsState extends ConsumerState<WeightGoalFields> {
+  final _weightFocus = FocusNode();
   late WeightUnit _unit;
   late final TextEditingController _weightController;
   late LocalDate? _date = widget.initialDate;
@@ -70,6 +71,7 @@ class _WeightGoalFieldsState extends ConsumerState<WeightGoalFields> {
       text: w == null ? '' : formatWeightForUnit(w, _unit),
     );
     widget.units?.fields[_weightController] = _applyUnit;
+    widget.units?.focus[_weightController] = _weightFocus;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _emit();
     });
@@ -78,6 +80,8 @@ class _WeightGoalFieldsState extends ConsumerState<WeightGoalFields> {
   @override
   void dispose() {
     widget.units?.fields.remove(_weightController);
+    widget.units?.focus.remove(_weightController);
+    _weightFocus.dispose();
     _weightController.dispose();
     super.dispose();
   }
@@ -112,10 +116,10 @@ class _WeightGoalFieldsState extends ConsumerState<WeightGoalFields> {
   /// 其他体重输入经 listen 同步换算，三处输入共用）。
   void _onUnitChanged(WeightUnit unit) {
     if (unit == _unit) return;
-    if (!canConvertWeight(_weightController.text)) {
+    if (widget.units?.change(unit, manual: true) == false ||
+        !canConvertWeight(_weightController.text)) {
       return;
     }
-    if (widget.units?.change(unit) == false) return;
     ref.read(weightUnitProvider.notifier).setUnit(unit);
     _applyUnit(unit); // 偏好已由他处更改时，本字段可能仍保留原单位。
   }
@@ -222,6 +226,7 @@ class _WeightGoalFieldsState extends ConsumerState<WeightGoalFields> {
         ),
         const SizedBox(height: AppSpacing.s1),
         ProfileNumberField(
+          node: _weightFocus,
           inputKey: const ValueKey<String>('goal.targetWeight'),
           controller: _weightController,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),

@@ -903,6 +903,7 @@
         "inProgress": "In progress",
         "noRecord": "No record"
       },
+      "measuredOn": "Last weighed ${date}",
       "bucketNote": {
         "week": "Each point is a weekly average",
         "month": "Each point is a monthly average"

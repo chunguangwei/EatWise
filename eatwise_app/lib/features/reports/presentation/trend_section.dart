@@ -175,6 +175,16 @@ class _ReportTrendSectionState extends ConsumerState<ReportTrendSection> {
               onSelected: (value) => setState(() => _fastingView = value),
             ),
           if (showLatestMetric) ...<Widget>[
+            if (dimension == ReportDimension.weight &&
+                weights != null &&
+                weights.isNotEmpty)
+              Text(
+                trend.measuredOn(
+                  date: weights.keys.reduce(
+                    (a, b) => a.compareTo(b) > 0 ? a : b,
+                  ),
+                ),
+              ),
             const SizedBox(height: AppSpacing.s3),
             Row(
               crossAxisAlignment: CrossAxisAlignment.baseline,

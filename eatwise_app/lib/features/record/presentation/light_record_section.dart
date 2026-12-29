@@ -699,6 +699,7 @@ class _WeightDialogState extends ConsumerState<_WeightDialog> {
   void initState() {
     super.initState();
     _unit = ref.read(weightUnitProvider);
+    _kgFocus.addListener(_followUnit);
     // 编辑预填保留原始精度。
     final currentKg = widget.current?.kg;
     _controller = TextEditingController(
@@ -715,10 +716,20 @@ class _WeightDialogState extends ConsumerState<_WeightDialog> {
   @override
   void dispose() {
     _controller.dispose();
+    _kgFocus.removeListener(_followUnit);
     _kgFocus.dispose();
     _fatFocus.dispose();
     _bodyFatController.dispose();
     super.dispose();
+  }
+
+  void _followUnit() {
+    if (mounted &&
+        !_kgFocus.hasFocus &&
+        !_busy &&
+        canConvertWeight(_controller.text)) {
+      _applyUnit(ref.read(weightUnitProvider));
+    }
   }
 
   /// 切换公斤/斤：写偏好（weightUnitProvider 为单一事实源，本控件经
@@ -896,10 +907,11 @@ class _WeightDialogState extends ConsumerState<_WeightDialog> {
     ref.listen(weightLogStoreProvider, (_, _) => checkSession());
     ref.listen(localDayProvider, (_, _) => checkSession());
     // 单位偏好为单一事实源：他处切换时此处同步换算。
-    ref.listen<WeightUnit>(
-      weightUnitProvider,
-      (prev, next) => _applyUnit(next),
-    );
+    ref.listen<WeightUnit>(weightUnitProvider, (prev, next) {
+      if (!_kgFocus.hasFocus && !_busy && canConvertWeight(_controller.text)) {
+        _applyUnit(next);
+      }
+    });
     final s = RecordStrings.of(context);
     final colors = Theme.of(context).extension<AppColors>()!;
     final textStyles = Theme.of(context).extension<AppTextStyles>()!;

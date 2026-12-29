@@ -80,6 +80,32 @@ class _ProfileEditorState extends ConsumerState<_ProfileEditor> {
   bool _valid = true;
   bool _goalValid = true;
   bool _saving = false;
+  final _scroll = ScrollController();
+  final _editorFocus = FocusNode(canRequestFocus: false);
+  String? _feedback;
+  @override
+  void dispose() {
+    _scroll.dispose();
+    _editorFocus.dispose();
+    super.dispose();
+  }
+
+  void _focusChanged(bool focused) {
+    if (focused) {
+      if (_feedback != null) {
+        setState(() => _feedback = null);
+      }
+      return;
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _saving || _editorFocus.hasFocus || _baseline == null) {
+        return;
+      }
+      _units.change(ref.read(weightUnitProvider));
+      setState(() {});
+    });
+  }
+
   OnboardingProfile? _baseline;
 
   /// 用户是否已改动表单（完善度进度条口径：未改动按服务端/本地初值，
@@ -119,7 +145,8 @@ class _ProfileEditorState extends ConsumerState<_ProfileEditor> {
                 _draft.copyWith(eatingDisorderScreening: () => null));
     if (me.hasValue &&
         !_saving &&
-        (_baseline == null || (!dirty && _changed(initial)))) {
+        (_baseline == null ||
+            (!dirty && !_editorFocus.hasFocus && _changed(initial)))) {
       _load(initial);
     }
     final conflict = me.hasValue && !_saving && _changed(initial);
@@ -128,6 +155,7 @@ class _ProfileEditorState extends ConsumerState<_ProfileEditor> {
 
     return Scaffold(
       appBar: AppBar(
+        toolbarHeight: MediaQuery.sizeOf(context).height < 480 ? 48 : null,
         title: Text(t.settings.bodyProfile.title),
         actions: [
           if (MediaQuery.viewInsetsOf(context).bottom > 0)
@@ -179,132 +207,180 @@ class _ProfileEditorState extends ConsumerState<_ProfileEditor> {
             ),
         ],
       ),
+      bottomNavigationBar: _feedback == null
+          ? null
+          : SafeArea(
+              top: false,
+              child: Semantics(
+                liveRegion: true,
+                child: Row(
+                  children: [
+                    const SizedBox(width: 16),
+                    Expanded(
+                      child: Text(
+                        _feedback!,
+                        style: textStyles.textSm.copyWith(
+                          color: colors.textPrimary,
+                        ),
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: MaterialLocalizations.of(
+                        context,
+                      ).closeButtonTooltip,
+                      onPressed: () => setState(() => _feedback = null),
+                      icon: const Icon(Icons.close_rounded),
+                    ),
+                  ],
+                ),
+              ),
+            ),
       body: SafeArea(
         child: !me.hasValue
             ? const Center(child: CircularProgressIndicator())
             : AbsorbPointer(
                 absorbing: _saving,
-                child: ListView(
-                  padding: const EdgeInsets.all(AppSpacing.s4),
-                  children: <Widget>[
-                    // D-18：敏感信息明示用途与留空兜底口径。
-                    Text(
-                      t.onboarding.profile.subtitle,
-                      style: textStyles.textSm.copyWith(
-                        color: colors.textSecondary,
-                      ),
-                    ),
-                    // 完善度进度条（P3：游戏化补齐引导；100% 时 Offstage 隐藏
-                    // 不占位——保持 ListView 子树结构稳定，表单 State 不重建）。
-                    Offstage(
-                      offstage: completeness >= 100,
-                      child: Padding(
-                        padding: const EdgeInsets.only(top: AppSpacing.s2),
-                        child: Row(
-                          children: <Widget>[
-                            Text(
-                              t.settings.bodyProfile.completeness(
-                                percent: completeness,
-                              ),
-                              style: textStyles.textSm.copyWith(
-                                color: colors.textSecondary,
-                              ),
-                            ),
-                            const SizedBox(width: AppSpacing.s3),
-                            Expanded(
-                              child: LinearProgressIndicator(
-                                value: completeness / 100,
-                                minHeight: 6,
-                                borderRadius: BorderRadius.circular(3),
-                                color: colors.brandPrimary,
-                                backgroundColor: colors.border.withValues(
-                                  alpha: 0.3,
-                                ),
-                              ),
-                            ),
-                          ],
+                child: Focus(
+                  focusNode: _editorFocus,
+                  onFocusChange: _focusChanged,
+                  child: ListView(
+                    controller: _scroll,
+                    padding: const EdgeInsets.all(AppSpacing.s4),
+                    children: <Widget>[
+                      // D-18：敏感信息明示用途与留空兜底口径。
+                      Text(
+                        t.onboarding.profile.subtitle,
+                        style: textStyles.textSm.copyWith(
+                          color: colors.textSecondary,
                         ),
                       ),
-                    ),
-                    const SizedBox(height: AppSpacing.s4),
-                    // BMI 卡（P1）：随表单输入实时联动；缺身高/体重走补全引导。
-                    BmiCard(
-                      heightCm: _profile.heightCm,
-                      weightKg: _profile.weightKg,
-                    ),
-                    const SizedBox(height: AppSpacing.s4),
-                    Builder(
-                      key: ValueKey(_generation),
-                      builder: (context) {
-                        return Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: <Widget>[
-                            BodyProfileForm(
-                              units: _units,
-                              currentYear: currentYear,
-                              initial: _baseline ?? initial,
-                              onChanged: (profile, valid) {
-                                // 总是 setState：BMI 卡随输入实时刷新。
-                                setState(() {
-                                  _profile = profile;
-                                  _valid = valid;
-                                  _edited = true;
-                                });
-                              },
-                            ),
-                            const SizedBox(height: AppSpacing.s4),
-                            // 阶段 B：减重目标（仅减脂目标生效；可留空/清空）。
-                            Text(
-                              t.settings.bodyProfile.goalSection,
-                              style: textStyles.textSm.copyWith(
-                                color: colors.textSecondary,
+                      // 完善度进度条（P3：游戏化补齐引导；100% 时 Offstage 隐藏
+                      // 不占位——保持 ListView 子树结构稳定，表单 State 不重建）。
+                      Offstage(
+                        offstage: completeness >= 100,
+                        child: Padding(
+                          padding: const EdgeInsets.only(top: AppSpacing.s2),
+                          child: Row(
+                            children: <Widget>[
+                              Text(
+                                t.settings.bodyProfile.completeness(
+                                  percent: completeness,
+                                ),
+                                style: textStyles.textSm.copyWith(
+                                  color: colors.textSecondary,
+                                ),
                               ),
-                            ),
-                            const SizedBox(height: AppSpacing.s2),
-                            WeightGoalFields(
-                              units: _units,
-                              today: today,
-                              initialWeightKg:
-                                  (_baseline ?? initial).targetWeightKg,
-                              initialDate: (_baseline ?? initial).targetDate,
-                              onChanged: (weightKg, date, valid) {
-                                _targetWeightKg = weightKg;
-                                _targetDate = date;
-                                // 目标字段变化同样驱动完善度进度条联动。
-                                setState(() => _edited = true);
-                                if (valid != _goalValid) {
-                                  setState(() => _goalValid = valid);
-                                }
-                              },
-                            ),
-                          ],
-                        );
-                      },
-                    ),
-                    const SizedBox(height: AppSpacing.s6),
-                    if (conflict) ...[
-                      Text(t.settings.bodyProfile.remoteChange),
-                      TextButton(
-                        key: const ValueKey('profile.reload'),
-                        onPressed: () {
-                          FocusScope.of(context).unfocus();
-                          setState(() => _load(initial));
+                              const SizedBox(width: AppSpacing.s3),
+                              Expanded(
+                                child: LinearProgressIndicator(
+                                  value: completeness / 100,
+                                  minHeight: 6,
+                                  borderRadius: BorderRadius.circular(3),
+                                  color: colors.brandPrimary,
+                                  backgroundColor: colors.border.withValues(
+                                    alpha: 0.3,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: AppSpacing.s4),
+                      // BMI 卡（P1）：随表单输入实时联动；缺身高/体重走补全引导。
+                      BmiCard(
+                        heightCm: _profile.heightCm,
+                        weightKg: _profile.weightKg,
+                      ),
+                      const SizedBox(height: AppSpacing.s4),
+                      Builder(
+                        key: ValueKey(_generation),
+                        builder: (context) {
+                          return Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: <Widget>[
+                              BodyProfileForm(
+                                units: _units,
+                                currentYear: currentYear,
+                                initial: _baseline ?? initial,
+                                onChanged: (profile, valid) {
+                                  // 总是 setState：BMI 卡随输入实时刷新。
+                                  setState(() {
+                                    if (_profile.sex != profile.sex ||
+                                        _profile.activityLevel !=
+                                            profile.activityLevel ||
+                                        _profile.birthYear !=
+                                            profile.birthYear ||
+                                        _profile.heightCm != profile.heightCm ||
+                                        _profile.weightKg != profile.weightKg) {
+                                      _feedback = null;
+                                    }
+                                    _profile = profile;
+                                    _valid = valid;
+                                    _edited = true;
+                                  });
+                                },
+                              ),
+                              const SizedBox(height: AppSpacing.s4),
+                              // 阶段 B：减重目标（仅减脂目标生效；可留空/清空）。
+                              Text(
+                                t.settings.bodyProfile.goalSection,
+                                style: textStyles.textSm.copyWith(
+                                  color: colors.textSecondary,
+                                ),
+                              ),
+                              const SizedBox(height: AppSpacing.s2),
+                              WeightGoalFields(
+                                units: _units,
+                                today: today,
+                                initialWeightKg:
+                                    (_baseline ?? initial).targetWeightKg,
+                                initialDate: (_baseline ?? initial).targetDate,
+                                onChanged: (weightKg, date, valid) {
+                                  if (_targetWeightKg != weightKg ||
+                                      _targetDate != date) {
+                                    _feedback = null;
+                                  }
+                                  _targetWeightKg = weightKg;
+                                  _targetDate = date;
+                                  // 目标字段变化同样驱动完善度进度条联动。
+                                  setState(() => _edited = true);
+                                  if (valid != _goalValid) {
+                                    setState(() => _goalValid = valid);
+                                  }
+                                },
+                              ),
+                            ],
+                          );
                         },
-                        child: Text(t.settings.bodyProfile.reloadPlan),
+                      ),
+                      const SizedBox(height: AppSpacing.s6),
+                      if (conflict) ...[
+                        Text(t.settings.bodyProfile.remoteChange),
+                        TextButton(
+                          key: const ValueKey('profile.reload'),
+                          onPressed: () {
+                            FocusScope.of(context).unfocus();
+                            setState(() => _load(initial));
+                          },
+                          child: Text(t.settings.bodyProfile.reloadPlan),
+                        ),
+                      ],
+                      FilledButton(
+                        key: const ValueKey<String>(
+                          'settings.bodyProfile.save',
+                        ),
+                        onPressed: !_valid || !_goalValid || _saving
+                            ? null
+                            : () => _save(context),
+                        style: FilledButton.styleFrom(
+                          backgroundColor: colors.actionPrimary,
+                          minimumSize: const Size.fromHeight(AppSpacing.s12),
+                        ),
+                        child: Text(t.settings.bodyProfile.save),
                       ),
                     ],
-                    FilledButton(
-                      key: const ValueKey<String>('settings.bodyProfile.save'),
-                      onPressed: !_valid || !_goalValid || _saving
-                          ? null
-                          : () => _save(context),
-                      style: FilledButton.styleFrom(
-                        backgroundColor: colors.actionPrimary,
-                        minimumSize: const Size.fromHeight(AppSpacing.s12),
-                      ),
-                      child: Text(t.settings.bodyProfile.save),
-                    ),
-                  ],
+                  ),
                 ),
               ),
       ),
@@ -330,35 +406,29 @@ class _ProfileEditorState extends ConsumerState<_ProfileEditor> {
       final status = ref.read(authUserIdProvider) == 'anonymous'
           ? labels.localSave
           : labels.syncedSave;
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(
-            content: Text(
-              goal.usedFallback
-                  ? status
-                  : '$status · ${labels.goalUpdated(kcal: goal.targetKcal)}',
-            ),
-          ),
-        );
+      _feedback = goal.usedFallback
+          ? status
+          : '$status · ${labels.goalUpdated(kcal: goal.targetKcal)}';
     } on ApiException catch (e) {
       if (!context.mounted || e is SessionChangedException) return;
       final error = apiErrorDisplayMessage(t, e);
       final pending = e is NetworkApiException || e is TimeoutApiException;
       _baseline = ref.read(onboardingStoreProvider).loadProfile() ?? _draft;
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(
-            content: Text(
-              pending
-                  ? '${t.settings.bodyProfile.pendingSave} · $error'
-                  : error,
-            ),
-          ),
-        );
+      _feedback = pending
+          ? '${t.settings.bodyProfile.pendingSave} · $error'
+          : error;
     } finally {
-      if (mounted) setState(() => _saving = false);
+      if (mounted) {
+        setState(() => _saving = false);
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted &&
+              _feedback != null &&
+              _scroll.hasClients &&
+              !_editorFocus.hasFocus) {
+            _scroll.jumpTo(_scroll.position.maxScrollExtent);
+          }
+        });
+      }
     }
   }
 }

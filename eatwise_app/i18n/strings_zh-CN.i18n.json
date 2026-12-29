@@ -903,6 +903,7 @@
         "inProgress": "进行中",
         "noRecord": "无记录"
       },
+      "measuredOn": "最近测量 ${date}",
       "bucketNote": {
         "week": "每点为 1 周平均",
         "month": "每点为 1 个月平均"

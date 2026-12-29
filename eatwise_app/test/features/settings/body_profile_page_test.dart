@@ -5,6 +5,8 @@ import 'package:eatwise/core/network/auth_interceptor.dart';
 import 'package:eatwise/core/network/network_providers.dart';
 import 'package:eatwise/core/network/token_store.dart';
 import 'package:eatwise/core/theme/app_theme.dart';
+import 'package:eatwise/features/account/application/weight_unit_controller.dart';
+import 'package:eatwise/features/account/domain/weight_unit.dart';
 import 'package:eatwise/features/auth/application/auth_controller.dart';
 import 'package:eatwise/features/auth/application/auth_gate.dart';
 import 'package:eatwise/features/auth/application/auth_providers.dart';
@@ -173,6 +175,44 @@ void main() {
     expect(adapter.requestBodies[index], containsPair('weightKg', null));
     expect(store.loadProfile()?.weightKg, isNull);
   });
+  testWidgets('跨端清空档案时补回目标原值，旋转不丢焦点，失焦后接收单位', (tester) async {
+    store.saveProfile(
+      const OnboardingProfile(weightKg: 80.125, targetWeightKg: 75.375),
+    );
+    await pumpPage(tester, loggedIn: false);
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(BodyProfilePage)),
+      listen: false,
+    );
+    final field = find.byKey(const ValueKey('goal.targetWeight'));
+    await tester.ensureVisible(field);
+    await tester.pumpAndSettle();
+    await tester.tap(field);
+    await tester.pump();
+    final editable = find.descendant(
+      of: field,
+      matching: find.byType(EditableText),
+    );
+    final state = tester.state<EditableTextState>(editable);
+    tester.testTextInput.enterText('75.');
+    await tester.pump();
+    store.saveProfile(const OnboardingProfile(targetWeightKg: 75.375));
+    container.read(profileRevisionProvider.notifier).state++;
+    container.read(weightUnitProvider.notifier).setUnit(WeightUnit.jin);
+    tester.view.physicalSize = const Size(2532, 1170);
+    tester.view.viewInsets = const FakeViewPadding(bottom: 720);
+    await tester.pumpAndSettle();
+    expect(state.widget.controller.text, '75.');
+    tester.testTextInput.enterText('75.375');
+    await tester.pumpAndSettle();
+    expect(tester.state<EditableTextState>(editable), same(state));
+    expect(state.widget.focusNode.hasFocus, isTrue);
+    expect(state.widget.controller.text, '75.375');
+    await tester.tap(find.byKey(const ValueKey('profile.hideKeyboard')));
+    tester.view.viewInsets = FakeViewPadding.zero;
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(field).controller!.text, '150.75');
+  });
   testWidgets('半截小数不允许切换单位，补全后可准确换算', (tester) async {
     store.saveProfile(
       const OnboardingProfile(weightKg: 80, targetWeightKg: 65),
@@ -200,6 +240,8 @@ void main() {
     await tester.tap(other);
     await tester.pumpAndSettle();
     expect(prefs.getString('profile.weightUnit'), isNot('jin'));
+    expect(tester.testTextInput.isVisible, isTrue);
+    expect(field.hitTestable(), findsOneWidget);
     await tester.enterText(field, '76.5');
     await tester.pumpAndSettle();
     await tester.ensureVisible(jin);
@@ -241,6 +283,14 @@ void main() {
     await tapVisible(
       tester,
       const ValueKey<String>('settings.bodyProfile.save'),
+    );
+    await tester.pumpAndSettle();
+    expect(find.textContaining('已保存在本机'), findsOneWidget);
+    expect(
+      tester
+          .getRect(find.byKey(const ValueKey('settings.bodyProfile.save')))
+          .bottom,
+      lessThanOrEqualTo(tester.getRect(find.textContaining('已保存在本机')).top),
     );
     expect(store.loadProfile()!.targetWeightKg, 65.35);
     expect(store.loadProfile()!.weightKg, 80.25);

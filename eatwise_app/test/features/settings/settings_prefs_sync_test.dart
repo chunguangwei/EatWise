@@ -370,6 +370,30 @@ void main() {
       );
     }
 
+    test('前台只接收同账号新单位，旧响应和未上行期间不覆盖也不回推', () async {
+      await setUpContainer();
+      final sync = container.read(settingsPrefsSyncProvider);
+      void receive(String uid, String unit, int day) => sync.receiveWeightUnit(
+        UserMeView(
+          id: uid,
+          username: '',
+          maskedPhone: '',
+          settingsPrefs: {
+            'weightUnit': unit,
+            'syncedAt': DateTime.utc(2026, 12, day).toIso8601String(),
+          },
+        ),
+      );
+      receive('u2', 'jin', 5);
+      expect(container.read(weightUnitProvider), WeightUnit.kg);
+      receive('u1', 'jin', 3);
+      receive('u1', 'kg', 2);
+      expect(container.read(weightUnitProvider), WeightUnit.jin);
+      await sync.saveDirtyPayload('u1', '{}');
+      receive('u1', 'kg', 4);
+      expect(container.read(weightUnitProvider), WeightUnit.jin);
+      expect(adapter.patches(), 0);
+    });
     test('collect 键约定 + setter 变更触发整包 push', () async {
       await setUpContainer();
       // Provider 懒加载：先实例化（生产中由 main/登录挂接点的 pull 触发），
