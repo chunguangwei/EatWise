@@ -124,7 +124,51 @@ class _ProfileEditorState extends ConsumerState<_ProfileEditor> {
     final completeness = profileCompletenessPercent(effective);
 
     return Scaffold(
-      appBar: AppBar(title: Text(t.settings.bodyProfile.title)),
+      appBar: AppBar(
+        title: Text(t.settings.bodyProfile.title),
+        actions: [
+          if (conflict)
+            IconButton(
+              key: const ValueKey('profile.conflict'),
+              tooltip: t.settings.bodyProfile.reloadPlan,
+              icon: const Icon(Icons.sync_problem_rounded),
+              onPressed: () {
+                FocusScope.of(context).unfocus();
+                showDialog<bool>(
+                  context: context,
+                  builder: (ctx) => AlertDialog(
+                    scrollable: true,
+                    content: Text(t.settings.bodyProfile.remoteChange),
+                    actions: [
+                      TextButton(
+                        onPressed: () => Navigator.pop(ctx, false),
+                        child: Text(
+                          MaterialLocalizations.of(ctx).cancelButtonLabel,
+                        ),
+                      ),
+                      FilledButton(
+                        onPressed: () => Navigator.pop(ctx, true),
+                        child: Text(t.settings.bodyProfile.reloadPlan),
+                      ),
+                    ],
+                  ),
+                ).then((reload) {
+                  if (reload == true && mounted && !_saving) {
+                    setState(
+                      () => _load(
+                        ref
+                            .read(bodyProfileServiceProvider)
+                            .initialProfile(
+                              ref.read(userMeProvider).valueOrNull,
+                            ),
+                      ),
+                    );
+                  }
+                });
+              },
+            ),
+        ],
+      ),
       body: SafeArea(
         child: !me.hasValue
             ? const Center(child: CircularProgressIndicator())

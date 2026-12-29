@@ -145,6 +145,60 @@ void main() {
       .where((r) => r.path == '/users/me' && r.method == 'PATCH')
       .length;
 
+  testWidgets('清空档案体重必须提交显式空值', (tester) async {
+    adapter.stub(
+      '/users/me',
+      StubResponse.json(
+        200,
+        StubResponse.envelope(<String, dynamic>{
+          'user': <String, dynamic>{
+            'id': 'u1',
+            'weightKg': 80,
+            'targetWeightKg': 65,
+          },
+        }),
+      ),
+    );
+    await pumpPage(tester, loggedIn: true);
+    final field = find.descendant(
+      of: find.byKey(const ValueKey('profile.weightKg')),
+      matching: find.byType(TextField),
+    );
+    expect(tester.widget<TextField>(field).controller!.text, '80');
+    await tester.enterText(field, '');
+    await tester.pump();
+    await tapVisible(tester, const ValueKey('settings.bodyProfile.save'));
+    await tester.pumpAndSettle();
+    final index = adapter.requests.indexWhere((r) => r.method == 'PATCH');
+    expect(adapter.requestBodies[index], containsPair('weightKg', null));
+    expect(store.loadProfile()?.weightKg, isNull);
+  });
+  testWidgets('半截小数不允许切换单位，补全后可准确换算', (tester) async {
+    store.saveProfile(
+      const OnboardingProfile(weightKg: 80, targetWeightKg: 65),
+    );
+    await pumpPage(tester, loggedIn: false);
+    final field = find.byKey(const ValueKey('goal.targetWeight'));
+    await tester.enterText(field, '76.');
+    await tester.pump();
+    final jin = find.descendant(
+      of: find.byKey(const ValueKey('goal.weightUnit')),
+      matching: find.text('斤'),
+    );
+    await tester.ensureVisible(jin);
+    await tester.pumpAndSettle();
+    await tester.tap(jin);
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(field).controller!.text, '76.');
+    expect(prefs.getString('profile.weightUnit'), isNot('jin'));
+    await tester.enterText(field, '76.5');
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(jin);
+    await tester.pumpAndSettle();
+    await tester.tap(jin);
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(field).controller!.text, '153');
+  });
   testWidgets('目标负号保留且禁止保存，逗号小数按原值回显', (tester) async {
     store.saveProfile(
       const OnboardingProfile(weightKg: 80, targetWeightKg: 65),

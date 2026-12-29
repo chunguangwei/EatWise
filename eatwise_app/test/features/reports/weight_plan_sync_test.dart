@@ -6,6 +6,28 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
+  test('服务端省略、待清空、确认清空三种状态分离', () async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    writeSessionUserId(prefs, 'a');
+    final store = SharedPreferencesOnboardingStore(prefs);
+    UserMeView view(int v, Map<String, dynamic> fields) => UserMeView.fromJson({
+      'id': 'a',
+      'version': v,
+      'targetWeightKg': 65,
+      ...fields,
+    });
+    restoreWeightPlan(prefs, 'a', view(1, {'weightKg': 80}));
+    restoreWeightPlan(prefs, 'a', view(2, {}));
+    expect(store.loadProfile()!.weightKg, 80);
+    await prefs.setString('profile_dirty_a', '{"weightKg":null}');
+    expect(RemoteProfileSyncService.pendingWeightClear(prefs, 'a'), isTrue);
+    expect(RemoteProfileSyncService.pendingWeightClear(prefs, 'b'), isFalse);
+    await prefs.remove('profile_dirty_a');
+    restoreWeightPlan(prefs, 'a', view(3, {'weightKg': null}));
+    expect(store.loadProfile()!.weightKg, isNull);
+    expect(store.loadProfile()!.targetWeightKg, 65);
+  });
   test('同克修改保留起点，提交成功后晚到的旧档案不能回滚目标', () async {
     SharedPreferences.setMockInitialValues({});
     final prefs = await SharedPreferences.getInstance();
