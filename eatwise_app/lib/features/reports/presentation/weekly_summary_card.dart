@@ -5,6 +5,7 @@ import 'package:eatwise/core/theme/app_shadows.dart';
 import 'package:eatwise/core/theme/app_spacing.dart';
 import 'package:eatwise/core/theme/app_text_styles.dart';
 import 'package:eatwise/core/widgets/glass.dart';
+import 'package:eatwise/features/account/domain/weight_unit.dart';
 import 'package:eatwise/features/reports/application/reports_controller.dart';
 import 'package:eatwise/features/reports/domain/weekly_summary.dart';
 import 'package:flutter/material.dart';
@@ -159,7 +160,7 @@ class _SummaryBody extends StatelessWidget {
     final delta = (summary.qualifiedDays - summary.prevQualifiedDays).abs();
     final kcal = summary.avgKcal?.round() ?? 0;
     final percent = weeklySummaryIntakeDeviationPercent(summary);
-    final kg = (summary.weightDeltaKg ?? 0).abs().toStringAsFixed(1);
+    final kg = weightText((summary.weightDeltaKg ?? 0).abs());
     return switch (sentence) {
       WeeklySummarySentence.fastingPlain => summaryT.fastingPlain(days: days),
       WeeklySummarySentence.fastingMore => summaryT.fastingMore(

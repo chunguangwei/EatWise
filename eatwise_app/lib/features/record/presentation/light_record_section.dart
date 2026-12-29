@@ -289,7 +289,7 @@ class _WeightCardState extends ConsumerState<_WeightCard> {
                 Text(s.noWeight)
               else ...[
                 Text(
-                  '${s.weightTitle}  ${s.weightCurrent(row.kg.toStringAsFixed(1))}',
+                  '${s.weightTitle}  ${s.weightCurrent(weightText(row.kg))}',
                 ),
                 Text(
                   '${s.fatTitle}  ${fat == null ? s.missingFat : "${fat.toStringAsFixed(1)}%"}',
@@ -558,7 +558,7 @@ class _WeightCardState extends ConsumerState<_WeightCard> {
                 Text(
                   weight == null
                       ? s.weightNotLogged
-                      : s.weightCurrent(weight.kg.toStringAsFixed(1)),
+                      : s.weightCurrent(weightText(weight.kg)),
                   style: textStyles.textSm.copyWith(
                     color: weight == null
                         ? colors.textSecondary
@@ -699,14 +699,16 @@ class _WeightDialogState extends ConsumerState<_WeightDialog> {
   void initState() {
     super.initState();
     _unit = ref.read(weightUnitProvider);
-    // 预填：kg 保持一位小数既有形态；选斤时换算成斤数（1 位小数）。
+    // 编辑预填保留原始精度。
     final currentKg = widget.current?.kg;
     _controller = TextEditingController(
       text: currentKg == null
           ? ''
           : _unit == WeightUnit.jin
           ? formatWeightForUnit(currentKg, WeightUnit.jin)
-          : currentKg.toStringAsFixed(1),
+          : currentKg == currentKg.roundToDouble()
+          ? currentKg.toStringAsFixed(1)
+          : currentKg.toString(),
     );
   }
 
@@ -840,8 +842,7 @@ class _WeightDialogState extends ConsumerState<_WeightDialog> {
       }
       bodyFatPct = (parsed * 10).round() / 10;
     }
-    // 统一一位小数存储（i18n 规格：存储层统一 kg，展示保留 1 位小数）。
-    final kg = (kgValue * 10).round() / 10;
+    final kg = kgValue;
     // Compare the opened snapshot, never manufacture a new mutation for a
     // read-only visit. Null fat and an explicitly cleared value differ.
     final original = widget.current;

@@ -7,6 +7,20 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 /// 体重单位（公斤/斤）换算与偏好持久化（真机走查防呆：按斤填体重）。
 void main() {
+  test('编辑原值与摘要精度分离，公斤斤往返不修改值', () {
+    for (final kg in [65.35, 76.55, 75.25, 65.355, 65.3549]) {
+      expect(double.parse(formatWeightForUnit(kg, WeightUnit.kg)), kg);
+      expect(
+        jinToKg(double.parse(formatWeightForUnit(kg, WeightUnit.jin))),
+        kg,
+      );
+    }
+    expect(weightText(65.35), '65.35');
+    expect(weightText(76.55), '76.55');
+    expect(weightText(0.05), '0.05');
+    expect(weightText(65.355), '65.355');
+  });
+
   group('换算与格式化（存储一律 kg）', () {
     test('斤 ↔ kg：1 斤 = 0.5 kg', () {
       expect(jinToKg(170), 85);

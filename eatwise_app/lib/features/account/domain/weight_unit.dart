@@ -13,13 +13,25 @@ double jinToKg(double jin) => jin / 2;
 /// kg → 斤。
 double kgToJin(double kg) => kg * 2;
 
-/// 按存储值（kg）格式化某单位下的展示文本：整数不带小数，否则 1 位小数。
+/// 表单使用可还原原值的十进制文本，单位切换不经过显示舍入。
 String formatWeightForUnit(double kg, WeightUnit unit) {
   final value = unit == WeightUnit.jin ? kgToJin(kg) : kg;
-  final rounded = (value * 10).round() / 10;
-  return rounded == rounded.roundToDouble()
-      ? rounded.toInt().toString()
-      : rounded.toStringAsFixed(1);
+  return value == value.roundToDouble()
+      ? value.toInt().toString()
+      : value.toString();
+}
+
+/// 以克为最小显示单位，兼容 0.01 斤 = 5 克。计算差距也使用同一整数刻度。
+int weightGrams(double kg) => (kg * 1000).round();
+
+String weightText(double kg) {
+  final grams = weightGrams(kg);
+  final digits = grams % 100 == 0
+      ? 1
+      : grams % 10 == 0
+      ? 2
+      : 3;
+  return (grams / 1000).toStringAsFixed(digits);
 }
 
 /// 持久化值解析（'kg'/'jin'，非法/缺失回落 null 由调用方给默认）。

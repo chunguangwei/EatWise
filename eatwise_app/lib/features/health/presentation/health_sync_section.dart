@@ -5,6 +5,7 @@ import 'package:eatwise/core/theme/app_shadows.dart';
 import 'package:eatwise/core/theme/app_spacing.dart';
 import 'package:eatwise/core/theme/app_text_styles.dart';
 import 'package:eatwise/core/widgets/glass.dart';
+import 'package:eatwise/features/account/domain/weight_unit.dart';
 import 'package:eatwise/features/auth/application/auth_providers.dart';
 import 'package:eatwise/features/health/application/exercise_goals_controller.dart';
 import 'package:eatwise/features/health/application/health_sync_controller.dart';
@@ -235,9 +236,7 @@ class _TodayPreview extends ConsumerWidget {
       else if (!today.isEmpty)
         t.settings.health.energyMissing,
       if (today.latestWeightKg != null)
-        t.settings.health.latestWeight(
-          kg: today.latestWeightKg!.toStringAsFixed(1),
-        )
+        t.settings.health.latestWeight(kg: weightText(today.latestWeightKg!))
       else if (!today.isEmpty)
         t.settings.health.weightMissing,
       if (measured != null)
@@ -354,7 +353,7 @@ class _TodayPreview extends ConsumerWidget {
             scrollable: true,
             title: Text(health.fillWeight),
             content: Text(
-              '$label\n${health.weightConfirm(kg: kg.toStringAsFixed(1))}',
+              '$label\n${health.weightConfirm(kg: weightText(kg))}',
             ),
             actions: [
               TextButton(
@@ -377,11 +376,7 @@ class _TodayPreview extends ConsumerWidget {
       return;
     }
     try {
-      await store.save(
-        date,
-        double.parse(kg.toStringAsFixed(1)),
-        bodyFatPct: previous?.bodyFatPct,
-      );
+      await store.save(date, kg, bodyFatPct: previous?.bodyFatPct);
     } on Object {
       if (current()) failed();
       return;
@@ -395,9 +390,7 @@ class _TodayPreview extends ConsumerWidget {
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(
-            t.settings.health.weightFilled(kg: kg.toStringAsFixed(1)),
-          ),
+          content: Text(t.settings.health.weightFilled(kg: weightText(kg))),
         ),
       );
     }

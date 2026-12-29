@@ -666,6 +666,7 @@
       "metricBurnHint": "系统活动 + 手动运动合计",
       "metricWaterGoal": "目标 ${ml} ml",
       "weightComparison": "当前 ${current} kg · 目标 ${target} kg",
+      "weightWeek": "第 ${week} 周 · ${detail}",
       "planProgress": "第 ${week} 周 · 已减 ${lost} kg · 目标体重 ${goal} kg",
       "planProgressBehind": "第 ${week} 周 · 距目标还差 ${gap} kg",
       "greeting": {
@@ -1150,6 +1151,11 @@
       "subtitle": "查看或更换断食方案，进行中周期保持不变"
     },
     "bodyProfile": {
+      "remoteChange": "其他设备已更新体重计划。保留本次编辑，或重新加载最新档案。",
+      "localSave": "已保存在本机",
+      "syncedSave": "身体档案已同步",
+      "pendingSave": "已保存在本机，待同步",
+      "reloadPlan": "重新加载",
       "title": "身体档案",
       "subtitle": "身高体重等，用于计算精准营养目标",
       "goalSection": "体重目标（选填，仅减脂时调整热量）",

@@ -294,3 +294,6 @@ final userMeProvider = FutureProvider<UserMeView?>((ref) async {
     return null;
   }
 });
+
+/// 接收计划后再刷新编辑器，避免先读到上一次持久化的档案。
+final profileRevisionProvider = StateProvider<int>((ref) => 0);

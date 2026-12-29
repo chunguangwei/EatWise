@@ -6,6 +6,15 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
+  test('精度、方向、越过目标及斤换算边界', () {
+    expect(remainingWeightKg(70, 76.5, 76.55), 0.05);
+    expect(remainingWeightKg(80, 65.35, 65.35), 0);
+    expect(remainingWeightKg(80, 65.355, 65.35), 0.005);
+    expect(remainingWeightKg(80, 65.349, 65.35), 0);
+    expect(remainingWeightKg(70, 76.56, 76.55), 0);
+    expect(remainingWeightKg(76.55, 76.5, 76.55), 0.05);
+  });
+
   test('计划周数在第八个自然日开始，不受启动时分、跨月和未来时间影响', () {
     expect(
       weightPlanWeek(DateTime(2026, 3, 6), DateTime(2026, 2, 27, 23, 59)),

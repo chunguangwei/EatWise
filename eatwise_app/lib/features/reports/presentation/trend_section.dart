@@ -7,6 +7,7 @@ import 'package:eatwise/core/theme/app_text_styles.dart';
 import 'package:eatwise/core/widgets/chart_labels.dart';
 import 'package:eatwise/core/widgets/glass.dart';
 import 'package:eatwise/core/widgets/quiet_tabs.dart';
+import 'package:eatwise/features/account/domain/weight_unit.dart';
 import 'package:eatwise/features/reports/application/report_aggregation.dart'
     show TrendBucket, TrendPoint;
 import 'package:eatwise/features/reports/application/reports_controller.dart';
@@ -184,13 +185,16 @@ class _ReportTrendSectionState extends ConsumerState<ReportTrendSection> {
                     fit: BoxFit.scaleDown,
                     alignment: Alignment.centerLeft,
                     child: Text(
-                      latestDrawValue.toStringAsFixed(
-                        latestDrawValue == latestDrawValue.roundToDouble()
-                            ? 0
-                            : dimension == ReportDimension.kcal || isRate
-                            ? 0
-                            : 1,
-                      ),
+                      dimension == ReportDimension.weight &&
+                              latestWeight != null
+                          ? weightText(latestWeight)
+                          : latestDrawValue.toStringAsFixed(
+                              latestDrawValue == latestDrawValue.roundToDouble()
+                                  ? 0
+                                  : dimension == ReportDimension.kcal || isRate
+                                  ? 0
+                                  : 1,
+                            ),
                       style: textStyles.textDisplay.copyWith(
                         color: colors.textPrimary,
                       ),
@@ -229,7 +233,7 @@ class _ReportTrendSectionState extends ConsumerState<ReportTrendSection> {
               Padding(
                 padding: const EdgeInsets.only(top: AppSpacing.s2),
                 child: Text(
-                  trend.targetLine(kg: targetKg.toStringAsFixed(1)),
+                  trend.targetLine(kg: weightText(targetKg)),
                   style: textStyles.textSm.copyWith(color: colors.textPrimary),
                 ),
               ),
@@ -259,7 +263,7 @@ class _ReportTrendSectionState extends ConsumerState<ReportTrendSection> {
                       targetColor: colors.brandAccent,
                       targetLabel: targetKg == null
                           ? null
-                          : trend.targetLine(kg: targetKg.toStringAsFixed(1)),
+                          : trend.targetLine(kg: weightText(targetKg)),
                     ),
                   ),
                   // 解锁钩子遮罩（半透明，曲线隐约可见但数值不可读）。
@@ -313,7 +317,7 @@ class _ReportTrendSectionState extends ConsumerState<ReportTrendSection> {
                 padding: const EdgeInsets.only(top: AppSpacing.s2),
                 child: Text(
                   remaining > 0
-                      ? trend.toGoal(kg: remaining.toStringAsFixed(1))
+                      ? trend.toGoal(kg: weightText(remaining))
                       : trend.goalReached,
                   style: textStyles.textSm.copyWith(
                     color: colors.textSecondary,
@@ -450,6 +454,8 @@ class ReportTrendPainter extends CustomPainter {
   /// [fractionDigits]（保底 1 位）。
   String _fmt(double v) => v == v.roundToDouble()
       ? v.toStringAsFixed(0)
+      : !zeroBaseline
+      ? weightText(v)
       : v.toStringAsFixed(fractionDigits == 0 ? 1 : fractionDigits);
 
   @override
