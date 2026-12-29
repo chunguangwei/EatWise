@@ -125,6 +125,8 @@
       "weightLabelJin": "体重（斤）",
       "weightHint": "如 60",
       "weightHintJin": "如 120",
+      "weightIncomplete": "请补全小数后再切换单位或保存",
+      "weightFormat": "请输入完整数字，只能有一个小数点",
       "weightInvalid": "请输入 20–300 之间的体重",
       "weightInvalidJin": "请输入 40–600 之间的体重（斤）",
       "weightUnitKg": "公斤",

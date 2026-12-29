@@ -82,7 +82,8 @@ bool restoreWeightPlan(SharedPreferences prefs, String uid, UserMeView me) {
   final local = store.loadProfile() ?? OnboardingProfile.empty;
   final remote = serverProfileOf(me);
   final profile = mergeProfileWithServer(local, remote).copyWith(
-    weightKg: () => remote.weightKg ?? local.weightKg,
+    weightKg: () =>
+        me.hasWeightField ? remote.weightKg : remote.weightKg ?? local.weightKg,
     targetWeightKg: () => remote.targetWeightKg,
     targetDate: () => remote.targetDate,
   );
@@ -249,14 +250,16 @@ final class RemoteProfileSyncService implements ProfileSyncService {
   bool _flushRequested = false;
   Future<void>? _activeFlush;
 
-  static bool pendingTargetClear(SharedPreferences prefs, String uid) {
+  static bool pendingTargetClear(SharedPreferences prefs, String uid) =>
+      _pendingClear(prefs, uid, 'targetWeightKg');
+  static bool pendingWeightClear(SharedPreferences prefs, String uid) =>
+      _pendingClear(prefs, uid, 'weightKg');
+  static bool _pendingClear(SharedPreferences prefs, String uid, String field) {
     final raw = prefs.getString('$_dirtyPrefix$uid');
     if (raw == null) return false;
     try {
       final patch = jsonDecode(raw);
-      return patch is Map &&
-          patch.containsKey('targetWeightKg') &&
-          patch['targetWeightKg'] == null;
+      return patch is Map && patch.containsKey(field) && patch[field] == null;
     } on FormatException {
       return true;
     }

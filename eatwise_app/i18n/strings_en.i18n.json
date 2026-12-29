@@ -125,6 +125,8 @@
       "weightLabelJin": "Weight (jin)",
       "weightHint": "e.g. 60",
       "weightHintJin": "e.g. 120",
+      "weightIncomplete": "Finish the decimal before switching units or saving",
+      "weightFormat": "Enter a number with at most one decimal separator",
       "weightInvalid": "Enter a weight between 20 and 300 kg",
       "weightInvalidJin": "Enter a weight between 40 and 600 jin",
       "weightUnitKg": "kg",

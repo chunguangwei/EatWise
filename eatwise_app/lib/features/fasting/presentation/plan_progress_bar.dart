@@ -11,11 +11,12 @@ import 'package:eatwise/features/fasting/presentation/fasting_timer_controller.d
     show fastingClockProvider;
 import 'package:eatwise/features/onboarding/application/onboarding_controller.dart';
 import 'package:eatwise/features/reports/application/reports_controller.dart'
-    show weightPlanProvider;
+    show ReportDimension, reportDimensionProvider, weightPlanProvider;
 import 'package:eatwise/features/reports/application/weight_log_store.dart';
 import 'package:eatwise/features/reports/domain/weight_progress.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 /// 最新一条体重记录（kg）。
 final FutureProvider<double?> latestWeightLogProvider = FutureProvider<double?>(
@@ -100,76 +101,99 @@ class PlanProgressBar extends ConsumerWidget {
         : t.reports.trend.toGoal(kg: weightText(remaining));
     final text = t.fasting.home.weightWeek(week: week, detail: detail);
     final reached = remaining == 0;
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      decoration: AppSurfaces.card(
-        colors,
-        Theme.of(context).extension<AppShadows>()!,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            summary,
-            style: textStyles.textSm.copyWith(
-              color: colors.textPrimary,
-              fontWeight: FontWeight.w600,
-            ),
+    return Semantics(
+      button: true,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () {
+          ref
+              .read(reportDimensionProvider.notifier)
+              .select(ReportDimension.weight);
+          context.push('/data/reports?weight=1');
+        },
+        child: Container(
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          decoration: AppSurfaces.card(
+            colors,
+            Theme.of(context).extension<AppShadows>()!,
           ),
-          const SizedBox(height: 2),
-          Row(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              if (reached) ...[
-                Icon(
-                  Icons.check_circle_rounded,
-                  size: 16,
-                  color: colors.actionPrimary,
-                ),
-                const SizedBox(width: 4),
-              ],
-              Expanded(
-                child: Text(
-                  text,
-                  style: textStyles.textSm.copyWith(
-                    color: reached
-                        ? colors.actionPrimary
-                        : colors.textSecondary,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          if (progress != null) ...[
-            const SizedBox(height: AppSpacing.s1),
-            // 保留实际比例，未达标时用独立的终点标记区分接近与达标。
-            Row(
-              children: [
-                Expanded(
-                  child: LinearProgressIndicator(
-                    value: progress,
-                    semanticsLabel: '$summary · $text',
-                    semanticsValue: '${(progress * 100).floor()}%',
-                    minHeight: 5,
-                    borderRadius: radii.rFull,
-                    backgroundColor: colors.border.withValues(alpha: .3),
-                    valueColor: AlwaysStoppedAnimation<Color>(
-                      colors.brandPrimary,
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      summary,
+                      style: textStyles.textSm.copyWith(
+                        color: colors.textPrimary,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   ),
-                ),
-                if (!reached) ...[
-                  const SizedBox(width: 4),
                   Icon(
-                    Icons.circle_outlined,
-                    size: 10,
+                    Icons.chevron_right_rounded,
                     color: colors.textSecondary,
+                    size: 18,
                   ),
                 ],
+              ),
+              const SizedBox(height: 2),
+              Row(
+                children: [
+                  if (reached) ...[
+                    Icon(
+                      Icons.check_circle_rounded,
+                      size: 16,
+                      color: colors.actionPrimary,
+                    ),
+                    const SizedBox(width: 4),
+                  ],
+                  Expanded(
+                    child: Text(
+                      text,
+                      style: textStyles.textSm.copyWith(
+                        color: reached
+                            ? colors.actionPrimary
+                            : colors.textSecondary,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              if (progress != null) ...[
+                const SizedBox(height: AppSpacing.s1),
+                // 保留实际比例，未达标时用独立的终点标记区分接近与达标。
+                Row(
+                  children: [
+                    Expanded(
+                      child: LinearProgressIndicator(
+                        value: progress,
+                        semanticsLabel: '$summary · $text',
+                        semanticsValue: '${(progress * 100).floor()}%',
+                        minHeight: 5,
+                        borderRadius: radii.rFull,
+                        backgroundColor: colors.border.withValues(alpha: .3),
+                        valueColor: AlwaysStoppedAnimation<Color>(
+                          colors.brandPrimary,
+                        ),
+                      ),
+                    ),
+                    if (!reached) ...[
+                      const SizedBox(width: 4),
+                      Icon(
+                        Icons.circle_outlined,
+                        size: 10,
+                        color: colors.textSecondary,
+                      ),
+                    ],
+                  ],
+                ),
               ],
-            ),
-          ],
-        ],
+            ],
+          ),
+        ),
       ),
     );
   }

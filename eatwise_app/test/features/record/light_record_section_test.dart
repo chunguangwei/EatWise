@@ -373,7 +373,7 @@ void main() {
     await tester.enterText(find.byType(TextField).first, 'abc');
     await tester.tap(find.text('确认记录'));
     await tester.pump();
-    expect(find.text('请输入 20 到 300 之间的数'), findsOneWidget);
+    expect(find.text('请输入完整数字，只能有一个小数点'), findsOneWidget);
     expect(weightStore.loadRange(todayKey(), todayKey()), isEmpty);
 
     // 超出合理区间 → 校验错误。
@@ -444,6 +444,18 @@ void main() {
     await settleUi(tester);
   });
 
+  testWidgets('今日体重输入逗号后不能切换到斤', (tester) async {
+    await LocaleSettings.setLocale(AppLocale.zhCn);
+    await pumpSection(tester);
+    await tester.tap(find.text('体重'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).first, '76,');
+    await tester.tap(find.text('斤'));
+    await tester.pumpAndSettle();
+    expect(find.text('体重（千克）'), findsOneWidget);
+    expect(find.text('请补全小数后再切换单位或保存'), findsOneWidget);
+    await settleUi(tester);
+  });
   testWidgets('体重：斤模式 —— 输入按斤、存储换算 kg、偏好持久化、预填回显斤数', (tester) async {
     await LocaleSettings.setLocale(AppLocale.zhCn);
     await pumpSection(tester);
@@ -535,7 +547,10 @@ void main() {
     await tester.enterText(find.byType(TextField).first, 'abc');
     await tester.tap(find.widgetWithText(FilledButton, 'Log it'));
     await tester.pump();
-    expect(find.text('Enter a value between 20 and 300'), findsOneWidget);
+    expect(
+      find.text('Enter a number with at most one decimal separator'),
+      findsOneWidget,
+    );
 
     await tester.enterText(find.byType(TextField).first, '180');
     await tester.tap(find.widgetWithText(FilledButton, 'Log it'));

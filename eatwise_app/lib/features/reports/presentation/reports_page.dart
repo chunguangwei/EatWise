@@ -20,7 +20,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 /// 成长轨迹卡 → 本周报告卡 → 月报卡（轻量版，本地生成）。
 /// 空数据各区块独立走引导空态，不渲染空坐标轴。
 class ReportsPage extends ConsumerStatefulWidget {
-  const ReportsPage({super.key});
+  const ReportsPage({super.key, this.weightFirst = false});
+  final bool weightFirst;
 
   @override
   ConsumerState<ReportsPage> createState() => _ReportsPageState();
@@ -62,19 +63,25 @@ class _ReportsPageState extends ConsumerState<ReportsPage> {
           page: 'analytics_reports',
           child: ListView(
             padding: const EdgeInsets.all(AppSpacing.s4),
-            children: const <Widget>[
-              WeeklySummaryCard(),
-              SizedBox(height: AppSpacing.s6),
-              ReportTrendSection(),
-              SizedBox(height: AppSpacing.s6),
-              GrowthSummaryCard(),
-              SizedBox(height: AppSpacing.s6),
+            children: <Widget>[
+              if (widget.weightFirst)
+                const ReportTrendSection()
+              else
+                const WeeklySummaryCard(),
+              const SizedBox(height: AppSpacing.s6),
+              if (widget.weightFirst)
+                const WeeklySummaryCard()
+              else
+                const ReportTrendSection(),
+              const SizedBox(height: AppSpacing.s6),
+              const GrowthSummaryCard(),
+              const SizedBox(height: AppSpacing.s6),
               // 累计成果（全生命周期）紧随窗口摘要：先看「最近」再看「一共」。
-              FastingLifetimeCard(),
-              SizedBox(height: AppSpacing.s6),
-              WeeklyReportCard(),
-              SizedBox(height: AppSpacing.s6),
-              MonthlyReportCard(),
+              const FastingLifetimeCard(),
+              const SizedBox(height: AppSpacing.s6),
+              const WeeklyReportCard(),
+              const SizedBox(height: AppSpacing.s6),
+              const MonthlyReportCard(),
             ],
           ),
         ),

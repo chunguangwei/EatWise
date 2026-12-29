@@ -33,15 +33,21 @@ final class BodyProfileService {
   /// 本地已采集档案优先；本地为空时回落服务端档案。
   OnboardingProfile initialProfile(UserMeView? me) {
     if (!_ref.read(healthAllowedProvider)) return OnboardingProfile.empty;
-    final local = _store.loadProfile();
+    final store = _store;
+    final local = store.loadProfile();
     if (local != null && local.hasAnyData) return local;
     if (me == null || me.id != _ref.read(authUserIdProvider)) {
       return local ?? OnboardingProfile.empty;
     }
-    if (RemoteProfileSyncService.pendingTargetClear(
-      _ref.read(sharedPreferencesProvider),
-      me.id,
-    )) {
+    if ((store is SharedPreferencesOnboardingStore && store.planVersion >= 0) ||
+        RemoteProfileSyncService.pendingWeightClear(
+          _ref.read(sharedPreferencesProvider),
+          me.id,
+        ) ||
+        RemoteProfileSyncService.pendingTargetClear(
+          _ref.read(sharedPreferencesProvider),
+          me.id,
+        )) {
       return OnboardingProfile.empty;
     }
     return OnboardingProfile(
@@ -99,6 +105,9 @@ final class BodyProfileService {
     }
     if (keepDate) {
       patch.remove('targetDate');
+    }
+    if (!keepStart && baseline?.weightKg != null && merged.weightKg == null) {
+      patch['weightKg'] = null;
     }
     if (keepStart) {
       patch.remove('weightKg');

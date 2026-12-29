@@ -725,12 +725,31 @@ class _WeightDialogState extends ConsumerState<_WeightDialog> {
   /// listen 同步换算，与档案表单/目标字段共用）。
   void _onUnitChanged(WeightUnit unit) {
     if (unit == _unit) return;
+    if (!canConvertWeight(_controller.text)) {
+      final s = RecordStrings.of(context);
+      setState(
+        () => _error = incompleteWeight(_controller.text)
+            ? s.weightIncomplete
+            : s.weightFormat,
+      );
+      return;
+    }
     ref.read(weightUnitProvider.notifier).setUnit(unit);
+    _applyUnit(unit); // 偏好已由他处更改时，本字段可能仍保留原单位。
   }
 
   /// 应用新单位：已输入的数值按旧单位换算成 kg 后以新单位重填
   /// （非法输入保留原文，交由保存时校验提示）。
   void _applyUnit(WeightUnit unit) {
+    if (!canConvertWeight(_controller.text)) {
+      final s = RecordStrings.of(context);
+      setState(
+        () => _error = incompleteWeight(_controller.text)
+            ? s.weightIncomplete
+            : s.weightFormat,
+      );
+      return;
+    }
     if (unit == _unit) return;
     // 输入值按旧单位解释：旧单位是斤则先 ÷2 回到 kg，再以新单位重填。
     final parsed = parseWeightNumber(_controller.text.trim());
@@ -817,7 +836,11 @@ class _WeightDialogState extends ConsumerState<_WeightDialog> {
       _kgFocus.requestFocus();
       _reveal(_kgKey);
       setState(
-        () => _error = _unit == WeightUnit.jin
+        () => _error = incompleteWeight(_controller.text)
+            ? s.weightIncomplete
+            : value == null && double.tryParse(_controller.text) == null
+            ? s.weightFormat
+            : _unit == WeightUnit.jin
             ? s.weightInvalidJin
             : s.weightInvalid,
       );

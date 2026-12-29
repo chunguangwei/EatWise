@@ -16,7 +16,8 @@ import 'package:eatwise/features/fasting/domain/nutrition_types.dart';
 import 'package:eatwise/features/legal/application/legal_providers.dart';
 import 'package:eatwise/features/onboarding/application/onboarding_controller.dart';
 import 'package:eatwise/features/onboarding/application/profile_sync.dart'
-    show mergeProfileWithServer, serverProfileOf;
+    show RemoteProfileSyncService, mergeProfileWithServer, serverProfileOf;
+import 'package:eatwise/features/onboarding/data/onboarding_store.dart';
 import 'package:eatwise/features/onboarding/domain/onboarding_profile.dart';
 import 'package:eatwise/features/settings/application/settings_providers.dart'
     show userMeProvider;
@@ -66,7 +67,19 @@ final nutritionGoalProvider = Provider<NutritionGoal>((ref) {
   final me = ref.watch(userMeProvider).valueOrNull;
   final profile = mergeProfileWithServer(
     store.loadProfile() ?? OnboardingProfile.empty,
-    me == null ? null : serverProfileOf(me),
+    me == null
+        ? null
+        : serverProfileOf(me).copyWith(
+            weightKg: () =>
+                (store is SharedPreferencesOnboardingStore &&
+                        store.planVersion >= 0) ||
+                    RemoteProfileSyncService.pendingWeightClear(
+                      ref.read(sharedPreferencesProvider),
+                      me.id,
+                    )
+                ? null
+                : me.weightKg,
+          ),
   );
   final input = profile.toProfileInput(
     goal: me?.goal == 'fat_loss'

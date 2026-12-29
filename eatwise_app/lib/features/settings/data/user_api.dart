@@ -50,6 +50,7 @@ final class UserMeView {
     this.birthYear,
     this.heightCm,
     this.weightKg,
+    this.hasWeightField = false,
     this.activityLevel,
     this.goal,
     this.targetWeightKg,
@@ -89,6 +90,7 @@ final class UserMeView {
   final double? heightCm;
 
   /// 体重（kg）。
+  final bool hasWeightField;
   final double? weightKg;
 
   /// 活动水平（sedentary/light/moderate/high）。
@@ -134,6 +136,7 @@ final class UserMeView {
       gender: json['gender'] as String?,
       birthYear: (json['birthYear'] as num?)?.toInt(),
       heightCm: (json['heightCm'] as num?)?.toDouble(),
+      hasWeightField: json.containsKey('weightKg'),
       weightKg: (json['weightKg'] as num?)?.toDouble(),
       activityLevel: json['activityLevel'] as String?,
       goal: json['goal'] as String?,

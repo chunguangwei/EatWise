@@ -134,6 +134,10 @@ class _BodyProfileFormState extends ConsumerState<BodyProfileForm> {
     final raw = _weightController.text.trim();
     if (raw.isEmpty) return null;
     // 校验按存储单位 kg（20–300）：斤输入先换算再判定。
+    if (incompleteWeight(raw)) return t.onboarding.profile.weightIncomplete;
+    if (!canConvertWeight(raw) && double.tryParse(raw) == null) {
+      return t.onboarding.profile.weightFormat;
+    }
     final kg = _weightKg;
     if (kg == null || !isValidWeightKg(kg)) {
       return _unit == WeightUnit.jin
@@ -147,12 +151,19 @@ class _BodyProfileFormState extends ConsumerState<BodyProfileForm> {
   /// 其他体重输入经 listen 同步换算，三处输入共用）。
   void _onUnitChanged(WeightUnit unit) {
     if (unit == _unit) return;
+    if (!canConvertWeight(_weightController.text)) {
+      return;
+    }
     ref.read(weightUnitProvider.notifier).setUnit(unit);
+    _applyUnit(unit); // 偏好已由他处更改时，本字段可能仍保留原单位。
   }
 
   /// 应用新单位：已输入的数值按旧单位换算成 kg 后以新单位重填
   /// （非法输入保留原文，交由校验提示）。
   void _applyUnit(WeightUnit unit) {
+    if (!canConvertWeight(_weightController.text)) {
+      return;
+    }
     if (unit == _unit) return;
     // 输入值按旧单位解释：旧单位是斤则先 ÷2 回到 kg，再以新单位重填。
     final parsed = parseWeightNumber(_weightController.text.trim());

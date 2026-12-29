@@ -317,6 +317,8 @@ final class RecordStrings {
   String get weightInputLabelJin => _t.record.weight.inputLabelJin;
 
   /// record.weight.invalid
+  String get weightIncomplete => _t.onboarding.profile.weightIncomplete;
+  String get weightFormat => _t.onboarding.profile.weightFormat;
   String get weightInvalid => _t.record.weight.invalid;
 
   /// record.weight.invalidJin

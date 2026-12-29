@@ -153,7 +153,9 @@ GoRouter createAppRouter({
                   // M6：趋势与深度报告二级页。
                   GoRoute(
                     path: 'reports',
-                    builder: (context, state) => const ReportsPage(),
+                    builder: (context, state) => ReportsPage(
+                      weightFirst: state.uri.queryParameters['weight'] == '1',
+                    ),
                   ),
                 ],
               ),

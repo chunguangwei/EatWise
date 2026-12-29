@@ -20,7 +20,7 @@ import 'package:eatwise/features/onboarding/application/onboarding_controller.da
 import 'package:eatwise/features/onboarding/application/profile_sync.dart'
     show RemoteProfileSyncService;
 import 'package:eatwise/features/onboarding/data/onboarding_store.dart'
-    show readSessionUserId;
+    show SharedPreferencesOnboardingStore, readSessionUserId;
 import 'package:eatwise/features/reports/application/monthly_report.dart';
 import 'package:eatwise/features/reports/application/report_aggregation.dart';
 import 'package:eatwise/features/reports/application/weight_log_store.dart';
@@ -266,11 +266,14 @@ final weightPlanProvider = Provider<({double? start, double? target})?>((ref) {
   final uid = ref.watch(currentUserIdProvider);
   final prefs = ref.watch(sharedPreferencesProvider);
   if (readSessionUserId(prefs) != uid) return null;
-  final local = ref.watch(onboardingStoreProvider).loadProfile();
+  final store = ref.watch(onboardingStoreProvider);
+  final local = store.loadProfile();
   final start = local?.weightKg;
   final target = local?.targetWeightKg;
   // 本地档案可能刚刚清空目标，不能用尚未更新的远端值补回。
   if (uid == 'anonymous' ||
+      (store is SharedPreferencesOnboardingStore && store.planVersion >= 0) ||
+      RemoteProfileSyncService.pendingWeightClear(prefs, uid) ||
       (local != null && (target == null || start != null)) ||
       (target == null &&
           RemoteProfileSyncService.pendingTargetClear(prefs, uid))) {

@@ -55,5 +55,11 @@ double? parseWeightNumber(String input) {
   return value != null && value.isFinite && value <= 600 ? value : null;
 }
 
+bool incompleteWeight(String raw) =>
+    RegExp(r'^[0-9]+[.,，．]$').hasMatch(raw.trim());
+
+bool canConvertWeight(String raw) =>
+    raw.trim().isEmpty || parseWeightNumber(raw) != null;
+
 bool samePlanTarget(double? a, double? b) =>
     a == null || b == null ? a == b : weightGrams(a) == weightGrams(b);
