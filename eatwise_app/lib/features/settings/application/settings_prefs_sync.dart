@@ -157,6 +157,36 @@ final class SettingsPrefsSync {
     }
   }
 
+  final _unitStamp = <String, DateTime>{};
+
+  /// 复用前台档案响应，仅更新单位，不重放其他偏好，也不覆盖本地待提交值。
+  void receiveWeightUnit(UserMeView me) {
+    if (!isLoggedIn() || me.id != userId() || readDirtyPayload(me.id) != null) {
+      return;
+    }
+    final prefs = me.settingsPrefs;
+    final raw = prefs?['weightUnit'];
+    final stamp = prefs?['syncedAt'];
+    if (raw is! String || weightUnitFromName(raw) == null || stamp is! String) {
+      return;
+    }
+    final at = DateTime.tryParse(stamp);
+    final last = readLastSyncedAt(me.id);
+    if (at == null ||
+        (last != null && !at.isAfter(last)) ||
+        (_unitStamp[me.id]?.isAfter(at) ?? false)) {
+      return;
+    }
+    _unitStamp[me.id] = at;
+    if (collectLocal()['weightUnit'] == raw) return;
+    _applying = true;
+    try {
+      applyRemote({'weightUnit': raw});
+    } finally {
+      _applying = false;
+    }
+  }
+
   /// 登录成功 / 启动恢复会话后下行：远端更新才应用，缺键不动。
   Future<void> pull() => _inSession(_pull);
 

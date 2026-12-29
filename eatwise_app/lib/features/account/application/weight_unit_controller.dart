@@ -1,6 +1,7 @@
 import 'package:eatwise/features/account/domain/weight_unit.dart';
 import 'package:eatwise/features/onboarding/application/onboarding_controller.dart';
-import 'package:flutter/widgets.dart' show TextEditingController;
+import 'package:flutter/widgets.dart'
+    show FocusNode, Scrollable, TextEditingController;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -42,11 +43,21 @@ class WeightFormUnits {
   WeightUnit unit;
   final fields = <TextEditingController, void Function(WeightUnit)>{};
 
-  bool change(WeightUnit next) {
+  final focus = <TextEditingController, FocusNode>{};
+  bool get editing => focus.values.any((node) => node.hasFocus);
+  bool change(WeightUnit next, {bool manual = false}) {
     if (unit == next) return true;
-    if (fields.keys.any(
-      (c) => !canConvertWeight(c.text) || !c.value.composing.isCollapsed,
-    )) {
+    if (!manual && editing) return false;
+    for (final c in fields.keys) {
+      if (canConvertWeight(c.text) && c.value.composing.isCollapsed) continue;
+      if (manual) {
+        final node = focus[c];
+        node?.requestFocus();
+        final context = node?.context;
+        if (context != null) {
+          Scrollable.ensureVisible(context, alignment: .45);
+        }
+      }
       return false;
     }
     unit = next;
