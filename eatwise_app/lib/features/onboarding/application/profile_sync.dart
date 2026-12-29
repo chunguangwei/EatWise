@@ -186,6 +186,19 @@ final class RemoteProfileSyncService implements ProfileSyncService {
   bool _flushRequested = false;
   Future<void>? _activeFlush;
 
+  static bool pendingTargetClear(SharedPreferences prefs, String uid) {
+    final raw = prefs.getString('$_dirtyPrefix$uid');
+    if (raw == null) return false;
+    try {
+      final patch = jsonDecode(raw);
+      return patch is Map &&
+          patch.containsKey('targetWeightKg') &&
+          patch['targetWeightKg'] == null;
+    } on FormatException {
+      return true;
+    }
+  }
+
   String _dirtyKey(String uid) => '$_dirtyPrefix$uid';
   String _failedKey(String uid) => '$_failedPrefix$uid';
 

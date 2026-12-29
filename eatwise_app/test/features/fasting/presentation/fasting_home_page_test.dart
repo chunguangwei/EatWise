@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 import 'package:eatwise/app/l10n/strings.g.dart';
 import 'package:eatwise/core/notification/notification_types.dart';
 import 'package:eatwise/core/storage/database.dart';
+import 'package:eatwise/core/theme/app_colors.dart';
 import 'package:eatwise/core/theme/app_theme.dart';
 import 'package:eatwise/features/fasting/application/fasting_notification_scheduler.dart';
 import 'package:eatwise/features/fasting/data/fasting_plan_api.dart';
@@ -92,6 +93,7 @@ void main() {
   Future<void> pumpHome(
     WidgetTester tester, {
     bool reduceMotion = false,
+    ThemeData? theme,
     double? textScaler,
     bool statusBarViewport = false,
     List<Override> extraOverrides = const <Override>[],
@@ -125,7 +127,7 @@ void main() {
           ...extraOverrides,
         ],
         child: MaterialApp.router(
-          theme: reviewTheme(AppTheme.light()),
+          theme: reviewTheme(theme ?? AppTheme.light()),
           routerConfig: buildRouter(),
         ),
       ),
@@ -181,6 +183,28 @@ void main() {
       expect(tester.takeException(), isNull);
       await unmount(tester);
     });
+  }
+
+  for (final platform in [TargetPlatform.android, TargetPlatform.iOS]) {
+    for (final dark in [false, true]) {
+      testWidgets('首页方案与操作区 $platform dark=$dark', (tester) async {
+        final theme = (dark ? AppTheme.dark() : AppTheme.light()).copyWith(
+          platform: platform,
+        );
+        await pumpHome(tester, theme: theme);
+        final button = tester.widget<OutlinedButton>(
+          find.widgetWithText(OutlinedButton, '延长'),
+        );
+        final style = button.style!;
+        final bg = style.backgroundColor!.resolve({})!;
+        final fg = style.foregroundColor!.resolve({})!;
+        expect(bg, isNot(Colors.white));
+        expect(contrastRatio(bg, fg), greaterThanOrEqualTo(4.5));
+        expect(find.text('断食 16 小时 · 进食窗口 12:00–20:00'), findsOneWidget);
+        expect(find.text('结束断食').hitTestable(), findsOneWidget);
+        await unmount(tester);
+      });
+    }
   }
 
   testWidgets('断食中：绿弧环 + 倒计时 + 状态文案 + 归属日 + 双按钮可用', (tester) async {

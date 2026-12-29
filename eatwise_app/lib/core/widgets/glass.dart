@@ -90,9 +90,8 @@ class GlassPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).extension<AppColors>()!;
-    final solid =
-        MediaQuery.highContrastOf(context) ||
-        MediaQuery.accessibleNavigationOf(context);
+    final highContrast = MediaQuery.highContrastOf(context);
+    final solid = highContrast || MediaQuery.accessibleNavigationOf(context);
     final radius = borderRadius ?? BorderRadius.zero;
     final base = tint ?? colors.bgSecondary;
     final panel = DecoratedBox(
@@ -115,7 +114,7 @@ class GlassPanel extends StatelessWidget {
         ),
         border: topHighlight
             ? Border.all(
-                color: solid
+                color: highContrast
                     ? colors.textSecondary
                     : AppGlass.highlight(colors),
               )

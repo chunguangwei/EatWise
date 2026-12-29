@@ -1,15 +1,14 @@
 import 'package:eatwise/app/l10n/strings.g.dart';
 import 'package:eatwise/core/theme/app_colors.dart';
 import 'package:eatwise/core/theme/app_radii.dart';
-import 'package:eatwise/core/theme/app_shadows.dart';
 import 'package:eatwise/core/theme/app_spacing.dart';
 import 'package:eatwise/core/theme/app_text_styles.dart';
 import 'package:eatwise/core/time/day_change.dart';
-import 'package:eatwise/core/widgets/glass.dart';
 import 'package:eatwise/features/fasting/presentation/fasting_timer_controller.dart'
     show fastingClockProvider;
-import 'package:eatwise/features/legal/application/legal_providers.dart';
 import 'package:eatwise/features/onboarding/application/onboarding_controller.dart';
+import 'package:eatwise/features/reports/application/reports_controller.dart'
+    show weightPlanProvider;
 import 'package:eatwise/features/reports/application/weight_log_store.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -49,7 +48,7 @@ final FutureProvider<int?> earliestWeightLogUtcProvider = FutureProvider<int?>((
 });
 
 /// 首页「方案进度」条（薄荷走查 P0）：第 N 周 · 已减 X.X kg / 目标 Y kg
-/// + 细进度条，位置在问候语/方案胶囊区。
+/// + 细进度条，位于连胜提示下方。
 ///
 /// 仅当档案设了 targetWeightKg 且能确定起始体重（档案体重优先，缺失回落
 /// 最新记录）时渲染；未设目标不渲染保持首页简洁。已减 = 起始体重 − 最新
@@ -68,21 +67,30 @@ class PlanProgressBar extends ConsumerWidget {
     final colors = Theme.of(context).extension<AppColors>()!;
     final textStyles = Theme.of(context).extension<AppTextStyles>()!;
     final radii = Theme.of(context).extension<AppRadii>()!;
-    final shadows = Theme.of(context).extension<AppShadows>()!;
 
-    if (!ref.watch(healthAllowedProvider)) return const SizedBox.shrink();
+    final profile = ref.watch(weightPlanProvider);
     final store = ref.watch(onboardingStoreProvider);
-    final profile = store.loadProfile();
-    final targetKg = profile?.targetWeightKg;
+    final targetKg = profile?.target;
     if (targetKg == null) return const SizedBox.shrink();
 
     final latestKg = ref.watch(latestWeightLogProvider).valueOrNull;
-    final startKg = profile!.weightKg ?? latestKg;
+    final startKg = profile!.start ?? latestKg;
     if (startKg == null) return const SizedBox.shrink();
 
     final currentKg = latestKg ?? startKg;
     final lostKg = startKg - currentKg;
     final goalKg = startKg - targetKg;
+
+    // 维持或增重目标没有减重进度，直接比较体重。
+    if (goalKg <= 0) {
+      return Text(
+        t.fasting.home.weightComparison(
+          current: currentKg.toStringAsFixed(1),
+          target: targetKg.toStringAsFixed(1),
+        ),
+        style: textStyles.textSm.copyWith(color: colors.textPrimary),
+      );
+    }
 
     // 周数：减重目标设定锚点起算（口径见文件头注释）；锚点缺失/未来
     // （防御）按第 1 周。
@@ -95,9 +103,7 @@ class PlanProgressBar extends ConsumerWidget {
         ? 1
         : (nowUtc - anchorUtc) ~/ (7 * 24 * 3600) + 1;
 
-    final progress = goalKg > 0
-        ? (lostKg / goalKg).clamp(0.0, 1.0)
-        : (lostKg >= 0 ? 1.0 : 0.0);
+    final progress = (lostKg / goalKg).clamp(0.0, 1.0);
     final text = lostKg >= 0
         ? t.fasting.home.planProgress(
             week: week,
@@ -109,35 +115,25 @@ class PlanProgressBar extends ConsumerWidget {
             gap: (currentKg - targetKg).toStringAsFixed(1),
           );
 
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.s3,
-        vertical: AppSpacing.s2,
-      ),
-      decoration: AppSurfaces.card(colors, shadows),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Text(
-            text,
-            style: textStyles.textSm.copyWith(color: colors.textPrimary),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        Text(
+          text,
+          style: textStyles.textSm.copyWith(color: colors.textPrimary),
+        ),
+        const SizedBox(height: AppSpacing.s2),
+        Semantics(
+          label: text,
+          child: LinearProgressIndicator(
+            value: progress,
+            minHeight: 4,
+            borderRadius: radii.rFull,
+            backgroundColor: colors.border.withValues(alpha: 0.3),
+            valueColor: AlwaysStoppedAnimation<Color>(colors.brandPrimary),
           ),
-          const SizedBox(height: AppSpacing.s2),
-          Semantics(
-            label: text,
-            child: LinearProgressIndicator(
-              value: progress,
-              minHeight: 4,
-              borderRadius: radii.rFull,
-              backgroundColor: colors.border.withValues(alpha: 0.3),
-              valueColor: AlwaysStoppedAnimation<Color>(colors.brandPrimary),
-            ),
-          ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }

@@ -235,6 +235,19 @@ void main() {
       await unmount(tester);
     });
 
+    for (final target in [80.0, 85.0]) {
+      testWidgets('目标 $target 不显示虚假的减重进度', (tester) async {
+        SharedPreferencesOnboardingStore(
+          prefs,
+        ).saveProfile(OnboardingProfile(weightKg: 80, targetWeightKg: target));
+        await WeightLogStore(prefs).save('2026-07-28', 81);
+        await pumpHome(tester);
+        expect(find.text('当前 81.0 kg · 目标 $target kg'), findsOneWidget);
+        expect(planLpi(), findsNothing);
+        await unmount(tester);
+      });
+    }
+
     testWidgets('涨称负向：距目标还差 11.0 kg，进度条归零', (tester) async {
       SharedPreferencesOnboardingStore(
         prefs,

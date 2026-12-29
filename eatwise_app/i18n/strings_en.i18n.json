@@ -665,6 +665,7 @@
       "metricOver": "${kcal} kcal over",
       "metricBurnHint": "System activity + manual logs",
       "metricWaterGoal": "Goal ${ml} ml",
+      "weightComparison": "Current ${current} kg · Target ${target} kg",
       "planProgress": "Week ${week} · Lost ${lost} kg / Goal ${goal} kg",
       "planProgressBehind": "Week ${week} · ${gap} kg to go",
       "greeting": {

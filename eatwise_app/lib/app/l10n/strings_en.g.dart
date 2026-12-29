@@ -1071,6 +1071,7 @@ class _Translations$fasting$home$en extends Translations$fasting$home$zh_CN {
 	@override String metricOver({required Object kcal}) => '${kcal} kcal over';
 	@override String get metricBurnHint => 'System activity + manual logs';
 	@override String metricWaterGoal({required Object ml}) => 'Goal ${ml} ml';
+	@override String weightComparison({required Object current, required Object target}) => 'Current ${current} kg · Target ${target} kg';
 	@override String planProgress({required Object week, required Object lost, required Object goal}) => 'Week ${week} · Lost ${lost} kg / Goal ${goal} kg';
 	@override String planProgressBehind({required Object week, required Object gap}) => 'Week ${week} · ${gap} kg to go';
 	@override late final _Translations$fasting$home$greeting$en greeting = _Translations$fasting$home$greeting$en._(_root);
@@ -3256,6 +3257,7 @@ extension on TranslationsEn {
 			'fasting.home.metricOver' => ({required Object kcal}) => '${kcal} kcal over',
 			'fasting.home.metricBurnHint' => 'System activity + manual logs',
 			'fasting.home.metricWaterGoal' => ({required Object ml}) => 'Goal ${ml} ml',
+			'fasting.home.weightComparison' => ({required Object current, required Object target}) => 'Current ${current} kg · Target ${target} kg',
 			'fasting.home.planProgress' => ({required Object week, required Object lost, required Object goal}) => 'Week ${week} · Lost ${lost} kg / Goal ${goal} kg',
 			'fasting.home.planProgressBehind' => ({required Object week, required Object gap}) => 'Week ${week} · ${gap} kg to go',
 			'fasting.home.greeting.morning' => 'Good morning',
@@ -3743,9 +3745,9 @@ extension on TranslationsEn {
 			'social.feed.emptyTitle' => 'Waiting for today\'s first check-in to show up.',
 			'social.feed.emptySubtitle' => 'Post your first check-in and light the way for others.',
 			'social.feed.emptyCta' => 'Check in',
-			'social.feed.errorTitle' => 'Couldn\'t load the feed. Please try again.',
 			_ => null,
 		} ?? switch (path) {
+			'social.feed.errorTitle' => 'Couldn\'t load the feed. Please try again.',
 			'social.feed.pendingBadge' => 'Under review — visible only to you',
 			'social.feed.streakBadge' => ({required Object days}) => '${days}-day streak',
 			'social.feed.like' => 'Like',
