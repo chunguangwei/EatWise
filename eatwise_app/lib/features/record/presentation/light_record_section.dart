@@ -733,7 +733,7 @@ class _WeightDialogState extends ConsumerState<_WeightDialog> {
   void _applyUnit(WeightUnit unit) {
     if (unit == _unit) return;
     // 输入值按旧单位解释：旧单位是斤则先 ÷2 回到 kg，再以新单位重填。
-    final parsed = double.tryParse(_controller.text.trim());
+    final parsed = parseWeightNumber(_controller.text.trim());
     final kg = parsed == null
         ? null
         : (_unit == WeightUnit.jin ? jinToKg(parsed) : parsed);
@@ -809,7 +809,7 @@ class _WeightDialogState extends ConsumerState<_WeightDialog> {
   /// 保存：校验（按存储单位 kg，斤输入先换算）→ 写 M6 WeightLogStore
   ///（同日覆写，pending）→ 触发一轮同步（登录态上行）→ 刷新记录页与 M6 趋势。
   Future<void> _save(RecordStrings s) async {
-    final value = double.tryParse(_controller.text.trim());
+    final value = parseWeightNumber(_controller.text.trim());
     final kgValue = value == null
         ? null
         : (_unit == WeightUnit.jin ? jinToKg(value) : value);

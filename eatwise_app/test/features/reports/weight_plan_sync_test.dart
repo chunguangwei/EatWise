@@ -6,6 +6,38 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
+  test('同克修改保留起点，提交成功后晚到的旧档案不能回滚目标', () async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    writeSessionUserId(prefs, 'a');
+    final store = SharedPreferencesOnboardingStore(prefs, nowUtc: () => 999);
+    UserMeView view(int v, double kg) => UserMeView.fromJson({
+      'id': 'a',
+      'version': v,
+      'targetWeightKg': kg,
+      ...planMetadata(kg, 123),
+    });
+    restoreWeightPlan(prefs, 'a', view(4, 76.505));
+    store.saveProfile(
+      store.loadProfile()!.copyWith(targetWeightKg: () => 76.5051),
+    );
+    expect(store.loadTargetWeightSetAtUtc(), 123);
+    final sync = RemoteProfileSyncService(
+      (_) async => view(5, 76.5051),
+      () => true,
+      prefs,
+      () => 'a',
+    );
+    await sync.submit({'targetWeightKg': 76.5051});
+    expect(store.planVersion, 5);
+    expect(restoreWeightPlan(prefs, 'a', view(4, 76.505)), isFalse);
+    expect(store.loadProfile()!.targetWeightKg, 76.5051);
+    store.saveProfile(
+      store.loadProfile()!.copyWith(targetWeightKg: () => 76.506),
+    );
+    expect(store.loadTargetWeightSetAtUtc(), 999);
+  });
+
   test('精度、方向、越过目标及斤换算边界', () {
     expect(remainingWeightKg(70, 76.5, 76.55), 0.05);
     expect(remainingWeightKg(80, 65.35, 65.35), 0);

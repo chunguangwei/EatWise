@@ -257,6 +257,30 @@ void main() {
       expect(find.textContaining('已达到目标体重'), findsNothing);
       await unmount(tester);
     });
+
+    for (final reached in [false, true]) {
+      testWidgets('距离一克与达标终点标记区分 reached=$reached', (tester) async {
+        SharedPreferencesOnboardingStore(prefs).saveProfile(
+          const OnboardingProfile(weightKg: 80, targetWeightKg: 76.504),
+        );
+        await WeightLogStore(
+          prefs,
+        ).save('2026-07-28', reached ? 76.504 : 76.505);
+        await pumpHome(tester);
+        final indicator = tester.widget<LinearProgressIndicator>(planLpi());
+        expect(indicator.semanticsValue, reached ? '100%' : '99%');
+        expect(
+          find.descendant(
+            of: find.byType(PlanProgressBar),
+            matching: find.byIcon(
+              reached ? Icons.check_circle_rounded : Icons.circle_outlined,
+            ),
+          ),
+          findsOneWidget,
+        );
+        await unmount(tester);
+      });
+    }
     testWidgets('涨称负向：距目标还差 11.0 kg，进度条归零', (tester) async {
       SharedPreferencesOnboardingStore(
         prefs,

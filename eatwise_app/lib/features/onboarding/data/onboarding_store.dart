@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:eatwise/features/account/domain/weight_unit.dart';
 import 'package:eatwise/features/fasting/domain/fasting_engine.dart';
 import 'package:eatwise/features/fasting/domain/fasting_plan.dart';
 import 'package:eatwise/features/fasting/domain/fasting_types.dart';
@@ -356,7 +357,7 @@ final class SharedPreferencesOnboardingStore implements OnboardingStore {
     }
     if (profile.targetWeightKg != null) {
       final prev = loadProfile();
-      if (prev?.targetWeightKg != profile.targetWeightKg) {
+      if (!samePlanTarget(prev?.targetWeightKg, profile.targetWeightKg)) {
         _prefs.setInt(_key(_keyTargetWeightSetAt), _nowUtc());
       }
     } else {
@@ -378,6 +379,13 @@ final class SharedPreferencesOnboardingStore implements OnboardingStore {
       _prefs.setInt(key, anchor);
     }
     _prefs.setInt(_key('onboarding.planVersion'), version);
+  }
+
+  // PATCH 已确认后立即设下版本下限，避免旧 GET 在下一轮读取前回滚档案。
+  void acknowledgePlan(int version) {
+    if (version > planVersion) {
+      _prefs.setInt(_key('onboarding.planVersion'), version);
+    }
   }
 
   int get planVersion => _prefs.getInt(_key('onboarding.planVersion')) ?? -1;
@@ -462,7 +470,7 @@ final class InMemoryOnboardingStore implements OnboardingStore {
     }
     if (profile.targetWeightKg != null) {
       if (_targetWeightSetAt == null ||
-          _profile?.targetWeightKg != profile.targetWeightKg) {
+          !samePlanTarget(_profile?.targetWeightKg, profile.targetWeightKg)) {
         _targetWeightSetAt = _nowUtc();
       }
     } else {

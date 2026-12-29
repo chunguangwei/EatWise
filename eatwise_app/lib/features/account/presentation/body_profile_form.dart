@@ -102,7 +102,7 @@ class _BodyProfileFormState extends ConsumerState<BodyProfileForm> {
   double? get _weightKg {
     final raw = _weightController.text.trim();
     if (raw.isEmpty) return null;
-    final value = double.tryParse(raw);
+    final value = parseWeightNumber(raw);
     if (value == null) return null;
     return _unit == WeightUnit.jin ? jinToKg(value) : value;
   }
@@ -155,7 +155,7 @@ class _BodyProfileFormState extends ConsumerState<BodyProfileForm> {
   void _applyUnit(WeightUnit unit) {
     if (unit == _unit) return;
     // 输入值按旧单位解释：旧单位是斤则先 ÷2 回到 kg，再以新单位重填。
-    final parsed = double.tryParse(_weightController.text.trim());
+    final parsed = parseWeightNumber(_weightController.text.trim());
     final kg = parsed == null
         ? null
         : (_unit == WeightUnit.jin ? jinToKg(parsed) : parsed);
