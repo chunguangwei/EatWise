@@ -665,6 +665,7 @@
       "metricOver": "已超 ${kcal} 千卡",
       "metricBurnHint": "系统活动 + 手动运动合计",
       "metricWaterGoal": "目标 ${ml} ml",
+      "weightComparison": "当前 ${current} kg · 目标 ${target} kg",
       "planProgress": "第 ${week} 周 · 已减 ${lost} kg / 目标 ${goal} kg",
       "planProgressBehind": "第 ${week} 周 · 距目标还差 ${gap} kg",
       "greeting": {

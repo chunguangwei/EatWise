@@ -16,7 +16,11 @@ import 'package:eatwise/features/legal/application/legal_providers.dart';
 import 'package:eatwise/features/nutrition/application/nutrition_data_controller.dart'
     show dateOnly, localDateOf;
 import 'package:eatwise/features/onboarding/application/onboarding_controller.dart'
-    show onboardingStoreProvider;
+    show onboardingStoreProvider, sharedPreferencesProvider;
+import 'package:eatwise/features/onboarding/application/profile_sync.dart'
+    show RemoteProfileSyncService;
+import 'package:eatwise/features/onboarding/data/onboarding_store.dart'
+    show readSessionUserId;
 import 'package:eatwise/features/reports/application/monthly_report.dart';
 import 'package:eatwise/features/reports/application/report_aggregation.dart';
 import 'package:eatwise/features/reports/application/weight_log_store.dart';
@@ -256,22 +260,30 @@ final FutureProvider<Map<String, double>> reportWeightProvider =
           .weightRange(window.from, window.to);
     });
 
-/// 体重目标线（阶段 C 体重管理闭环）：本地档案 targetWeightKg 优先，
-/// 未设置回落服务端档案（GET /users/me）；均无 → null（趋势图不画目标线）。
-final Provider<double?> weightTargetProvider = Provider<double?>((ref) {
-  try {
-    if (!ref.watch(healthAllowedProvider)) return null;
-    final local = ref
-        .watch(onboardingStoreProvider)
-        .loadProfile()
-        ?.targetWeightKg;
-    if (local != null) return local;
-    return ref.watch(userMeProvider).value?.targetWeightKg;
-  } on Object {
-    // 档案/网络未装配（测试/预览）时按未设置处理。
-    return null;
+/// 首页进度与趋势目标线共用同一份档案。换账号时不沿用上次请求的值。
+final weightPlanProvider = Provider<({double? start, double? target})?>((ref) {
+  if (!ref.watch(healthAllowedProvider)) return null;
+  final uid = ref.watch(currentUserIdProvider);
+  final prefs = ref.watch(sharedPreferencesProvider);
+  if (readSessionUserId(prefs) != uid) return null;
+  final local = ref.watch(onboardingStoreProvider).loadProfile();
+  final start = local?.weightKg;
+  final target = local?.targetWeightKg;
+  // 本地档案可能刚刚清空目标，不能用尚未更新的远端值补回。
+  if (uid == 'anonymous' ||
+      (local != null && (target == null || start != null)) ||
+      (target == null &&
+          RemoteProfileSyncService.pendingTargetClear(prefs, uid))) {
+    return (start: start, target: target);
   }
+  final me = ref.watch(userMeProvider).asData?.value;
+  if (me == null || me.id != uid) return (start: start, target: target);
+  return (start: start ?? me.weightKg, target: target ?? me.targetWeightKg);
 });
+
+final weightTargetProvider = Provider<double?>(
+  (ref) => ref.watch(weightPlanProvider)?.target,
+);
 
 /// 体重记录总条数（P3 体重曲线解锁钩子：按全量记录判定，与趋势窗口无关）。
 /// 依赖 [reportWeightProvider]：体重保存后该 Provider 失效，本计数随之重算。

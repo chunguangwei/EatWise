@@ -2012,6 +2012,9 @@ class Translations$fasting$home$zh_CN {
 	/// zh-CN: '目标 ${ml} ml'
 	String metricWaterGoal({required Object ml}) => '目标 ${ml} ml';
 
+	/// zh-CN: '当前 ${current} kg · 目标 ${target} kg'
+	String weightComparison({required Object current, required Object target}) => '当前 ${current} kg · 目标 ${target} kg';
+
 	/// zh-CN: '第 ${week} 周 · 已减 ${lost} kg / 目标 ${goal} kg'
 	String planProgress({required Object week, required Object lost, required Object goal}) => '第 ${week} 周 · 已减 ${lost} kg / 目标 ${goal} kg';
 
@@ -5686,6 +5689,7 @@ extension on Translations {
 			'fasting.home.metricOver' => ({required Object kcal}) => '已超 ${kcal} 千卡',
 			'fasting.home.metricBurnHint' => '系统活动 + 手动运动合计',
 			'fasting.home.metricWaterGoal' => ({required Object ml}) => '目标 ${ml} ml',
+			'fasting.home.weightComparison' => ({required Object current, required Object target}) => '当前 ${current} kg · 目标 ${target} kg',
 			'fasting.home.planProgress' => ({required Object week, required Object lost, required Object goal}) => '第 ${week} 周 · 已减 ${lost} kg / 目标 ${goal} kg',
 			'fasting.home.planProgressBehind' => ({required Object week, required Object gap}) => '第 ${week} 周 · 距目标还差 ${gap} kg',
 			'fasting.home.greeting.morning' => '早上好',
@@ -6173,9 +6177,9 @@ extension on Translations {
 			'social.feed.emptyTitle' => '这里在等今天第一口美食登场。',
 			'social.feed.emptySubtitle' => '发布你的第一条打卡，给同样在坚持的人一点光。',
 			'social.feed.emptyCta' => '发布打卡',
-			'social.feed.errorTitle' => '打卡流加载失败，请稍后重试',
 			_ => null,
 		} ?? switch (path) {
+			'social.feed.errorTitle' => '打卡流加载失败，请稍后重试',
 			'social.feed.pendingBadge' => '内容审核中，仅自己可见',
 			'social.feed.streakBadge' => ({required Object days}) => '连续 ${days} 天',
 			'social.feed.like' => '点赞',

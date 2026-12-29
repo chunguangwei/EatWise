@@ -1,5 +1,6 @@
 import 'dart:ui' show DisplayFeature, DisplayFeatureState, DisplayFeatureType;
 
+import 'package:eatwise/core/theme/app_colors.dart';
 import 'package:eatwise/core/theme/app_theme.dart';
 import 'package:eatwise/core/widgets/adaptive_layout.dart';
 import 'package:eatwise/core/widgets/glass.dart';
@@ -89,6 +90,34 @@ void main() {
       tester.getRect(find.byKey(key)),
       const Rect.fromLTWH(410, 0, 390, 380),
     );
+  });
+  testWidgets('无障碍导航保持不透明，只有高对比度使用深描边', (tester) async {
+    for (final highContrast in [false, true]) {
+      await tester.pumpWidget(
+        Theme(
+          data: AppTheme.light(),
+          child: MediaQuery(
+            data: MediaQueryData(
+              accessibleNavigation: true,
+              highContrast: highContrast,
+            ),
+            child: const GlassPanel(child: SizedBox.expand()),
+          ),
+        ),
+      );
+      final panel = tester
+          .widgetList<DecoratedBox>(find.byType(DecoratedBox))
+          .map((box) => box.decoration)
+          .whereType<BoxDecoration>()
+          .singleWhere((d) => d.border != null);
+      expect(
+        (panel.border! as Border).top.color,
+        highContrast
+            ? AppColors.light.textSecondary
+            : AppGlass.highlight(AppColors.light),
+      );
+      expect(find.byType(BackdropFilter), findsNothing);
+    }
   });
   testWidgets('high contrast replaces frosted glass with opaque material', (
     tester,

@@ -352,8 +352,15 @@ class _TimerBody extends ConsumerWidget {
         OutlinedButton.icon(
           onPressed: extendLimitReached ? null : () => controller.extend(),
           style: OutlinedButton.styleFrom(
-            backgroundColor: colors.bgSecondary,
-            foregroundColor: colors.actionPrimary,
+            backgroundColor: Color.alphaBlend(
+              colors.actionPrimary.withValues(alpha: .08),
+              colors.bgPrimary,
+            ),
+            foregroundColor: colors.textPrimary,
+            disabledForegroundColor: colors.textSecondary,
+            side: BorderSide(
+              color: extendLimitReached ? colors.border : colors.actionPrimary,
+            ),
             minimumSize: const Size.fromHeight(AppSpacing.s14),
             shape: const StadiumBorder(),
           ),
@@ -397,23 +404,13 @@ class _TimerBody extends ConsumerWidget {
         const SizedBox(height: AppSpacing.s2),
         Align(
           alignment: Alignment.centerLeft,
-          child: Container(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppSpacing.s3,
-              vertical: AppSpacing.s1,
+          child: Text(
+            t.fasting.home.planTag(
+              fast: plan.fastWindowMinutes ~/ 60,
+              start: _formatMinutes(plan.eatStartMinutes),
+              end: _formatMinutes(plan.eatEndMinutes),
             ),
-            decoration: BoxDecoration(
-              color: colors.bgSecondary,
-              borderRadius: radii.rFull,
-            ),
-            child: Text(
-              t.fasting.home.planTag(
-                fast: plan.fastWindowMinutes ~/ 60,
-                start: _formatMinutes(plan.eatStartMinutes),
-                end: _formatMinutes(plan.eatEndMinutes),
-              ),
-              style: textStyles.textXs.copyWith(color: colors.textSecondary),
-            ),
+            style: textStyles.textSm.copyWith(color: colors.textSecondary),
           ),
         ),
         const SizedBox(height: AppSpacing.s2),
