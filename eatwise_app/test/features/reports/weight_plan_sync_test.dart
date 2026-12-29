@@ -1,0 +1,55 @@
+import 'package:eatwise/features/onboarding/application/profile_sync.dart';
+import 'package:eatwise/features/onboarding/data/onboarding_store.dart';
+import 'package:eatwise/features/reports/domain/weight_progress.dart';
+import 'package:eatwise/features/settings/data/user_api.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+void main() {
+  test('计划周数在第八个自然日开始，不受启动时分、跨月和未来时间影响', () {
+    expect(
+      weightPlanWeek(DateTime(2026, 3, 6), DateTime(2026, 2, 27, 23, 59)),
+      2,
+    );
+    expect(weightPlanWeek(DateTime(2026, 3, 5), DateTime(2026, 2, 27)), 1);
+    expect(weightPlanWeek(DateTime(2026), DateTime(2027)), 1);
+  });
+  test('增重、维持、减重及未知方向', () {
+    expect(remainingWeightKg(80, 76.5, 85), 8.5);
+    expect(remainingWeightKg(80, 86, 85), 0);
+    expect(remainingWeightKg(80, 76.5, 80), 3.5);
+    expect(remainingWeightKg(80, 64, 65), 0);
+    expect(remainingWeightKg(80, 76.5, 65), 11.5);
+    expect(remainingWeightKg(null, 64, 65), 1);
+  });
+  test('旧账号原样保存不重置，跨端新目标保留起点，拒绝旧响应、跨用户及脏数据覆盖', () async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    writeSessionUserId(prefs, 'a');
+    final store = SharedPreferencesOnboardingStore(prefs, nowUtc: () => 123456);
+    UserMeView view(int version, double? target, {int? since}) =>
+        UserMeView.fromJson({
+          'id': 'a',
+          'version': version,
+          'targetWeightKg': target,
+          'weightKg': 80,
+          if (since != null) ...planMetadata(target, since),
+        });
+    bool apply(UserMeView me) => restoreWeightPlan(prefs, 'a', me);
+    expect(apply(view(1, 65)), isTrue);
+    store.saveProfile(store.loadProfile()!);
+    expect(store.loadTargetWeightSetAtUtc(), isNull);
+    expect(apply(view(2, 64, since: 111111)), isTrue);
+    expect(store.loadTargetWeightSetAtUtc(), 111111);
+    expect(apply(view(1, 65)), isFalse);
+    expect(store.loadProfile()!.targetWeightKg, 64);
+    await prefs.setString('profile_dirty_a', '{"targetWeightKg":63}');
+    expect(apply(view(3, null)), isFalse);
+    await prefs.remove('profile_dirty_a');
+    expect(apply(view(3, null)), isTrue);
+    expect(store.loadProfile()!.targetWeightKg, isNull);
+    expect(store.loadTargetWeightSetAtUtc(), isNull);
+    writeSessionUserId(prefs, 'b');
+    expect(apply(view(4, 70)), isFalse);
+  });
+}

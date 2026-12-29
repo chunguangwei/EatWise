@@ -10,8 +10,10 @@ import 'package:eatwise/features/fasting/domain/fasting_types.dart';
 import 'package:eatwise/features/fasting/domain/nutrition_types.dart';
 import 'package:eatwise/features/legal/application/legal_providers.dart';
 import 'package:eatwise/features/onboarding/application/onboarding_controller.dart';
+import 'package:eatwise/features/onboarding/data/onboarding_store.dart';
 import 'package:eatwise/features/onboarding/domain/onboarding_profile.dart';
 import 'package:eatwise/features/onboarding/domain/onboarding_types.dart';
+import 'package:eatwise/features/settings/application/settings_providers.dart';
 import 'package:eatwise/features/settings/data/user_api.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -56,6 +58,51 @@ String? serverGoalOf(GoalAnswer? goal) {
     GoalAnswer.justTrying => 'trial',
     null => null,
   };
+}
+
+// U2 在同一用户锁内合并偏好和档案。只随目标发送，旧客户端改目标后忽略不匹配的锚点。
+Map<String, Object?> planMetadata(double? target, int? anchor) => {
+  'settingsPrefs': {
+    'weightPlan': target == null ? null : {'target': target, 'since': anchor},
+  },
+};
+
+bool restoreWeightPlan(SharedPreferences prefs, String uid, UserMeView me) {
+  final version = me.version;
+  if (uid == 'anonymous' ||
+      me.id != uid ||
+      readSessionUserId(prefs) != uid ||
+      version == null ||
+      prefs.containsKey('profile_dirty_$uid') ||
+      prefs.containsKey('profile_dirty_anonymous')) {
+    return false;
+  }
+  final store = SharedPreferencesOnboardingStore(prefs);
+  if (version < store.planVersion) return false;
+  final local = store.loadProfile() ?? OnboardingProfile.empty;
+  final remote = serverProfileOf(me);
+  final profile = mergeProfileWithServer(local, remote).copyWith(
+    weightKg: () => remote.weightKg ?? local.weightKg,
+    targetWeightKg: () => remote.targetWeightKg,
+    targetDate: () => remote.targetDate,
+  );
+  final meta = me.settingsPrefs?['weightPlan'];
+  final since = meta is Map && meta['target'] == remote.targetWeightKg
+      ? meta['since']
+      : null;
+  final anchor =
+      remote.targetWeightKg != null &&
+          since is int &&
+          since > 0 &&
+          since <= DateTime.now().millisecondsSinceEpoch ~/ 1000
+      ? since
+      : null;
+  final changed =
+      profile != local || store.loadTargetWeightSetAtUtc() != anchor;
+  if (changed || version != store.planVersion) {
+    store.restorePlan(profile, anchor, version);
+  }
+  return changed;
 }
 
 /// 档案 → PATCH 字段（空项不传，字段级 LWW 由服务端保留既有值；
@@ -151,8 +198,10 @@ final class RemoteProfileSyncService implements ProfileSyncService {
     this._userId, {
     this.captureSession,
     this.canUploadProfile,
+    this.onUploaded,
   });
 
+  final void Function()? onUploaded;
   final bool Function()? canUploadProfile;
   void _filter(Map<String, Object?> patch) {
     if (canUploadProfile?.call() == false) {
@@ -182,6 +231,20 @@ final class RemoteProfileSyncService implements ProfileSyncService {
 
   static const String _dirtyPrefix = 'profile_dirty_';
   static const String _failedPrefix = 'profile_failed_';
+
+  ApiException? _lastFailure;
+  Future<void> submit(Map<String, Object?> patch) async {
+    final uid = _userId();
+    _markDirty(patch);
+    _lastFailure = null;
+    await flushDirty();
+    if (_userId() != uid || !_isLoggedIn()) {
+      throw const SessionChangedException();
+    }
+    if (_prefs.containsKey(_dirtyKey(uid))) {
+      throw _lastFailure ?? const NetworkApiException();
+    }
+  }
 
   bool _flushRequested = false;
   Future<void>? _activeFlush;
@@ -234,6 +297,11 @@ final class RemoteProfileSyncService implements ProfileSyncService {
     markDirtyAndTryFlush(<String, Object?>{
       'onboardingStatus': 'completed',
       if (profile != null) ...serverProfilePatch(profile),
+      if (profile?.targetWeightKg != null)
+        ...planMetadata(
+          profile!.targetWeightKg,
+          SharedPreferencesOnboardingStore(_prefs).loadTargetWeightSetAtUtc(),
+        ),
       if (serverGoalOf(goal) != null) 'goal': serverGoalOf(goal),
     });
   }
@@ -326,12 +394,14 @@ final class RemoteProfileSyncService implements ProfileSyncService {
         if (_prefs.getString(key) == raw) {
           await _prefs.remove(key);
           checkActiveSession();
+          onUploaded?.call();
           if (_prefs.getString(failedKey) == raw) {
             await _prefs.remove(failedKey);
           }
         }
       } on Object catch (e) {
         final error = toApiException(e);
+        _lastFailure = error;
         if (error is BusinessApiException && error.httpStatus == 400) {
           if (_prefs.getString(key) == raw) {
             await _prefs.setString(failedKey, raw);
@@ -378,6 +448,7 @@ final profileSyncServiceProvider = Provider<ProfileSyncService>((ref) {
         return 'anonymous';
       }
     },
+    onUploaded: () => ref.invalidate(userMeProvider),
     canUploadProfile: () => ref.read(healthAllowedProvider),
     captureSession: () => SessionLease.capture(ref.read(apiDioProvider)),
   );

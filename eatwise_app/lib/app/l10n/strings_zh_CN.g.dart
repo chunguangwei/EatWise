@@ -2015,8 +2015,8 @@ class Translations$fasting$home$zh_CN {
 	/// zh-CN: '当前 ${current} kg · 目标 ${target} kg'
 	String weightComparison({required Object current, required Object target}) => '当前 ${current} kg · 目标 ${target} kg';
 
-	/// zh-CN: '第 ${week} 周 · 已减 ${lost} kg / 目标 ${goal} kg'
-	String planProgress({required Object week, required Object lost, required Object goal}) => '第 ${week} 周 · 已减 ${lost} kg / 目标 ${goal} kg';
+	/// zh-CN: '第 ${week} 周 · 已减 ${lost} kg · 目标体重 ${goal} kg'
+	String planProgress({required Object week, required Object lost, required Object goal}) => '第 ${week} 周 · 已减 ${lost} kg · 目标体重 ${goal} kg';
 
 	/// zh-CN: '第 ${week} 周 · 距目标还差 ${gap} kg'
 	String planProgressBehind({required Object week, required Object gap}) => '第 ${week} 周 · 距目标还差 ${gap} kg';
@@ -2947,8 +2947,8 @@ class Translations$settings$bodyProfile$zh_CN {
 	/// zh-CN: '身高体重等，用于计算精准营养目标'
 	String get subtitle => '身高体重等，用于计算精准营养目标';
 
-	/// zh-CN: '减重目标（选填，仅减脂目标生效）'
-	String get goalSection => '减重目标（选填，仅减脂目标生效）';
+	/// zh-CN: '体重目标（选填，仅减脂时调整热量）'
+	String get goalSection => '体重目标（选填，仅减脂时调整热量）';
 
 	/// zh-CN: '保存'
 	String get save => '保存';
@@ -5690,7 +5690,7 @@ extension on Translations {
 			'fasting.home.metricBurnHint' => '系统活动 + 手动运动合计',
 			'fasting.home.metricWaterGoal' => ({required Object ml}) => '目标 ${ml} ml',
 			'fasting.home.weightComparison' => ({required Object current, required Object target}) => '当前 ${current} kg · 目标 ${target} kg',
-			'fasting.home.planProgress' => ({required Object week, required Object lost, required Object goal}) => '第 ${week} 周 · 已减 ${lost} kg / 目标 ${goal} kg',
+			'fasting.home.planProgress' => ({required Object week, required Object lost, required Object goal}) => '第 ${week} 周 · 已减 ${lost} kg · 目标体重 ${goal} kg',
 			'fasting.home.planProgressBehind' => ({required Object week, required Object gap}) => '第 ${week} 周 · 距目标还差 ${gap} kg',
 			'fasting.home.greeting.morning' => '早上好',
 			'fasting.home.greeting.noon' => '中午好',
@@ -6056,7 +6056,7 @@ extension on Translations {
 			'settings.fastingPlan.subtitle' => '查看或更换断食方案，进行中周期保持不变',
 			'settings.bodyProfile.title' => '身体档案',
 			'settings.bodyProfile.subtitle' => '身高体重等，用于计算精准营养目标',
-			'settings.bodyProfile.goalSection' => '减重目标（选填，仅减脂目标生效）',
+			'settings.bodyProfile.goalSection' => '体重目标（选填，仅减脂时调整热量）',
 			'settings.bodyProfile.save' => '保存',
 			'settings.bodyProfile.saved' => '身体档案已保存',
 			'settings.bodyProfile.goalUpdated' => ({required Object kcal}) => '每日营养目标已更新为 ${kcal} kcal',

@@ -666,7 +666,7 @@
       "metricBurnHint": "System activity + manual logs",
       "metricWaterGoal": "Goal ${ml} ml",
       "weightComparison": "Current ${current} kg · Target ${target} kg",
-      "planProgress": "Week ${week} · Lost ${lost} kg / Goal ${goal} kg",
+      "planProgress": "Week ${week} · Lost ${lost} kg · Target weight ${goal} kg",
       "planProgressBehind": "Week ${week} · ${gap} kg to go",
       "greeting": {
         "morning": "Good morning",
@@ -893,7 +893,7 @@
       "targetLine": "Goal ${kg} kg",
       "toGoal": "${kg} kg to goal",
       "goalReached": "Weight goal reached",
-      "weightUnlock": "Log your weight ${count} more times to unlock your full curve",
+      "weightUnlock": "Weight entries needed to unlock your full curve: ${count}",
       "fastingLegend": {
         "qualified": "Goal met",
         "unqualified": "Below goal",
@@ -1153,7 +1153,7 @@
     "bodyProfile": {
       "title": "Body profile",
       "subtitle": "Height, weight & more — used for precise nutrition goals",
-      "goalSection": "Weight goal (optional; applies to fat-loss goal only)",
+      "goalSection": "Weight goal (optional, adjusts calories for fat loss only)",
       "save": "Save",
       "saved": "Body profile saved",
       "goalUpdated": "Daily nutrition goal updated to ${kcal} kcal",

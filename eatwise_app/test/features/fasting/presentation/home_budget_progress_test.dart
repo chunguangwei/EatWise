@@ -206,7 +206,7 @@ void main() {
       await unmount(tester);
     });
 
-    testWidgets('正常：第 1 周 · 已减 4.0 kg / 目标 10.0 kg（80→76，目标 70）', (
+    testWidgets('正常：第 1 周 · 已减 4.0 kg · 目标体重 70.0 kg（80→76，目标 70）', (
       tester,
     ) async {
       SharedPreferencesOnboardingStore(
@@ -215,7 +215,7 @@ void main() {
       await WeightLogStore(prefs).save('2026-07-28', 76);
       await pumpHome(tester);
 
-      expect(find.text('第 1 周 · 已减 4.0 kg / 目标 10.0 kg'), findsOneWidget);
+      expect(find.text('第 1 周 · 已减 4.0 kg · 目标体重 70.0 kg'), findsOneWidget);
       final indicator = tester.widget<LinearProgressIndicator>(planLpi());
       expect(indicator.value, moreOrLessEquals(0.4, epsilon: 1e-6));
 
@@ -228,7 +228,7 @@ void main() {
       ).saveProfile(const OnboardingProfile(weightKg: 80, targetWeightKg: 70));
       await pumpHome(tester);
 
-      expect(find.text('第 1 周 · 已减 0.0 kg / 目标 10.0 kg'), findsOneWidget);
+      expect(find.text('第 1 周 · 已减 0.0 kg · 目标体重 70.0 kg'), findsOneWidget);
       final indicator = tester.widget<LinearProgressIndicator>(planLpi());
       expect(indicator.value, 0.0);
 
@@ -282,7 +282,7 @@ void main() {
       );
       await pumpHome(tester);
 
-      expect(find.text('第 2 周 · 已减 4.0 kg / 目标 10.0 kg'), findsOneWidget);
+      expect(find.text('第 2 周 · 已减 4.0 kg · 目标体重 70.0 kg'), findsOneWidget);
 
       await unmount(tester);
     });

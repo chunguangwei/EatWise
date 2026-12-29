@@ -37,6 +37,7 @@ class _BodyProfilePageState extends ConsumerState<BodyProfilePage> {
   bool _valid = true;
   bool _goalValid = true;
   bool _saving = false;
+  OnboardingProfile? _baseline;
 
   /// 用户是否已改动表单（完善度进度条口径：未改动按服务端/本地初值，
   /// 改动后按当前表单值实时联动）。
@@ -66,6 +67,9 @@ class _BodyProfilePageState extends ConsumerState<BodyProfilePage> {
     final initial = me.hasValue
         ? ref.read(bodyProfileServiceProvider).initialProfile(me.value)
         : OnboardingProfile.empty;
+    if (me.hasValue) {
+      _baseline ??= initial;
+    }
     // 档案完善度（薄荷走查 P3）：未改动按初值，改动后随表单实时联动。
     final effective = _edited
         ? _profile.copyWith(
@@ -195,14 +199,14 @@ class _BodyProfilePageState extends ConsumerState<BodyProfilePage> {
     final t = Translations.of(context);
     setState(() => _saving = true);
     try {
+      final submitted = _profile.copyWith(
+        targetWeightKg: () => _targetWeightKg,
+        targetDate: () => _targetDate,
+      );
       final goal = await ref
           .read(bodyProfileServiceProvider)
-          .save(
-            _profile.copyWith(
-              targetWeightKg: () => _targetWeightKg,
-              targetDate: () => _targetDate,
-            ),
-          );
+          .save(submitted, baseline: _baseline);
+      _baseline = submitted;
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(

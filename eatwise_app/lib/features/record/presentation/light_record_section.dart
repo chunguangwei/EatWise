@@ -1094,37 +1094,43 @@ class _WeightDialogState extends ConsumerState<_WeightDialog> {
                             ),
                           ),
                         ),
-                        const SizedBox(height: 12),
-                        Wrap(
-                          alignment: WrapAlignment.end,
-                          crossAxisAlignment: WrapCrossAlignment.center,
-                          spacing: 4,
-                          runSpacing: 4,
-                          children: [
-                            // 删除入口仅在已有当日记录时出现（编辑态）。
-                            if (widget.current != null)
-                              TextButton(
-                                key: const ValueKey<String>(
-                                  'record.weight.delete',
-                                ),
-                                onPressed: () => unawaited(_delete(s)),
-                                child: Text(
-                                  s.weightDeleteAction,
-                                  style: textStyles.textBase.copyWith(
-                                    color: Theme.of(context).colorScheme.error,
+                        if (!sideActions || widget.current != null)
+                          const SizedBox(height: 12),
+                        if (!sideActions || widget.current != null)
+                          Wrap(
+                            alignment: WrapAlignment.end,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            spacing: 4,
+                            runSpacing: 4,
+                            children: [
+                              // 删除入口仅在已有当日记录时出现（编辑态）。
+                              if (widget.current != null)
+                                TextButton(
+                                  key: const ValueKey<String>(
+                                    'record.weight.delete',
+                                  ),
+                                  onPressed: () => unawaited(_delete(s)),
+                                  child: Text(
+                                    s.weightDeleteAction,
+                                    style: textStyles.textBase.copyWith(
+                                      color: Theme.of(
+                                        context,
+                                      ).colorScheme.error,
+                                    ),
                                   ),
                                 ),
-                              ),
-                            TextButton(
-                              onPressed: () => Navigator.of(context).pop(false),
-                              child: Text(
-                                s.cancelAction,
-                                style: textStyles.textBase,
-                              ),
-                            ),
-                            if (!sideActions) confirm,
-                          ],
-                        ),
+                              if (!sideActions)
+                                TextButton(
+                                  onPressed: () =>
+                                      Navigator.of(context).pop(false),
+                                  child: Text(
+                                    s.cancelAction,
+                                    style: textStyles.textBase,
+                                  ),
+                                ),
+                              if (!sideActions) confirm,
+                            ],
+                          ),
                       ],
                     ),
                   ),
@@ -1136,7 +1142,19 @@ class _WeightDialogState extends ConsumerState<_WeightDialog> {
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          hide,
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              IconButton(
+                                tooltip: s.cancelAction,
+                                icon: const Icon(Icons.close_rounded),
+                                onPressed: _busy
+                                    ? null
+                                    : () => Navigator.of(context).pop(false),
+                              ),
+                              hide,
+                            ],
+                          ),
                           if (inlineUnits)
                             confirm
                           else

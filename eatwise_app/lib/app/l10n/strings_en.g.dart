@@ -1072,7 +1072,7 @@ class _Translations$fasting$home$en extends Translations$fasting$home$zh_CN {
 	@override String get metricBurnHint => 'System activity + manual logs';
 	@override String metricWaterGoal({required Object ml}) => 'Goal ${ml} ml';
 	@override String weightComparison({required Object current, required Object target}) => 'Current ${current} kg · Target ${target} kg';
-	@override String planProgress({required Object week, required Object lost, required Object goal}) => 'Week ${week} · Lost ${lost} kg / Goal ${goal} kg';
+	@override String planProgress({required Object week, required Object lost, required Object goal}) => 'Week ${week} · Lost ${lost} kg · Target weight ${goal} kg';
 	@override String planProgressBehind({required Object week, required Object gap}) => 'Week ${week} · ${gap} kg to go';
 	@override late final _Translations$fasting$home$greeting$en greeting = _Translations$fasting$home$greeting$en._(_root);
 	@override late final _Translations$fasting$home$endFastDialog$en endFastDialog = _Translations$fasting$home$endFastDialog$en._(_root);
@@ -1225,7 +1225,7 @@ class _Translations$reports$trend$en extends Translations$reports$trend$zh_CN {
 	@override String targetLine({required Object kg}) => 'Goal ${kg} kg';
 	@override String toGoal({required Object kg}) => '${kg} kg to goal';
 	@override String get goalReached => 'Weight goal reached';
-	@override String weightUnlock({required Object count}) => 'Log your weight ${count} more times to unlock your full curve';
+	@override String weightUnlock({required Object count}) => 'Weight entries needed to unlock your full curve: ${count}';
 	@override late final _Translations$reports$trend$fastingLegend$en fastingLegend = _Translations$reports$trend$fastingLegend$en._(_root);
 	@override late final _Translations$reports$trend$bucketNote$en bucketNote = _Translations$reports$trend$bucketNote$en._(_root);
 	@override late final _Translations$reports$trend$fastingView$en fastingView = _Translations$reports$trend$fastingView$en._(_root);
@@ -1564,7 +1564,7 @@ class _Translations$settings$bodyProfile$en extends Translations$settings$bodyPr
 	// Translations
 	@override String get title => 'Body profile';
 	@override String get subtitle => 'Height, weight & more — used for precise nutrition goals';
-	@override String get goalSection => 'Weight goal (optional; applies to fat-loss goal only)';
+	@override String get goalSection => 'Weight goal (optional, adjusts calories for fat loss only)';
 	@override String get save => 'Save';
 	@override String get saved => 'Body profile saved';
 	@override String goalUpdated({required Object kcal}) => 'Daily nutrition goal updated to ${kcal} kcal';
@@ -3258,7 +3258,7 @@ extension on TranslationsEn {
 			'fasting.home.metricBurnHint' => 'System activity + manual logs',
 			'fasting.home.metricWaterGoal' => ({required Object ml}) => 'Goal ${ml} ml',
 			'fasting.home.weightComparison' => ({required Object current, required Object target}) => 'Current ${current} kg · Target ${target} kg',
-			'fasting.home.planProgress' => ({required Object week, required Object lost, required Object goal}) => 'Week ${week} · Lost ${lost} kg / Goal ${goal} kg',
+			'fasting.home.planProgress' => ({required Object week, required Object lost, required Object goal}) => 'Week ${week} · Lost ${lost} kg · Target weight ${goal} kg',
 			'fasting.home.planProgressBehind' => ({required Object week, required Object gap}) => 'Week ${week} · ${gap} kg to go',
 			'fasting.home.greeting.morning' => 'Good morning',
 			'fasting.home.greeting.noon' => 'Good noon',
@@ -3417,7 +3417,7 @@ extension on TranslationsEn {
 			'reports.trend.targetLine' => ({required Object kg}) => 'Goal ${kg} kg',
 			'reports.trend.toGoal' => ({required Object kg}) => '${kg} kg to goal',
 			'reports.trend.goalReached' => 'Weight goal reached',
-			'reports.trend.weightUnlock' => ({required Object count}) => 'Log your weight ${count} more times to unlock your full curve',
+			'reports.trend.weightUnlock' => ({required Object count}) => 'Weight entries needed to unlock your full curve: ${count}',
 			'reports.trend.fastingLegend.qualified' => 'Goal met',
 			'reports.trend.fastingLegend.unqualified' => 'Below goal',
 			'reports.trend.fastingLegend.inProgress' => 'In progress',
@@ -3624,7 +3624,7 @@ extension on TranslationsEn {
 			'settings.fastingPlan.subtitle' => 'Review or change your plan; the current cycle stays unchanged',
 			'settings.bodyProfile.title' => 'Body profile',
 			'settings.bodyProfile.subtitle' => 'Height, weight & more — used for precise nutrition goals',
-			'settings.bodyProfile.goalSection' => 'Weight goal (optional; applies to fat-loss goal only)',
+			'settings.bodyProfile.goalSection' => 'Weight goal (optional, adjusts calories for fat loss only)',
 			'settings.bodyProfile.save' => 'Save',
 			'settings.bodyProfile.saved' => 'Body profile saved',
 			'settings.bodyProfile.goalUpdated' => ({required Object kcal}) => 'Daily nutrition goal updated to ${kcal} kcal',

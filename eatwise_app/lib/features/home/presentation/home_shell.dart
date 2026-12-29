@@ -5,7 +5,9 @@ import 'package:eatwise/core/analytics/analytics_providers.dart';
 import 'package:eatwise/core/theme/app_colors.dart';
 import 'package:eatwise/core/theme/app_text_styles.dart';
 import 'package:eatwise/core/widgets/glass.dart';
+import 'package:eatwise/features/auth/application/auth_providers.dart';
 import 'package:eatwise/features/health/application/health_sync_controller.dart';
+import 'package:eatwise/features/settings/application/settings_providers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -81,6 +83,10 @@ class HomeShell extends ConsumerWidget {
     ];
     final selected = navigationShell.currentIndex;
     void select(int index) {
+      if ((index == 0 || index == 2 || index == 4) &&
+          ref.read(authUserIdProvider) != 'anonymous') {
+        ref.invalidate(userMeProvider);
+      }
       if (index == 0 || index == 2) {
         unawaited(ref.read(healthSyncControllerProvider.notifier).refresh());
       }

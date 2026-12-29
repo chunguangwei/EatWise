@@ -356,8 +356,7 @@ final class SharedPreferencesOnboardingStore implements OnboardingStore {
     }
     if (profile.targetWeightKg != null) {
       final prev = loadProfile();
-      if (_prefs.getInt(_key(_keyTargetWeightSetAt)) == null ||
-          prev?.targetWeightKg != profile.targetWeightKg) {
+      if (prev?.targetWeightKg != profile.targetWeightKg) {
         _prefs.setInt(_key(_keyTargetWeightSetAt), _nowUtc());
       }
     } else {
@@ -365,6 +364,23 @@ final class SharedPreferencesOnboardingStore implements OnboardingStore {
     }
     _prefs.setString(_key(_keyProfile), jsonEncode(profile.toJson()));
   }
+
+  // 下行绝不能把首次在本机读取的时间当作计划开始时间。
+  void restorePlan(OnboardingProfile profile, int? anchor, int version) {
+    if (profile != loadProfile()) {
+      saveProfile(profile);
+      _prefs.remove(_key(_keyNutritionGoal));
+    }
+    final key = _key(_keyTargetWeightSetAt);
+    if (anchor == null) {
+      _prefs.remove(key);
+    } else {
+      _prefs.setInt(key, anchor);
+    }
+    _prefs.setInt(_key('onboarding.planVersion'), version);
+  }
+
+  int get planVersion => _prefs.getInt(_key('onboarding.planVersion')) ?? -1;
 
   @override
   int? loadTargetWeightSetAtUtc() => _prefs.getInt(_key(_keyTargetWeightSetAt));
