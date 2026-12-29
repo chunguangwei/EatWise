@@ -42,3 +42,18 @@ WeightUnit? weightUnitFromName(String? name) {
     _ => null,
   };
 }
+
+/// 整段解析，避免删掉符号或分隔符后改变数量级。只接受单一小数分隔符。
+double? parseWeightNumber(String input) {
+  final raw = input
+      .trim()
+      .replaceAll('，', '.')
+      .replaceAll(',', '.')
+      .replaceAll('．', '.');
+  if (!RegExp(r'^[0-9]+(?:\.[0-9]+)?$').hasMatch(raw)) return null;
+  final value = double.tryParse(raw);
+  return value != null && value.isFinite && value <= 600 ? value : null;
+}
+
+bool samePlanTarget(double? a, double? b) =>
+    a == null || b == null ? a == b : weightGrams(a) == weightGrams(b);

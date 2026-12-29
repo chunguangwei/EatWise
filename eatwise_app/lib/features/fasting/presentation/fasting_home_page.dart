@@ -592,7 +592,7 @@ class _TimerBody extends ConsumerWidget {
         const SizedBox(height: AppSpacing.s4),
       ],
       secondary: <Widget>[
-        const PlanProgressBar(),
+        if (!landscape) const PlanProgressBar(),
         const SizedBox(height: AppSpacing.s2),
         Align(
           alignment: Alignment.centerLeft,
@@ -999,6 +999,7 @@ class _HomeGaugeSection extends ConsumerWidget {
                             buttons.first,
                             const SizedBox(height: 12),
                             buttons.last,
+                            const PlanProgressBar(),
                           ],
                         ),
                       ),
@@ -1013,8 +1014,8 @@ class _HomeGaugeSection extends ConsumerWidget {
             dimension:
                 ((MediaQuery.sizeOf(context).height -
                             MediaQuery.paddingOf(context).vertical) -
-                        642)
-                    .clamp(174.0, 240.0),
+                        663)
+                    .clamp(158.0, 240.0),
             child: FittedBox(child: ring),
           ),
         const SizedBox(height: AppSpacing.s2),

@@ -145,6 +145,26 @@ void main() {
       .where((r) => r.path == '/users/me' && r.method == 'PATCH')
       .length;
 
+  testWidgets('目标负号保留且禁止保存，逗号小数按原值回显', (tester) async {
+    store.saveProfile(
+      const OnboardingProfile(weightKg: 80, targetWeightKg: 65),
+    );
+    await pumpPage(tester, loggedIn: false);
+    final field = find.byKey(const ValueKey('goal.targetWeight'));
+    const save = ValueKey<String>('settings.bodyProfile.save');
+    for (final v in ['-25', '25.', '25,5.1']) {
+      await tester.enterText(field, v);
+      await tester.pump();
+      expect(tester.widget<TextField>(field).controller!.text, v);
+      expect(tester.widget<FilledButton>(find.byKey(save)).onPressed, isNull);
+    }
+    await tester.enterText(field, '25,5');
+    await tester.pump();
+    await tapVisible(tester, save);
+    await tester.pumpAndSettle();
+    expect(store.loadProfile()!.targetWeightKg, 25.5);
+    expect(tester.widget<TextField>(field).controller!.text, '25.5');
+  });
   testWidgets('65.35 原样保存保留周数锚点，已编辑时远端更新不覆盖草稿', (tester) async {
     store.saveProfile(
       const OnboardingProfile(weightKg: 80.25, targetWeightKg: 65.35),

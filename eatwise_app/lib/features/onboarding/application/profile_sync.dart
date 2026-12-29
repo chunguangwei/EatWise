@@ -392,6 +392,17 @@ final class RemoteProfileSyncService implements ProfileSyncService {
         if (!_isLoggedIn() || _userId() != uid) return;
         if (me.id.isNotEmpty && me.id != uid) continue;
         if (_prefs.getString(key) == raw) {
+          if (me.id == uid &&
+              readSessionUserId(_prefs) == uid &&
+              canUploadProfile?.call() != false &&
+              me.version != null &&
+              (patch.containsKey('targetWeightKg') ||
+                  patch.containsKey('weightKg') ||
+                  patch.containsKey('targetDate'))) {
+            SharedPreferencesOnboardingStore(
+              _prefs,
+            ).acknowledgePlan(me.version!);
+          }
           await _prefs.remove(key);
           checkActiveSession();
           onUploaded?.call();

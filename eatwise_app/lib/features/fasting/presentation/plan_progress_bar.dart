@@ -1,9 +1,11 @@
 import 'package:eatwise/app/l10n/strings.g.dart';
 import 'package:eatwise/core/theme/app_colors.dart';
 import 'package:eatwise/core/theme/app_radii.dart';
+import 'package:eatwise/core/theme/app_shadows.dart';
 import 'package:eatwise/core/theme/app_spacing.dart';
 import 'package:eatwise/core/theme/app_text_styles.dart';
 import 'package:eatwise/core/time/day_change.dart';
+import 'package:eatwise/core/widgets/glass.dart';
 import 'package:eatwise/features/account/domain/weight_unit.dart';
 import 'package:eatwise/features/fasting/presentation/fasting_timer_controller.dart'
     show fastingClockProvider;
@@ -97,39 +99,78 @@ class PlanProgressBar extends ConsumerWidget {
         ? t.reports.trend.goalReached
         : t.reports.trend.toGoal(kg: weightText(remaining));
     final text = t.fasting.home.weightWeek(week: week, detail: detail);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: <Widget>[
-        Wrap(
-          spacing: 12,
-          runSpacing: 2,
-          alignment: WrapAlignment.spaceBetween,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            Text(
-              summary,
-              style: textStyles.textSm.copyWith(color: colors.textPrimary),
-            ),
-            Text(
-              text,
-              style: textStyles.textXs.copyWith(color: colors.textSecondary),
-            ),
-          ],
-        ),
-        if (progress != null) ...[
-          const SizedBox(height: AppSpacing.s1),
-          Semantics(
-            label: '$summary · $text',
-            child: LinearProgressIndicator(
-              value: progress,
-              minHeight: 4,
-              borderRadius: radii.rFull,
-              backgroundColor: colors.border.withValues(alpha: 0.3),
-              valueColor: AlwaysStoppedAnimation<Color>(colors.brandPrimary),
+    final reached = remaining == 0;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: AppSurfaces.card(
+        colors,
+        Theme.of(context).extension<AppShadows>()!,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            summary,
+            style: textStyles.textSm.copyWith(
+              color: colors.textPrimary,
+              fontWeight: FontWeight.w600,
             ),
           ),
+          const SizedBox(height: 2),
+          Row(
+            children: [
+              if (reached) ...[
+                Icon(
+                  Icons.check_circle_rounded,
+                  size: 16,
+                  color: colors.actionPrimary,
+                ),
+                const SizedBox(width: 4),
+              ],
+              Expanded(
+                child: Text(
+                  text,
+                  style: textStyles.textSm.copyWith(
+                    color: reached
+                        ? colors.actionPrimary
+                        : colors.textSecondary,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          if (progress != null) ...[
+            const SizedBox(height: AppSpacing.s1),
+            // 保留实际比例，未达标时用独立的终点标记区分接近与达标。
+            Row(
+              children: [
+                Expanded(
+                  child: LinearProgressIndicator(
+                    value: progress,
+                    semanticsLabel: '$summary · $text',
+                    semanticsValue: '${(progress * 100).floor()}%',
+                    minHeight: 5,
+                    borderRadius: radii.rFull,
+                    backgroundColor: colors.border.withValues(alpha: .3),
+                    valueColor: AlwaysStoppedAnimation<Color>(
+                      colors.brandPrimary,
+                    ),
+                  ),
+                ),
+                if (!reached) ...[
+                  const SizedBox(width: 4),
+                  Icon(
+                    Icons.circle_outlined,
+                    size: 10,
+                    color: colors.textSecondary,
+                  ),
+                ],
+              ],
+            ),
+          ],
         ],
-      ],
+      ),
     );
   }
 }
