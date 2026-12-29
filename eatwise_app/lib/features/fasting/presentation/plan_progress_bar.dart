@@ -11,48 +11,40 @@ import 'package:eatwise/features/fasting/presentation/fasting_timer_controller.d
     show fastingClockProvider;
 import 'package:eatwise/features/onboarding/application/onboarding_controller.dart';
 import 'package:eatwise/features/reports/application/reports_controller.dart'
-    show ReportDimension, reportDimensionProvider, weightPlanProvider;
+    show
+        reportsNowProvider,
+        reportRangeProvider,
+        weightTrendRange,
+        ReportDimension,
+        reportDimensionProvider,
+        weightPlanProvider;
 import 'package:eatwise/features/reports/application/weight_log_store.dart';
 import 'package:eatwise/features/reports/domain/weight_progress.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-/// 最新一条体重记录（kg）。
-final FutureProvider<double?> latestWeightLogProvider = FutureProvider<double?>(
-  (ref) {
-    ref.watch(weightLogRevisionProvider);
-    final store = ref.watch(weightLogStoreProvider);
-    final entries = store.loadEntries(
-      '2000-01-01',
-      localDayKey(ref.watch(localDayProvider)),
-    );
-    if (entries.isEmpty) return null;
-    final latestDate = entries.keys.reduce(
-      (a, b) => a.compareTo(b) >= 0 ? a : b,
-    );
-    return entries[latestDate]!.kg;
-  },
-);
-
-/// 最早一条体重记录的日期（UTC epoch 秒，本地零点；无记录为 null）。
-final FutureProvider<int?> earliestWeightLogUtcProvider = FutureProvider<int?>((
-  ref,
-) {
+final _bounds = Provider<({DateTime first, DateTime last, double kg})?>((ref) {
   ref.watch(weightLogRevisionProvider);
-  final store = ref.watch(weightLogStoreProvider);
-  final entries = store.loadEntries(
-    '2000-01-01',
-    localDayKey(ref.watch(localDayProvider)),
-  );
+  final entries = ref
+      .watch(weightLogStoreProvider)
+      .loadEntries('2000-01-01', localDayKey(ref.watch(localDayProvider)));
   if (entries.isEmpty) return null;
-  final earliestDate = entries.keys.reduce(
-    (a, b) => a.compareTo(b) <= 0 ? a : b,
+  final dates = entries.keys.toList()..sort();
+  return (
+    first: DateTime.parse(dates.first),
+    last: DateTime.parse(dates.last),
+    kg: entries[dates.last]!.kg,
   );
-  return DateTime.parse(earliestDate).millisecondsSinceEpoch ~/ 1000;
+});
+final latestWeightLogProvider = FutureProvider<double?>(
+  (ref) => ref.watch(_bounds)?.kg,
+);
+final earliestWeightLogUtcProvider = FutureProvider<int?>((ref) {
+  final first = ref.watch(_bounds)?.first;
+  return first == null ? null : first.millisecondsSinceEpoch ~/ 1000;
 });
 
-/// 计划进度优先采用目标设定日，旧计划按最早体重记录或方案日期回退。
 class PlanProgressBar extends ConsumerWidget {
   const PlanProgressBar({super.key});
 
@@ -91,7 +83,9 @@ class PlanProgressBar extends ConsumerWidget {
           : DateTime.fromMillisecondsSinceEpoch(anchorUtc * 1000),
     );
 
-    final progress = goalKg == 0 ? null : (lostKg / goalKg).clamp(0.0, 1.0);
+    final progress = profile.start == null || goalKg == 0
+        ? null
+        : (lostKg / goalKg).clamp(0.0, 1.0);
     final summary = t.fasting.home.weightComparison(
       current: weightText(currentKg),
       target: weightText(targetKg),
@@ -109,6 +103,15 @@ class PlanProgressBar extends ConsumerWidget {
           ref
               .read(reportDimensionProvider.notifier)
               .select(ReportDimension.weight);
+          ref
+              .read(reportRangeProvider.notifier)
+              .select(
+                weightTrendRange(
+                  ref.read(reportRangeProvider),
+                  ref.read(reportsNowProvider),
+                  ref.read(_bounds)?.last,
+                ),
+              );
           context.push('/data/reports?weight=1');
         },
         child: Container(

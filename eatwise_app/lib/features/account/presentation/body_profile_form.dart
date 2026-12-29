@@ -24,6 +24,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 class BodyProfileForm extends ConsumerStatefulWidget {
   const BodyProfileForm({
     super.key,
+    this.units,
     required this.currentYear,
     required this.onChanged,
     this.initial = OnboardingProfile.empty,
@@ -37,6 +38,8 @@ class BodyProfileForm extends ConsumerStatefulWidget {
 
   /// 取值变化回调（profile 为当前表单值，isValid 为整体可提交性）。
   final void Function(OnboardingProfile profile, bool isValid) onChanged;
+
+  final WeightFormUnits? units;
 
   @override
   ConsumerState<BodyProfileForm> createState() => _BodyProfileFormState();
@@ -55,7 +58,7 @@ class _BodyProfileFormState extends ConsumerState<BodyProfileForm> {
   @override
   void initState() {
     super.initState();
-    _unit = ref.read(weightUnitProvider);
+    _unit = widget.units?.unit ?? ref.read(weightUnitProvider);
     String numText(num? v) =>
         v == null ? '' : (v == v.roundToDouble() ? v.toInt().toString() : '$v');
     _birthYearController = TextEditingController(
@@ -70,6 +73,7 @@ class _BodyProfileFormState extends ConsumerState<BodyProfileForm> {
           ? ''
           : formatWeightForUnit(widget.initial.weightKg!, _unit),
     );
+    widget.units?.fields[_weightController] = _applyUnit;
     // 初始值合法（来自已持久化档案），直接上报一次供父级初始化。
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _emit();
@@ -78,6 +82,7 @@ class _BodyProfileFormState extends ConsumerState<BodyProfileForm> {
 
   @override
   void dispose() {
+    widget.units?.fields.remove(_weightController);
     _birthYearController.dispose();
     _heightController.dispose();
     _heightFocus.dispose();
@@ -154,6 +159,7 @@ class _BodyProfileFormState extends ConsumerState<BodyProfileForm> {
     if (!canConvertWeight(_weightController.text)) {
       return;
     }
+    if (widget.units?.change(unit) == false) return;
     ref.read(weightUnitProvider.notifier).setUnit(unit);
     _applyUnit(unit); // 偏好已由他处更改时，本字段可能仍保留原单位。
   }
@@ -198,10 +204,13 @@ class _BodyProfileFormState extends ConsumerState<BodyProfileForm> {
   @override
   Widget build(BuildContext context) {
     // 单位偏好为单一事实源：同页其他体重输入切换时此处同步换算。
-    ref.listen<WeightUnit>(
-      weightUnitProvider,
-      (prev, next) => _applyUnit(next),
-    );
+    ref.listen<WeightUnit>(weightUnitProvider, (prev, next) {
+      if (widget.units case final units?) {
+        units.change(next);
+      } else {
+        _applyUnit(next);
+      }
+    });
     final t = Translations.of(context);
     final colors = Theme.of(context).extension<AppColors>()!;
     final textStyles = Theme.of(context).extension<AppTextStyles>()!;

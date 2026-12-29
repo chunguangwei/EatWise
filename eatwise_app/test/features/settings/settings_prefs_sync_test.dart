@@ -374,7 +374,19 @@ void main() {
       await setUpContainer();
       // Provider 懒加载：先实例化（生产中由 main/登录挂接点的 pull 触发），
       // ref.listen 挂接的「setter 变更 → push」才生效。
-      container.read(settingsPrefsSyncProvider);
+      final sync = container.read(settingsPrefsSyncProvider);
+      // 等监听器实际发出请求且对应快照已清除，不用固定延时猜完成时机。
+      Future<void> waitForPatch(int count) async {
+        final elapsed = Stopwatch()..start();
+        while (adapter.patches() < count ||
+            sync.readDirtyPayload(sync.userId()) != null) {
+          if (elapsed.elapsed > const Duration(seconds: 5)) {
+            fail('PATCH $count 未完成，已发出 ${adapter.patches()} 次');
+          }
+          await Future<void>.delayed(Duration.zero);
+        }
+      }
+
       // 前三次 setter 各触发一次 push（先垫好响应并等它们落地，避免与
       // 后面的单次断言抢时序）。
       adapter.routes['/users/me'] = <Object?>[
@@ -383,11 +395,11 @@ void main() {
         meJson(null),
       ];
       container.read(languageModeProvider.notifier).setMode('en');
-      await flush();
+      await waitForPatch(1);
       container.read(weightUnitProvider.notifier).setUnit(WeightUnit.jin);
-      await flush();
+      await waitForPatch(2);
       await container.read(exerciseGoalsProvider.notifier).setStepsGoal(8000);
-      await flush();
+      await waitForPatch(3);
       expect(adapter.patches(), 3);
       // 清掉记录后单看一次变更的包体。
       adapter.requests.clear();
@@ -395,7 +407,7 @@ void main() {
       adapter.routes['/users/me'] = <Object?>[meJson(null)];
 
       container.read(themeModeProvider.notifier).setMode(ThemeMode.dark);
-      await flush();
+      await waitForPatch(1);
 
       expect(adapter.patches(), 1);
       final body = adapter.bodies.single as Map<String, dynamic>;

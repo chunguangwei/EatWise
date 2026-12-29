@@ -4,6 +4,7 @@ import 'package:eatwise/core/network/api_exception.dart';
 import 'package:eatwise/core/theme/app_colors.dart';
 import 'package:eatwise/core/theme/app_spacing.dart';
 import 'package:eatwise/core/theme/app_text_styles.dart';
+import 'package:eatwise/features/account/application/weight_unit_controller.dart';
 import 'package:eatwise/features/account/presentation/body_profile_form.dart';
 import 'package:eatwise/features/account/presentation/weight_goal_fields.dart';
 import 'package:eatwise/features/auth/application/auth_providers.dart';
@@ -48,11 +49,13 @@ class _ProfileEditor extends ConsumerStatefulWidget {
 
 class _ProfileEditorState extends ConsumerState<_ProfileEditor> {
   int _generation = 0;
+  late WeightFormUnits _units;
   OnboardingProfile get _draft => _profile.copyWith(
     targetWeightKg: () => _targetWeightKg,
     targetDate: () => _targetDate,
   );
   void _load(OnboardingProfile initial) {
+    _units = WeightFormUnits(ref.read(weightUnitProvider));
     _baseline = initial;
     _profile = initial;
     _targetWeightKg = initial.targetWeightKg;
@@ -127,6 +130,13 @@ class _ProfileEditorState extends ConsumerState<_ProfileEditor> {
       appBar: AppBar(
         title: Text(t.settings.bodyProfile.title),
         actions: [
+          if (MediaQuery.viewInsetsOf(context).bottom > 0)
+            IconButton(
+              key: const ValueKey('profile.hideKeyboard'),
+              tooltip: t.record.weight.hideKeys,
+              icon: const Icon(Icons.keyboard_hide_outlined),
+              onPressed: () => FocusScope.of(context).unfocus(),
+            ),
           if (conflict)
             IconButton(
               key: const ValueKey('profile.conflict'),
@@ -230,6 +240,7 @@ class _ProfileEditorState extends ConsumerState<_ProfileEditor> {
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: <Widget>[
                             BodyProfileForm(
+                              units: _units,
                               currentYear: currentYear,
                               initial: _baseline ?? initial,
                               onChanged: (profile, valid) {
@@ -251,6 +262,7 @@ class _ProfileEditorState extends ConsumerState<_ProfileEditor> {
                             ),
                             const SizedBox(height: AppSpacing.s2),
                             WeightGoalFields(
+                              units: _units,
                               today: today,
                               initialWeightKg:
                                   (_baseline ?? initial).targetWeightKg,
