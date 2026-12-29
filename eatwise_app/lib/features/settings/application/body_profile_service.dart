@@ -35,7 +35,15 @@ final class BodyProfileService {
     if (!_ref.read(healthAllowedProvider)) return OnboardingProfile.empty;
     final local = _store.loadProfile();
     if (local != null && local.hasAnyData) return local;
-    if (me == null) return local ?? OnboardingProfile.empty;
+    if (me == null || me.id != _ref.read(authUserIdProvider)) {
+      return local ?? OnboardingProfile.empty;
+    }
+    if (RemoteProfileSyncService.pendingTargetClear(
+      _ref.read(sharedPreferencesProvider),
+      me.id,
+    )) {
+      return OnboardingProfile.empty;
+    }
     return OnboardingProfile(
       sex: switch (me.gender) {
         'male' => ProfileSex.male,
@@ -71,15 +79,14 @@ final class BodyProfileService {
         store is SharedPreferencesOnboardingStore &&
         store.planVersion >= 0;
     final keepTarget =
-        known &&
-        baseline.targetWeightKg == profile.targetWeightKg &&
-        baseline.targetDate == profile.targetDate;
+        known && baseline.targetWeightKg == profile.targetWeightKg;
+    final keepDate = known && baseline.targetDate == profile.targetDate;
     final keepStart = known && baseline.weightKg == profile.weightKg;
     final merged = profile.copyWith(
       eatingDisorderScreening: () => screening,
       weightKg: keepStart ? () => current?.weightKg : null,
       targetWeightKg: keepTarget ? () => current?.targetWeightKg : null,
-      targetDate: keepTarget ? () => current?.targetDate : null,
+      targetDate: keepDate ? () => current?.targetDate : null,
     );
     store.saveProfile(merged);
     final patch = <String, Object?>{
@@ -87,10 +94,11 @@ final class BodyProfileService {
       ...planMetadata(merged.targetWeightKg, store.loadTargetWeightSetAtUtc()),
     };
     if (keepTarget) {
-      patch.removeWhere(
-        (k, _) =>
-            const {'targetWeightKg', 'targetDate', 'settingsPrefs'}.contains(k),
-      );
+      patch.remove('targetWeightKg');
+      patch.remove('settingsPrefs');
+    }
+    if (keepDate) {
+      patch.remove('targetDate');
     }
     if (keepStart) {
       patch.remove('weightKg');

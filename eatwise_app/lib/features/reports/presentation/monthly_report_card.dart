@@ -5,6 +5,7 @@ import 'package:eatwise/core/theme/app_shadows.dart';
 import 'package:eatwise/core/theme/app_spacing.dart';
 import 'package:eatwise/core/theme/app_text_styles.dart';
 import 'package:eatwise/core/widgets/glass.dart';
+import 'package:eatwise/features/account/domain/weight_unit.dart';
 import 'package:eatwise/features/reports/application/monthly_report.dart';
 import 'package:eatwise/features/reports/application/reports_controller.dart';
 import 'package:flutter/material.dart';
@@ -167,7 +168,7 @@ class _MonthlyBody extends StatelessWidget {
           monthly.weightChange(
             value: weight == null
                 ? t.reports.growth.noValue
-                : '${weight >= 0 ? '+' : '−'}${weight.abs().toStringAsFixed(1)} kg',
+                : '${weight >= 0 ? '+' : '−'}${weightText(weight.abs())} kg',
           ),
           style: textStyles.textBase.copyWith(color: colors.textPrimary),
         ),

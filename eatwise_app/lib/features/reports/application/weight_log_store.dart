@@ -63,7 +63,7 @@ final class WeightLogEntry {
   /// A deleted row must still be recreated, even with the same measurements.
   bool matchesMeasurement(double weight, double? fat) =>
       !deleted &&
-      kg.toStringAsFixed(1) == weight.toStringAsFixed(1) &&
+      kg == weight &&
       bodyFatPct?.toStringAsFixed(1) == fat?.toStringAsFixed(1);
 
   WeightLogEntry copyWith({

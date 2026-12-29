@@ -64,14 +64,16 @@ class _BodyProfileFormState extends ConsumerState<BodyProfileForm> {
     _heightController = TextEditingController(
       text: numText(widget.initial.heightCm),
     );
-    // 存储值一律 kg：选斤时预填换算后的斤数（1 位小数）。
+    // 存储值一律 kg：选斤时预填换算后的斤数。
     _weightController = TextEditingController(
       text: widget.initial.weightKg == null
           ? ''
           : formatWeightForUnit(widget.initial.weightKg!, _unit),
     );
     // 初始值合法（来自已持久化档案），直接上报一次供父级初始化。
-    WidgetsBinding.instance.addPostFrameCallback((_) => _emit());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _emit();
+    });
   }
 
   @override

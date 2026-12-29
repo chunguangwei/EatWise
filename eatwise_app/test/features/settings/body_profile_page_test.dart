@@ -15,6 +15,7 @@ import 'package:eatwise/features/legal/data/privacy_consent_store.dart';
 import 'package:eatwise/features/onboarding/application/onboarding_controller.dart';
 import 'package:eatwise/features/onboarding/data/onboarding_store.dart';
 import 'package:eatwise/features/onboarding/domain/onboarding_profile.dart';
+import 'package:eatwise/features/settings/application/settings_providers.dart';
 import 'package:eatwise/features/settings/presentation/body_profile_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -143,6 +144,46 @@ void main() {
   int patchCount() => adapter.requests
       .where((r) => r.path == '/users/me' && r.method == 'PATCH')
       .length;
+
+  testWidgets('65.35 原样保存保留周数锚点，已编辑时远端更新不覆盖草稿', (tester) async {
+    store.saveProfile(
+      const OnboardingProfile(weightKg: 80.25, targetWeightKg: 65.35),
+    );
+    final since = store.loadTargetWeightSetAtUtc();
+    await pumpPage(tester, loggedIn: false);
+    const field = ValueKey<String>('goal.targetWeight');
+    String value() =>
+        tester.widget<TextField>(find.byKey(field)).controller!.text;
+    expect(value(), '65.35');
+    await tapVisible(
+      tester,
+      const ValueKey<String>('settings.bodyProfile.save'),
+    );
+    expect(store.loadProfile()!.targetWeightKg, 65.35);
+    expect(store.loadProfile()!.weightKg, 80.25);
+    expect(store.loadTargetWeightSetAtUtc(), since);
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(BodyProfilePage)),
+      listen: false,
+    );
+    void remote(double kg) {
+      store.saveProfile(OnboardingProfile(weightKg: 80.25, targetWeightKg: kg));
+      container.read(profileRevisionProvider.notifier).state++;
+    }
+
+    remote(76.55);
+    await tester.pumpAndSettle();
+    expect(value(), '76.55');
+    await tester.enterText(find.byKey(field), '75.25');
+    await tester.pump();
+    remote(85);
+    await tester.pumpAndSettle();
+    expect(value(), '75.25');
+    expect(find.text('重新加载'), findsOneWidget);
+    await tapVisible(tester, const ValueKey('profile.reload'));
+    await tester.pumpAndSettle();
+    expect(value(), '85');
+  });
 
   testWidgets('登录后拒绝健康授权阻止填写，主动授权后才可编辑', (tester) async {
     await pumpPage(tester, loggedIn: true, allowed: false);

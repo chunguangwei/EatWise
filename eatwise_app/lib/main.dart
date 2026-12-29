@@ -246,6 +246,7 @@ final _foregroundSyncLifecycleProvider = Provider<void>((ref) {
           me,
         )) {
       ref.invalidate(weightPlanProvider);
+      ref.read(profileRevisionProvider.notifier).state++;
       ref.invalidate(nutritionGoalProvider);
     }
   });
@@ -255,6 +256,16 @@ final _foregroundSyncLifecycleProvider = Provider<void>((ref) {
     }
   }
 
+  // 保留主动切页和恢复前台刷新。静止时按前台周期对账，避免打断在途请求。
+  final planTimer = Timer.periodic(const Duration(seconds: 30), (_) {
+    if (WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed &&
+        authGate.loggedIn &&
+        ref.read(healthAllowedProvider) &&
+        !ref.read(userMeProvider).isLoading) {
+      refreshPlan();
+    }
+  });
+  ref.onDispose(planTimer.cancel);
   final healthLifecycle = AppLifecycleListener(
     onResume: () {
       refreshPlan();

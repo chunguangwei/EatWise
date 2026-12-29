@@ -5,6 +5,7 @@ import 'package:eatwise/core/theme/app_shadows.dart';
 import 'package:eatwise/core/theme/app_spacing.dart';
 import 'package:eatwise/core/theme/app_text_styles.dart';
 import 'package:eatwise/core/widgets/glass.dart';
+import 'package:eatwise/features/account/domain/weight_unit.dart';
 import 'package:eatwise/features/reports/application/report_aggregation.dart';
 import 'package:eatwise/features/reports/application/reports_controller.dart';
 import 'package:flutter/material.dart';
@@ -67,7 +68,7 @@ class _StatGrid extends StatelessWidget {
     final delta = summary.weightDeltaKg;
     final deltaText = delta == null
         ? growth.noValue
-        : '${delta > 0 ? '+' : ''}${delta.toStringAsFixed(1)} ${growth.kgUnit}';
+        : '${delta > 0 ? '+' : ''}${weightText(delta)} ${growth.kgUnit}';
 
     final cells = <(String, String, IconData)>[
       (

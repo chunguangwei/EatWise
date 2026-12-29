@@ -592,13 +592,11 @@ class _TimerBody extends ConsumerWidget {
         const SizedBox(height: AppSpacing.s4),
       ],
       secondary: <Widget>[
+        const PlanProgressBar(),
+        const SizedBox(height: AppSpacing.s2),
         Align(
           alignment: Alignment.centerLeft,
           child: StreakBanner(currentStreak: streak.currentStreak),
-        ),
-        const Padding(
-          padding: EdgeInsets.only(top: AppSpacing.s2),
-          child: PlanProgressBar(),
         ),
         const SizedBox(height: AppSpacing.s6),
         // 运动与步数两列卡（三指标已上移至仪表，此区只留运动/步数）。
@@ -1015,8 +1013,8 @@ class _HomeGaugeSection extends ConsumerWidget {
             dimension:
                 ((MediaQuery.sizeOf(context).height -
                             MediaQuery.paddingOf(context).vertical) -
-                        622)
-                    .clamp(180.0, 240.0),
+                        642)
+                    .clamp(174.0, 240.0),
             child: FittedBox(child: ring),
           ),
         const SizedBox(height: AppSpacing.s2),

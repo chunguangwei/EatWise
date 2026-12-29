@@ -666,6 +666,7 @@
       "metricBurnHint": "System activity + manual logs",
       "metricWaterGoal": "Goal ${ml} ml",
       "weightComparison": "Current ${current} kg · Target ${target} kg",
+      "weightWeek": "Week ${week} · ${detail}",
       "planProgress": "Week ${week} · Lost ${lost} kg · Target weight ${goal} kg",
       "planProgressBehind": "Week ${week} · ${gap} kg to go",
       "greeting": {
@@ -1151,6 +1152,11 @@
       "subtitle": "Review or change your plan; the current cycle stays unchanged"
     },
     "bodyProfile": {
+      "remoteChange": "Your weight plan changed on another device. Keep your edits or reload the latest profile.",
+      "localSave": "Saved on this device",
+      "syncedSave": "Profile synced",
+      "pendingSave": "Saved locally, pending sync",
+      "reloadPlan": "Reload",
       "title": "Body profile",
       "subtitle": "Height, weight & more — used for precise nutrition goals",
       "goalSection": "Weight goal (optional, adjusts calories for fat loss only)",

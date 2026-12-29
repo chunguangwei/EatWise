@@ -62,12 +62,14 @@ class _WeightGoalFieldsState extends ConsumerState<WeightGoalFields> {
   void initState() {
     super.initState();
     _unit = ref.read(weightUnitProvider);
-    // 存储值一律 kg：选斤时预填换算后的斤数（1 位小数）。
+    // 存储值一律 kg：选斤时预填换算后的斤数。
     final w = widget.initialWeightKg;
     _weightController = TextEditingController(
       text: w == null ? '' : formatWeightForUnit(w, _unit),
     );
-    WidgetsBinding.instance.addPostFrameCallback((_) => _emit());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _emit();
+    });
   }
 
   @override
@@ -133,11 +135,18 @@ class _WeightGoalFieldsState extends ConsumerState<WeightGoalFields> {
 
   Future<void> _pickDate() async {
     final t = Translations.of(context);
+    final date = _date;
+    final requested = date == null
+        ? _firstDate
+        : DateTime.utc(date.year, date.month, date.day);
+    final initial = requested.isBefore(_firstDate)
+        ? _firstDate
+        : requested.isAfter(_lastDate)
+        ? _lastDate
+        : requested;
     final picked = await showDatePicker(
       context: context,
-      initialDate: _date == null
-          ? _firstDate
-          : DateTime.utc(_date!.year, _date!.month, _date!.day),
+      initialDate: initial,
       firstDate: _firstDate,
       lastDate: _lastDate,
       // 自定义日期受服务端 ≤2 年约束（picker 下界为本地明天）。
@@ -145,7 +154,7 @@ class _WeightGoalFieldsState extends ConsumerState<WeightGoalFields> {
       confirmText: t.common.action.confirm,
       cancelText: t.common.action.cancel,
     );
-    if (picked != null) {
+    if (mounted && picked != null) {
       _setDate(LocalDate(picked.year, picked.month, picked.day));
     }
   }
