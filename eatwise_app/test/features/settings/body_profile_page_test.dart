@@ -191,6 +191,15 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.widget<TextField>(field).controller!.text, '76.');
     expect(prefs.getString('profile.weightUnit'), isNot('jin'));
+    final other = find.descendant(
+      of: find.byKey(const ValueKey('profile.weightUnit')),
+      matching: find.text('斤'),
+    );
+    await tester.ensureVisible(other);
+    await tester.pumpAndSettle();
+    await tester.tap(other);
+    await tester.pumpAndSettle();
+    expect(prefs.getString('profile.weightUnit'), isNot('jin'));
     await tester.enterText(field, '76.5');
     await tester.pumpAndSettle();
     await tester.ensureVisible(jin);
@@ -291,7 +300,7 @@ void main() {
     expect(state.widget.focusNode.hasFocus, isTrue);
     expect(tester.getRect(editable).bottom, lessThanOrEqualTo(150));
     expect(editable.hitTestable(), findsOneWidget);
-    await tester.tap(find.byTooltip('收起键盘'));
+    await tester.tap(find.byKey(const ValueKey('profile.hideKeyboard')));
     await tester.pumpAndSettle();
     expect(state.widget.focusNode.hasFocus, isFalse);
     expect(state.widget.controller.text, '65');

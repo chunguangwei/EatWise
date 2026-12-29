@@ -66,6 +66,20 @@ enum ReportRange {
   bool get isLongRange => bucket != TrendBucket.day;
 }
 
+/// 窗口含今天，只扩大不足以覆盖最后一笔的范围。
+ReportRange weightTrendRange(
+  ReportRange current,
+  DateTime today,
+  DateTime? latest,
+) {
+  if (latest == null) return current;
+  final age = calendarDaysBetween(today, latest);
+  return ReportRange.values.firstWhere(
+    (r) => r.days >= current.days && age < r.days,
+    orElse: () => ReportRange.d365,
+  );
+}
+
 /// 趋势维度。
 enum ReportDimension { weight, kcal, fasting }
 

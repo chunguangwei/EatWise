@@ -22,6 +22,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 class WeightGoalFields extends ConsumerStatefulWidget {
   const WeightGoalFields({
     super.key,
+    this.units,
     required this.today,
     required this.onChanged,
     this.initialWeightKg,
@@ -40,6 +41,8 @@ class WeightGoalFields extends ConsumerStatefulWidget {
   /// 取值变化回调（weightKg/date 均可空 = 清空；isValid 为整体可提交性）。
   final void Function(double? weightKg, LocalDate? date, bool isValid)
   onChanged;
+
+  final WeightFormUnits? units;
 
   @override
   ConsumerState<WeightGoalFields> createState() => _WeightGoalFieldsState();
@@ -60,12 +63,13 @@ class _WeightGoalFieldsState extends ConsumerState<WeightGoalFields> {
   @override
   void initState() {
     super.initState();
-    _unit = ref.read(weightUnitProvider);
+    _unit = widget.units?.unit ?? ref.read(weightUnitProvider);
     // 存储值一律 kg：选斤时预填换算后的斤数。
     final w = widget.initialWeightKg;
     _weightController = TextEditingController(
       text: w == null ? '' : formatWeightForUnit(w, _unit),
     );
+    widget.units?.fields[_weightController] = _applyUnit;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _emit();
     });
@@ -73,6 +77,7 @@ class _WeightGoalFieldsState extends ConsumerState<WeightGoalFields> {
 
   @override
   void dispose() {
+    widget.units?.fields.remove(_weightController);
     _weightController.dispose();
     super.dispose();
   }
@@ -110,6 +115,7 @@ class _WeightGoalFieldsState extends ConsumerState<WeightGoalFields> {
     if (!canConvertWeight(_weightController.text)) {
       return;
     }
+    if (widget.units?.change(unit) == false) return;
     ref.read(weightUnitProvider.notifier).setUnit(unit);
     _applyUnit(unit); // 偏好已由他处更改时，本字段可能仍保留原单位。
   }
@@ -172,10 +178,13 @@ class _WeightGoalFieldsState extends ConsumerState<WeightGoalFields> {
   @override
   Widget build(BuildContext context) {
     // 单位偏好为单一事实源：同页其他体重输入切换时此处同步换算。
-    ref.listen<WeightUnit>(
-      weightUnitProvider,
-      (prev, next) => _applyUnit(next),
-    );
+    ref.listen<WeightUnit>(weightUnitProvider, (prev, next) {
+      if (widget.units case final units?) {
+        units.change(next);
+      } else {
+        _applyUnit(next);
+      }
+    });
     final t = Translations.of(context);
     final colors = Theme.of(context).extension<AppColors>()!;
     final textStyles = Theme.of(context).extension<AppTextStyles>()!;

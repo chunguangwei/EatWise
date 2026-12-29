@@ -1,5 +1,6 @@
 import 'package:eatwise/features/account/domain/weight_unit.dart';
 import 'package:eatwise/features/onboarding/application/onboarding_controller.dart';
+import 'package:flutter/widgets.dart' show TextEditingController;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -32,5 +33,26 @@ final class WeightUnitController extends StateNotifier<WeightUnit> {
   void setUnit(WeightUnit unit) {
     state = unit;
     _prefs?.setString(_key, unit.name);
+  }
+}
+
+/// 整页先校验所有输入，再统一换算，避免半截小数或输入法组词被改写。
+class WeightFormUnits {
+  WeightFormUnits(this.unit);
+  WeightUnit unit;
+  final fields = <TextEditingController, void Function(WeightUnit)>{};
+
+  bool change(WeightUnit next) {
+    if (unit == next) return true;
+    if (fields.keys.any(
+      (c) => !canConvertWeight(c.text) || !c.value.composing.isCollapsed,
+    )) {
+      return false;
+    }
+    unit = next;
+    for (final apply in fields.values.toList()) {
+      apply(next);
+    }
+    return true;
   }
 }

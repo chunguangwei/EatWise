@@ -206,6 +206,16 @@ void main() {
       await unmount(tester);
     });
 
+    testWidgets('档案体重清空后保留差额但隐藏百分比', (tester) async {
+      SharedPreferencesOnboardingStore(
+        prefs,
+      ).saveProfile(const OnboardingProfile(targetWeightKg: 70));
+      await WeightLogStore(prefs).save('2026-07-28', 76);
+      await pumpHome(tester);
+      expect(find.text('第 1 周 · 距目标还有 6.0 公斤'), findsOneWidget);
+      expect(planLpi(), findsNothing);
+      await unmount(tester);
+    });
     testWidgets('正常：第 1 周 · 距目标还有 6.0 公斤（80→76，目标 70）', (tester) async {
       SharedPreferencesOnboardingStore(
         prefs,

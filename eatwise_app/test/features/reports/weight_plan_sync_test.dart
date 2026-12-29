@@ -1,11 +1,36 @@
 import 'package:eatwise/features/onboarding/application/profile_sync.dart';
 import 'package:eatwise/features/onboarding/data/onboarding_store.dart';
+import 'package:eatwise/features/reports/application/reports_controller.dart';
 import 'package:eatwise/features/reports/domain/weight_progress.dart';
 import 'package:eatwise/features/settings/data/user_api.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
+  test('首页体重趋势包含最近记录，保留已选长窗口', () {
+    final now = DateTime(2026, 12, 29);
+    for (final pair in {
+      0: 7,
+      6: 7,
+      7: 30,
+      29: 30,
+      30: 90,
+      89: 90,
+      90: 365,
+      366: 365,
+    }.entries) {
+      expect(
+        weightTrendRange(
+          ReportRange.d7,
+          now,
+          DateTime(2026, 12, 29 - pair.key),
+        ).days,
+        pair.value,
+      );
+    }
+    expect(weightTrendRange(ReportRange.d90, now, now), ReportRange.d90);
+    expect(weightTrendRange(ReportRange.d30, now, null), ReportRange.d30);
+  });
   test('服务端省略、待清空、确认清空三种状态分离', () async {
     SharedPreferences.setMockInitialValues({});
     final prefs = await SharedPreferences.getInstance();
