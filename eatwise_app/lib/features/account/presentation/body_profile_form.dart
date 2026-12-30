@@ -159,7 +159,7 @@ class _BodyProfileFormState extends ConsumerState<BodyProfileForm> {
   void _onUnitChanged(WeightUnit unit) {
     if (unit == _unit) return;
     if (widget.units?.change(unit, manual: true) == false ||
-        !canConvertWeight(_weightController.text)) {
+        !canSwitchWeight(_weightController.text, _unit)) {
       return;
     }
     ref.read(weightUnitProvider.notifier).setUnit(unit);
@@ -169,7 +169,7 @@ class _BodyProfileFormState extends ConsumerState<BodyProfileForm> {
   /// 应用新单位：已输入的数值按旧单位换算成 kg 后以新单位重填
   /// （非法输入保留原文，交由校验提示）。
   void _applyUnit(WeightUnit unit) {
-    if (!canConvertWeight(_weightController.text)) {
+    if (!canSwitchWeight(_weightController.text, _unit)) {
       return;
     }
     if (unit == _unit) return;

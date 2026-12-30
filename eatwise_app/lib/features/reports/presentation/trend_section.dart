@@ -175,6 +175,11 @@ class _ReportTrendSectionState extends ConsumerState<ReportTrendSection> {
               onSelected: (value) => setState(() => _fastingView = value),
             ),
           if (showLatestMetric) ...<Widget>[
+            if (dimension == ReportDimension.weight && range.isLongRange)
+              Text(
+                Translations.of(context).settings.bodyProfile.latestMetric,
+                style: textStyles.textSm.copyWith(color: colors.textSecondary),
+              ),
             if (dimension == ReportDimension.weight &&
                 weights != null &&
                 weights.isNotEmpty)

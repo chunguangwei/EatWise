@@ -727,7 +727,7 @@ class _WeightDialogState extends ConsumerState<_WeightDialog> {
     if (mounted &&
         !_kgFocus.hasFocus &&
         !_busy &&
-        canConvertWeight(_controller.text)) {
+        canSwitchWeight(_controller.text, _unit)) {
       _applyUnit(ref.read(weightUnitProvider));
     }
   }
@@ -736,12 +736,16 @@ class _WeightDialogState extends ConsumerState<_WeightDialog> {
   /// listen 同步换算，与档案表单/目标字段共用）。
   void _onUnitChanged(WeightUnit unit) {
     if (unit == _unit) return;
-    if (!canConvertWeight(_controller.text)) {
+    if (!canSwitchWeight(_controller.text, _unit)) {
       final s = RecordStrings.of(context);
       setState(
         () => _error = incompleteWeight(_controller.text)
             ? s.weightIncomplete
-            : s.weightFormat,
+            : parseWeightNumber(_controller.text) == null
+            ? s.weightFormat
+            : _unit == WeightUnit.jin
+            ? s.weightInvalidJin
+            : s.weightInvalid,
       );
       return;
     }
@@ -752,12 +756,16 @@ class _WeightDialogState extends ConsumerState<_WeightDialog> {
   /// 应用新单位：已输入的数值按旧单位换算成 kg 后以新单位重填
   /// （非法输入保留原文，交由保存时校验提示）。
   void _applyUnit(WeightUnit unit) {
-    if (!canConvertWeight(_controller.text)) {
+    if (!canSwitchWeight(_controller.text, _unit)) {
       final s = RecordStrings.of(context);
       setState(
         () => _error = incompleteWeight(_controller.text)
             ? s.weightIncomplete
-            : s.weightFormat,
+            : parseWeightNumber(_controller.text) == null
+            ? s.weightFormat
+            : _unit == WeightUnit.jin
+            ? s.weightInvalidJin
+            : s.weightInvalid,
       );
       return;
     }
@@ -908,7 +916,9 @@ class _WeightDialogState extends ConsumerState<_WeightDialog> {
     ref.listen(localDayProvider, (_, _) => checkSession());
     // 单位偏好为单一事实源：他处切换时此处同步换算。
     ref.listen<WeightUnit>(weightUnitProvider, (prev, next) {
-      if (!_kgFocus.hasFocus && !_busy && canConvertWeight(_controller.text)) {
+      if (!_kgFocus.hasFocus &&
+          !_busy &&
+          canSwitchWeight(_controller.text, _unit)) {
         _applyUnit(next);
       }
     });

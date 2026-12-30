@@ -169,7 +169,7 @@ class PlanProgressBar extends ConsumerWidget {
               if (measured != null && latestKg != null)
                 Text(
                   t.reports.trend.measuredOn(date: localDayKey(measured)),
-                  style: textStyles.textSm.copyWith(
+                  style: textStyles.textXs.copyWith(
                     color: colors.textSecondary,
                   ),
                 ),

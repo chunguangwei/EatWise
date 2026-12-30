@@ -12,8 +12,22 @@ class _EntryActions extends StatelessWidget {
       1.0,
       1.5,
     );
-    final minWidth =
-        (LocaleSettings.currentLocale == AppLocale.en ? 74 : 56) * scale;
+    final styles = Theme.of(context).extension<AppTextStyles>()!;
+    final minWidth = children.fold<double>(48, (width, item) {
+      final painter = TextPainter(
+        text: TextSpan(
+          text: item.label,
+          style: styles.textSm.copyWith(
+            fontWeight: item.highlighted ? FontWeight.w600 : null,
+          ),
+        ),
+        textDirection: Directionality.of(context),
+        textScaler: MediaQuery.textScalerOf(context),
+      )..layout();
+      final required = painter.width.ceilToDouble() + 12;
+      painter.dispose();
+      return required > width ? required : width;
+    });
     return LayoutBuilder(
       builder: (context, constraints) {
         if (compact) {
