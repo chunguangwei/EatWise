@@ -13,11 +13,15 @@ import 'package:eatwise/features/account/presentation/weight_goal_fields.dart';
 import 'package:eatwise/features/auth/application/auth_providers.dart';
 import 'package:eatwise/features/fasting/domain/fasting_clock.dart';
 import 'package:eatwise/features/fasting/domain/fasting_types.dart';
+import 'package:eatwise/features/fasting/presentation/mini_signal_cards.dart'
+    show nutritionGoalProvider;
 import 'package:eatwise/features/legal/application/legal_providers.dart';
 import 'package:eatwise/features/legal/presentation/health_permission.dart';
 import 'package:eatwise/features/onboarding/application/onboarding_controller.dart';
 import 'package:eatwise/features/onboarding/application/profile_sync.dart';
 import 'package:eatwise/features/onboarding/domain/onboarding_profile.dart';
+import 'package:eatwise/features/reports/application/reports_controller.dart'
+    show weightPlanProvider;
 import 'package:eatwise/features/settings/application/body_profile_service.dart';
 import 'package:eatwise/features/settings/application/settings_providers.dart';
 import 'package:eatwise/features/settings/domain/profile_completeness.dart';
@@ -247,10 +251,16 @@ class _ProfileEditorState extends ConsumerState<_ProfileEditor> {
           if (_pending() != null && me != null && me.id == uid) {
             final prefs = ref.read(sharedPreferencesProvider);
             RemoteProfileSyncService.discardPlan(prefs, uid);
-            restoreWeightPlan(prefs, uid, me);
+            restoreWeightPlan(prefs, uid, me, discardedPlan: true);
+            ref.invalidate(weightPlanProvider);
+            ref.invalidate(nutritionGoalProvider);
+            ref.read(profileRevisionProvider.notifier).state++;
             ref.invalidate(userMeProvider);
           }
-          setState(() => _load(remote));
+          setState(() {
+            _feedback = null;
+            _load(remote);
+          });
         }
         return;
       }
@@ -265,6 +275,7 @@ class _ProfileEditorState extends ConsumerState<_ProfileEditor> {
     final pending = _pending();
     if (pending == null || pending['expectedVersion'] == version) return false;
     final remote = _latest();
+    if (!planCollision(pending, remote)) return false;
     return remote.weightKg != _draft.weightKg ||
         remote.targetWeightKg != _draft.targetWeightKg ||
         remote.targetDate != _draft.targetDate;
@@ -355,6 +366,15 @@ class _ProfileEditorState extends ConsumerState<_ProfileEditor> {
     final conflict =
         me.hasValue && !_saving && (_changed(initial) || _pendingConflict());
 
+    final queue = ref.watch(profileQueueProvider);
+    ref.listen(profileQueueProvider, (before, after) {
+      if (mounted &&
+          !_saving &&
+          before == ProfileQueue.pending &&
+          after != ProfileQueue.pending) {
+        setState(() => _feedback = null);
+      }
+    });
     final effective = _edited ? _draft : initial;
     final completeness = profileCompletenessPercent(effective);
     final compact =
@@ -580,6 +600,14 @@ class _ProfileEditorState extends ConsumerState<_ProfileEditor> {
                           },
                         ),
                         const SizedBox(height: AppSpacing.s6),
+                        if (!conflict &&
+                            queue != ProfileQueue.empty &&
+                            _feedback == null)
+                          Text(
+                            queue == ProfileQueue.blocked
+                                ? t.record.customFood.badgeSyncFailed
+                                : t.settings.bodyProfile.pendingSave,
+                          ),
                         if (conflict) ...[
                           Text(t.settings.bodyProfile.remoteChange),
                           TextButton(

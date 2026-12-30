@@ -67,13 +67,18 @@ Map<String, Object?> planMetadata(double? target, int? anchor) => {
   },
 };
 
-bool restoreWeightPlan(SharedPreferences prefs, String uid, UserMeView me) {
+bool restoreWeightPlan(
+  SharedPreferences prefs,
+  String uid,
+  UserMeView me, {
+  bool discardedPlan = false,
+}) {
   final version = me.version;
   if (uid == 'anonymous' ||
       me.id != uid ||
       readSessionUserId(prefs) != uid ||
       version == null ||
-      prefs.containsKey('profile_dirty_$uid') ||
+      (!discardedPlan && prefs.containsKey('profile_dirty_$uid')) ||
       prefs.containsKey('profile_dirty_anonymous')) {
     return false;
   }
@@ -81,12 +86,14 @@ bool restoreWeightPlan(SharedPreferences prefs, String uid, UserMeView me) {
   if (version < store.planVersion) return false;
   final local = store.loadProfile() ?? OnboardingProfile.empty;
   final remote = serverProfileOf(me);
-  final profile = mergeProfileWithServer(local, remote).copyWith(
-    weightKg: () =>
-        me.hasWeightField ? remote.weightKg : remote.weightKg ?? local.weightKg,
-    targetWeightKg: () => remote.targetWeightKg,
-    targetDate: () => remote.targetDate,
-  );
+  final profile =
+      (discardedPlan ? local : mergeProfileWithServer(local, remote)).copyWith(
+        weightKg: () => me.hasWeightField
+            ? remote.weightKg
+            : remote.weightKg ?? local.weightKg,
+        targetWeightKg: () => remote.targetWeightKg,
+        targetDate: () => remote.targetDate,
+      );
   final meta = me.settingsPrefs?['weightPlan'];
   final since = meta is Map && meta['target'] == remote.targetWeightKg
       ? meta['since']
@@ -191,6 +198,38 @@ OnboardingProfile mergeProfileWithServer(
 
 /// U2 真实实现。网络、429、5xx 保留下轮重试；明确 400 将当前
 /// payload 标记为失败退避，保留 dirty，手动重试或新编辑后才再发。
+const _baseKey = '_planBase';
+
+Map<String, Object?> planFields(OnboardingProfile value) => {
+  'weightKg': value.weightKg,
+  'targetWeightKg': value.targetWeightKg,
+  'targetDate': value.targetDate?.toIsoString(),
+};
+
+bool planCollision(Map<String, Object?> patch, OnboardingProfile remote) {
+  final base = patch[_baseKey];
+  return planFields(remote).entries.any(
+    (e) =>
+        patch.containsKey(e.key) &&
+        patch[e.key] != e.value &&
+        (base is! Map || !base.containsKey(e.key) || base[e.key] != e.value),
+  );
+}
+
+enum ProfileQueue { empty, pending, blocked }
+
+final profileQueueProvider = Provider<ProfileQueue>((ref) {
+  ref.watch(profileRevisionProvider);
+  final uid = ref.watch(authUserIdProvider);
+  if (uid == 'anonymous') return ProfileQueue.empty;
+  final prefs = ref.watch(sharedPreferencesProvider);
+  final raw = prefs.getString('profile_dirty_$uid');
+  if (raw == null) return ProfileQueue.empty;
+  return prefs.getString('profile_failed_$uid') == raw
+      ? ProfileQueue.blocked
+      : ProfileQueue.pending;
+});
+
 final class RemoteProfileSyncService implements ProfileSyncService {
   RemoteProfileSyncService(
     this._patchMe,
@@ -200,9 +239,13 @@ final class RemoteProfileSyncService implements ProfileSyncService {
     this.captureSession,
     this.canUploadProfile,
     this.onUploaded,
+    this.fetchProfile,
+    this.onQueueChanged,
   });
 
   final void Function()? onUploaded;
+  final Future<UserMeView> Function()? fetchProfile;
+  final void Function()? onQueueChanged;
   final bool Function()? canUploadProfile;
   void _filter(Map<String, Object?> patch) {
     if (canUploadProfile?.call() == false) {
@@ -269,6 +312,7 @@ final class RemoteProfileSyncService implements ProfileSyncService {
     final patch = pendingPlan(prefs, uid);
     if (patch == null) return;
     for (final key in [
+      _baseKey,
       'expectedVersion',
       'weightKg',
       'targetWeightKg',
@@ -326,9 +370,18 @@ final class RemoteProfileSyncService implements ProfileSyncService {
       }
     }
     final merged = <String, Object?>{...existing, ...patch};
+    if (existing[_baseKey] is Map &&
+        patch[_baseKey] is Map &&
+        existing['expectedVersion'] == patch['expectedVersion']) {
+      merged[_baseKey] = {
+        ...patch[_baseKey] as Map,
+        ...existing[_baseKey] as Map,
+      };
+    }
     _filter(merged);
     unawaited(_prefs.setString(key, jsonEncode(merged)));
     unawaited(_prefs.remove(_failedKey(uid)));
+    onQueueChanged?.call();
   }
 
   @override
@@ -429,7 +482,44 @@ final class RemoteProfileSyncService implements ProfileSyncService {
       }
 
       try {
-        final me = await _patchMe(patch);
+        // Local baseline must never reach the HTTP payload.
+        final wire = Map<String, Object?>.of(patch)..remove(_baseKey);
+        UserMeView me;
+        try {
+          me = await _patchMe(wire);
+        } on BusinessApiException catch (error) {
+          final fetch = fetchProfile;
+          if (error.httpStatus != 409 ||
+              fetch == null ||
+              wire.keys.any(
+                (key) => !const {
+                  'expectedVersion',
+                  'weightKg',
+                  'targetWeightKg',
+                  'targetDate',
+                  'settingsPrefs',
+                }.contains(key),
+              ) ||
+              patch[_baseKey] is! Map) {
+            rethrow;
+          }
+          checkActiveSession();
+          final fresh = await fetch();
+          checkActiveSession();
+          if (_prefs.getString(key) != raw ||
+              !_isLoggedIn() ||
+              _userId() != uid ||
+              fresh.id != uid ||
+              canUploadProfile?.call() == false) {
+            continue;
+          }
+          if (fresh.version == null ||
+              planCollision(patch, serverProfileOf(fresh))) {
+            rethrow;
+          }
+          // One guarded retry only. A concurrent change can still reject it.
+          me = await _patchMe({...wire, 'expectedVersion': fresh.version});
+        }
         checkActiveSession();
         if (!_isLoggedIn() || _userId() != uid) return;
         if (me.id.isNotEmpty && me.id != uid) continue;
@@ -447,6 +537,7 @@ final class RemoteProfileSyncService implements ProfileSyncService {
           }
           await _prefs.remove(key);
           checkActiveSession();
+          onQueueChanged?.call();
           onUploaded?.call();
           if (_prefs.getString(failedKey) == raw) {
             await _prefs.remove(failedKey);
@@ -459,6 +550,9 @@ final class RemoteProfileSyncService implements ProfileSyncService {
             (error.httpStatus == 400 || error.httpStatus == 409)) {
           if (_prefs.getString(key) == raw) {
             await _prefs.setString(failedKey, raw);
+            checkActiveSession();
+            onQueueChanged?.call();
+            if (error.httpStatus == 409) onUploaded?.call();
           }
           debugPrint('ProfileSyncService: 档案上行被拒绝，payload 已保留并进入退避 $error');
         } else {
@@ -502,6 +596,8 @@ final profileSyncServiceProvider = Provider<ProfileSyncService>((ref) {
         return 'anonymous';
       }
     },
+    fetchProfile: api.getMe,
+    onQueueChanged: () => ref.read(profileRevisionProvider.notifier).state++,
     onUploaded: () => ref.invalidate(userMeProvider),
     canUploadProfile: () => ref.read(healthAllowedProvider),
     captureSession: () => SessionLease.capture(ref.read(apiDioProvider)),

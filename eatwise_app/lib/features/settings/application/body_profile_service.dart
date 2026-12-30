@@ -133,8 +133,33 @@ final class BodyProfileService {
                       uid,
                     ) !=
                     null)) {
+          final previous = RemoteProfileSyncService.pendingPlan(
+            _ref.read(sharedPreferencesProvider),
+            uid,
+          );
+          if (baseline != null) {
+            final me = _ref.read(userMeProvider).valueOrNull;
+            final base =
+                expectedVersion != null &&
+                    me?.version == expectedVersion &&
+                    me?.id == uid
+                ? serverProfileOf(me!)
+                : baseline;
+            patch['_planBase'] = planFields(base);
+            // Only send edited demographics on versioned saves.
+            final before = serverProfilePatch(baseline);
+            for (final key in [
+              'heightCm',
+              'birthYear',
+              'gender',
+              'activityLevel',
+            ]) {
+              if (patch[key] == before[key]) patch.remove(key);
+            }
+          }
           patch['expectedVersion'] =
               expectedVersion ??
+              previous?['expectedVersion'] ??
               (store as SharedPreferencesOnboardingStore).planVersion;
         }
         await sync.submit(patch);

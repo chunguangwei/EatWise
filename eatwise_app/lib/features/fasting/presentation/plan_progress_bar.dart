@@ -11,6 +11,7 @@ import 'package:eatwise/features/account/domain/weight_unit.dart';
 import 'package:eatwise/features/fasting/presentation/fasting_timer_controller.dart'
     show fastingClockProvider;
 import 'package:eatwise/features/onboarding/application/onboarding_controller.dart';
+import 'package:eatwise/features/onboarding/application/profile_sync.dart';
 import 'package:eatwise/features/reports/application/reports_controller.dart'
     show
         reportsNowProvider,
@@ -90,6 +91,7 @@ class PlanProgressBar extends ConsumerWidget {
     final measured = ref.watch(_bounds)?.last;
     final jin = ref.watch(weightUnitProvider) == WeightUnit.jin;
     final labels = t.settings.bodyProfile;
+    final queue = ref.watch(profileQueueProvider);
     final summary = jin
         ? labels.comparisonJin(
             current: weightText(kgToJin(currentKg)),
@@ -153,6 +155,13 @@ class PlanProgressBar extends ConsumerWidget {
                   ),
                 ],
               ),
+              if (queue != ProfileQueue.empty)
+                Text(
+                  queue == ProfileQueue.blocked
+                      ? t.record.customFood.badgeSyncFailed
+                      : labels.pendingSave,
+                  style: textStyles.textSm.copyWith(color: colors.textPrimary),
+                ),
               const SizedBox(height: 2),
               Row(
                 children: [

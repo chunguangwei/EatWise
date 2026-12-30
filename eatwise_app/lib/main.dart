@@ -288,7 +288,8 @@ final _foregroundSyncLifecycleProvider = Provider<void>((ref) {
     hasPending: () =>
         ref.read(healthAllowedProvider) &&
         ((ref.read(recordPendingCountProvider).value ?? 0) > 0 ||
-            ref.read(weightPendingProvider)),
+            ref.read(weightPendingProvider) ||
+            ref.read(profileQueueProvider) == ProfileQueue.pending),
     initialState:
         WidgetsBinding.instance.lifecycleState ?? AppLifecycleState.resumed,
     triggerSync: () => unawaited(ref.read(recordSyncEngineProvider).syncNow()),
@@ -317,6 +318,7 @@ final _foregroundSyncLifecycleProvider = Provider<void>((ref) {
   ref.onDispose(() => unawaited(links.cancel()));
   WidgetsBinding.instance.addObserver(observer);
   authGate.addListener(observer.updateConditions);
+  ref.listen(profileQueueProvider, (_, _) => observer.updateConditions());
   ref.listen(weightPendingProvider, (_, _) => observer.updateConditions());
   ref.listen(recordPendingCountProvider, (_, _) => observer.updateConditions());
   ref.listen(healthAllowedProvider, (was, allowed) {
