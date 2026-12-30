@@ -178,6 +178,16 @@ class _ProfileEditorState extends ConsumerState<_ProfileEditor> {
   Future<void> _review({required bool saving}) async {
     if (_reviewing || _saving) return;
     _reviewing = true;
+    final focus = FocusManager.instance.primaryFocus;
+    final restore = _editorFocus.hasFocus && focus != null && focus.hasFocus;
+    final scroll = _scroll.hasClients ? _scroll.offset : null;
+    final generation = _generation;
+    final field = _units.focus.entries
+        .where((e) => identical(e.value, focus))
+        .firstOrNull
+        ?.key;
+    final selection = field?.selection;
+    final original = field?.text;
     FocusScope.of(context).unfocus();
     try {
       while (true) {
@@ -245,7 +255,41 @@ class _ProfileEditorState extends ConsumerState<_ProfileEditor> {
             ],
           ),
         );
-        if (!mounted || accepted != true) return;
+        if (!mounted) return;
+        if (accepted != true) {
+          if (restore &&
+              generation == _generation &&
+              focus.context != null &&
+              focus.canRequestFocus &&
+              ModalRoute.of(context)?.isCurrent == true) {
+            if (scroll != null && _scroll.hasClients) {
+              _scroll.jumpTo(
+                scroll.clamp(0.0, _scroll.position.maxScrollExtent),
+              );
+            }
+            if (field != null &&
+                field.text == original &&
+                selection != null &&
+                selection.isValid) {
+              field.selection = selection;
+            }
+            focus.requestFocus();
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (!mounted ||
+                  generation != _generation ||
+                  !focus.hasFocus ||
+                  focus.context == null) {
+                return;
+              }
+              Scrollable.ensureVisible(
+                focus.context!,
+                alignment: .45,
+                alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+              );
+            });
+          }
+          return;
+        }
         await _refresh();
         if (!mounted) return;
         if (remote != _latest()) continue;
@@ -318,7 +362,11 @@ class _ProfileEditorState extends ConsumerState<_ProfileEditor> {
       return;
     }
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || _saving || _editorFocus.hasFocus || _baseline == null) {
+      if (!mounted ||
+          _saving ||
+          _reviewing ||
+          _editorFocus.hasFocus ||
+          _baseline == null) {
         return;
       }
       _units.change(ref.read(weightUnitProvider));
@@ -395,12 +443,18 @@ class _ProfileEditorState extends ConsumerState<_ProfileEditor> {
           _clearSuccess();
           _feedback = null;
           if (after == ProfileQueue.empty &&
+              !_editorFocus.hasFocus &&
+              !_reviewing) {
+            _units.change(ref.read(weightUnitProvider));
+          }
+          if (after == ProfileQueue.empty &&
+              ref.read(recentProfileAckProvider) &&
               !dirty &&
               ref.read(healthAllowedProvider) &&
               ModalRoute.of(context)?.isCurrent == true &&
               !_editorFocus.hasFocus) {
             _feedback = t.settings.bodyProfile.syncedSave;
-            _successTimer = Timer(const Duration(seconds: 3), () {
+            _successTimer = Timer(const Duration(seconds: 5), () {
               if (mounted) setState(_clearSuccess);
             });
           }
@@ -472,12 +526,18 @@ class _ProfileEditorState extends ConsumerState<_ProfileEditor> {
                 onPressed: () => _review(saving: false),
                 child: Text(t.settings.bodyProfile.reloadPlan),
               )
-            else if (conflict)
-              IconButton(
-                key: const ValueKey('profile.conflict'),
-                tooltip: t.settings.bodyProfile.reloadPlan,
-                icon: const Icon(Icons.sync_problem_rounded),
-                onPressed: () => _review(saving: false),
+            else if (conflict || compact)
+              Visibility(
+                visible: conflict,
+                maintainSize: true,
+                maintainAnimation: true,
+                maintainState: true,
+                child: IconButton(
+                  key: const ValueKey('profile.conflict'),
+                  tooltip: t.settings.bodyProfile.reloadPlan,
+                  icon: const Icon(Icons.sync_problem_rounded),
+                  onPressed: () => _review(saving: false),
+                ),
               ),
             if (MediaQuery.viewInsetsOf(context).bottom > 0)
               IconButton(
@@ -746,6 +806,7 @@ class _ProfileEditorState extends ConsumerState<_ProfileEditor> {
     } finally {
       if (mounted) {
         setState(() => _saving = false);
+        _units.change(ref.read(weightUnitProvider));
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (mounted &&
               _feedback != null &&

@@ -58,6 +58,8 @@ class PlanProgressBar extends ConsumerWidget {
     final radii = Theme.of(context).extension<AppRadii>()!;
 
     final queue = ref.watch(profileQueueProvider);
+    final synced =
+        queue == ProfileQueue.empty && ref.watch(recentProfileAckProvider);
     final conflict = queue == ProfileQueue.conflict;
     final blocked = conflict || queue == ProfileQueue.blocked;
     void openProfile() {
@@ -66,12 +68,16 @@ class PlanProgressBar extends ConsumerWidget {
       );
     }
 
-    final status = conflict
+    final status = synced
+        ? t.settings.bodyProfile.syncedSave
+        : conflict
         ? t.settings.bodyProfile.reviewConflict
         : blocked
         ? t.settings.bodyProfile.saveRejected
         : t.settings.bodyProfile.pendingSave;
-    final fallback = queue == ProfileQueue.empty
+    final fallback = synced
+        ? Semantics(liveRegion: true, child: Text(status))
+        : queue == ProfileQueue.empty
         ? const SizedBox.shrink()
         : TextButton.icon(
             onPressed: openProfile,
@@ -180,11 +186,16 @@ class PlanProgressBar extends ConsumerWidget {
                   ),
                 ],
               ),
-              if (queue != ProfileQueue.empty)
-                Text(
-                  status,
-                  key: const ValueKey('plan.syncStatus'),
-                  style: textStyles.textSm.copyWith(color: colors.textPrimary),
+              if (synced || queue != ProfileQueue.empty)
+                Semantics(
+                  liveRegion: true,
+                  child: Text(
+                    status,
+                    key: const ValueKey('plan.syncStatus'),
+                    style: textStyles.textSm.copyWith(
+                      color: colors.textPrimary,
+                    ),
+                  ),
                 ),
               const SizedBox(height: 2),
               Row(

@@ -279,6 +279,25 @@ void main() {
       });
     }
 
+    testWidgets('首页仅在档案上传确认后短暂反馈', (tester) async {
+      SharedPreferencesOnboardingStore(
+        prefs,
+      ).saveProfile(const OnboardingProfile(weightKg: 80, targetWeightKg: 75));
+      await pumpHome(tester);
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(PlanProgressBar).first),
+        listen: false,
+      );
+      final status = find.byKey(const ValueKey('plan.syncStatus'));
+      expect(status, findsNothing);
+      container.read(profileAckProvider.notifier).state = DateTime.now();
+      await tester.pump();
+      expect(status, findsOneWidget);
+      await tester.pump(const Duration(seconds: 6));
+      expect(status, findsNothing);
+      await unmount(tester);
+    });
+
     testWidgets('斤偏好同步换算当前、目标与剩余，不改变达标判断', (tester) async {
       await prefs.setString('profile.weightUnit', 'jin');
       SharedPreferencesOnboardingStore(prefs).saveProfile(

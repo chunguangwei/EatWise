@@ -15,6 +15,7 @@ import 'package:eatwise/features/fasting/domain/fasting_types.dart';
 import 'package:eatwise/features/fasting/domain/nutrition_types.dart';
 import 'package:eatwise/features/legal/data/privacy_consent_store.dart';
 import 'package:eatwise/features/onboarding/application/onboarding_controller.dart';
+import 'package:eatwise/features/onboarding/application/profile_sync.dart';
 import 'package:eatwise/features/onboarding/data/onboarding_store.dart';
 import 'package:eatwise/features/onboarding/domain/onboarding_profile.dart';
 import 'package:eatwise/features/settings/application/settings_providers.dart';
@@ -146,6 +147,29 @@ void main() {
   int patchCount() => adapter.requests
       .where((r) => r.path == '/users/me' && r.method == 'PATCH')
       .length;
+
+  testWidgets('上传确认与队列同帧刷新，档案页不会递归读取状态', (tester) async {
+    await prefs.setString('profile_dirty_u1', '{"weightKg":80}');
+    await pumpPage(tester, loggedIn: true);
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(BodyProfilePage)),
+      listen: false,
+    );
+    expect(container.read(profileQueueProvider), ProfileQueue.pending);
+    final watch = container.listen(
+      recentProfileAckProvider,
+      (_, _) {},
+      fireImmediately: true,
+    );
+    addTearDown(watch.close);
+    await prefs.remove('profile_dirty_u1');
+    container.read(profileAckProvider.notifier).state = DateTime.now();
+    container.read(profileRevisionProvider.notifier).state++;
+    await tester.pumpAndSettle();
+    expect(find.text('身体档案已同步'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 6));
+    expect(find.text('身体档案已同步'), findsNothing);
+  });
 
   testWidgets('保存直接核对新版本响应，不能用旧缓存搭配新版本号', (tester) async {
     for (final (version, target) in [(3, 75.375), (4, 75.625), (5, 75.875)]) {
@@ -342,9 +366,30 @@ void main() {
     remote(76.55);
     await tester.pumpAndSettle();
     expect(value(), '76.55');
-    await tester.enterText(find.byKey(field), '75.25');
+    await tester.ensureVisible(find.byKey(field));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(field));
     await tester.pump();
+    tester.testTextInput.enterText('75.25');
+    final input = tester.widget<TextField>(find.byKey(field));
+    input.controller!.selection = const TextSelection.collapsed(offset: 2);
+    tester.view.physicalSize = const Size(2532, 1170);
+    tester.view.viewInsets = const FakeViewPadding(bottom: 720);
+    await tester.pumpAndSettle();
+    final units = find.byKey(const ValueKey('profile.compactUnit'));
+    final position = tester.getRect(units);
     remote(85);
+    await tester.pumpAndSettle();
+    expect(tester.getRect(units), position);
+    await tester.tap(find.byKey(const ValueKey('profile.conflict')));
+    tester.view.viewInsets = FakeViewPadding.zero;
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('profile.keep')));
+    await tester.pumpAndSettle();
+    expect(input.focusNode!.hasFocus, isTrue);
+    expect(input.controller!.selection.baseOffset, 2);
+    expect(tester.testTextInput.isVisible, isTrue);
+    tester.view.physicalSize = const Size(1170, 2532);
     await tester.pumpAndSettle();
     expect(value(), '75.25');
     tester.view.viewInsets = const FakeViewPadding(bottom: 900);

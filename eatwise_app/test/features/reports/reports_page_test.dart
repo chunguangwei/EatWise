@@ -7,6 +7,7 @@ import 'package:eatwise/core/theme/app_colors.dart';
 import 'package:eatwise/core/theme/app_theme.dart';
 import 'package:eatwise/features/legal/application/legal_providers.dart';
 import 'package:eatwise/features/onboarding/application/onboarding_controller.dart';
+import 'package:eatwise/features/onboarding/application/profile_sync.dart';
 import 'package:eatwise/features/onboarding/data/onboarding_store.dart';
 import 'package:eatwise/features/onboarding/domain/onboarding_profile.dart';
 import 'package:eatwise/features/reports/application/reports_controller.dart';
@@ -85,7 +86,11 @@ void main() {
         );
   }
 
-  Future<void> pumpPage(WidgetTester tester, {double width = 390}) async {
+  Future<void> pumpPage(
+    WidgetTester tester, {
+    double width = 390,
+    ProfileQueue? queue,
+  }) async {
     tester.view.physicalSize = Size(width * 3, 2532);
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.reset);
@@ -93,6 +98,7 @@ void main() {
       TranslationProvider(
         child: ProviderScope(
           overrides: <Override>[
+            if (queue != null) profileQueueProvider.overrideWithValue(queue),
             healthAllowedProvider.overrideWithValue(true),
             sharedPreferencesProvider.overrideWithValue(prefs),
             appDatabaseProvider.overrideWithValue(db),
@@ -358,6 +364,22 @@ void main() {
     expect(narrow, wide);
     expect(tester.takeException(), isNull);
   });
+
+  for (final queue in [ProfileQueue.pending, ProfileQueue.conflict]) {
+    testWidgets('体重趋势空数据也显示档案状态 $queue', (tester) async {
+      await pumpPage(tester, queue: queue);
+      final status = find.byKey(
+        ValueKey(
+          queue == ProfileQueue.pending ? 'trend.syncStatus' : 'trend.resolve',
+        ),
+      );
+      expect(status, findsNothing);
+      await tester.tap(find.text('体重'));
+      await tester.pump();
+      expect(status, findsOneWidget);
+      await unmount(tester);
+    });
+  }
 
   testWidgets('体重维度目标线：未设置目标时不画虚线、无差值文案', (tester) async {
     await WeightLogStore(prefs).save('2026-07-26', 65.0);
