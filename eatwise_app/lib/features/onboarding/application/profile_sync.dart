@@ -226,7 +226,9 @@ final profileAckProvider = StateProvider<DateTime?>((ref) {
 });
 final recentProfileAckProvider = Provider.autoDispose<bool>((ref) {
   final ack = ref.watch(profileAckProvider);
-  if (ack == null || ref.watch(profileQueueProvider) != ProfileQueue.empty) {
+  // The queue listener reads this receipt. Keep it independent of the
+  // queue so refreshing both in one frame cannot re-enter this provider.
+  if (ack == null) {
     return false;
   }
   final left = ack.add(const Duration(seconds: 5)).difference(DateTime.now());

@@ -68,6 +68,7 @@ class _ReportTrendSectionState extends ConsumerState<ReportTrendSection> {
         : ProfileQueue.empty;
     final synced =
         dimension == ReportDimension.weight &&
+        queue == ProfileQueue.empty &&
         ref.watch(recentProfileAckProvider);
     final conflict = queue == ProfileQueue.conflict;
     String goalLine(double kg) => jin

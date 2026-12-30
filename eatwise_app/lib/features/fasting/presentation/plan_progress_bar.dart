@@ -58,7 +58,8 @@ class PlanProgressBar extends ConsumerWidget {
     final radii = Theme.of(context).extension<AppRadii>()!;
 
     final queue = ref.watch(profileQueueProvider);
-    final synced = ref.watch(recentProfileAckProvider);
+    final synced =
+        queue == ProfileQueue.empty && ref.watch(recentProfileAckProvider);
     final conflict = queue == ProfileQueue.conflict;
     final blocked = conflict || queue == ProfileQueue.blocked;
     void openProfile() {

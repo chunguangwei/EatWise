@@ -15,6 +15,7 @@ import 'package:eatwise/features/fasting/domain/fasting_types.dart';
 import 'package:eatwise/features/fasting/domain/nutrition_types.dart';
 import 'package:eatwise/features/legal/data/privacy_consent_store.dart';
 import 'package:eatwise/features/onboarding/application/onboarding_controller.dart';
+import 'package:eatwise/features/onboarding/application/profile_sync.dart';
 import 'package:eatwise/features/onboarding/data/onboarding_store.dart';
 import 'package:eatwise/features/onboarding/domain/onboarding_profile.dart';
 import 'package:eatwise/features/settings/application/settings_providers.dart';
@@ -146,6 +147,29 @@ void main() {
   int patchCount() => adapter.requests
       .where((r) => r.path == '/users/me' && r.method == 'PATCH')
       .length;
+
+  testWidgets('上传确认与队列同帧刷新，档案页不会递归读取状态', (tester) async {
+    await prefs.setString('profile_dirty_u1', '{"weightKg":80}');
+    await pumpPage(tester, loggedIn: true);
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(BodyProfilePage)),
+      listen: false,
+    );
+    expect(container.read(profileQueueProvider), ProfileQueue.pending);
+    final watch = container.listen(
+      recentProfileAckProvider,
+      (_, _) {},
+      fireImmediately: true,
+    );
+    addTearDown(watch.close);
+    await prefs.remove('profile_dirty_u1');
+    container.read(profileAckProvider.notifier).state = DateTime.now();
+    container.read(profileRevisionProvider.notifier).state++;
+    await tester.pumpAndSettle();
+    expect(find.text('身体档案已同步'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 6));
+    expect(find.text('身体档案已同步'), findsNothing);
+  });
 
   testWidgets('保存直接核对新版本响应，不能用旧缓存搭配新版本号', (tester) async {
     for (final (version, target) in [(3, 75.375), (4, 75.625), (5, 75.875)]) {
