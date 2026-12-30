@@ -26,6 +26,9 @@ String formatWeightForUnit(double kg, WeightUnit unit) {
 /// 以克为最小显示单位，兼容 0.01 斤 = 5 克。计算差距也使用同一整数刻度。
 int weightGrams(double kg) => (kg * 1000).round();
 
+/// Round in kilograms before converting for display. Editors retain raw values.
+double displayJin(double kg) => weightGrams(kg) / 500;
+
 String weightText(double kg) {
   final grams = weightGrams(kg);
   final digits = grams % 100 == 0

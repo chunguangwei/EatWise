@@ -1587,7 +1587,10 @@ class _Translations$settings$bodyProfile$en extends Translations$settings$bodyPr
 	@override String get goalLabel => 'Goal weight';
 	@override String get dateLabel => 'Goal date';
 	@override String get discardDraft => 'Use the other device’s data and discard all unsaved edits here?';
-	@override String get saveDraft => 'Save my changes';
+	@override String get saveDraft => 'Overwrite';
+	@override String get overwriteWarning => 'Saving these changes will overwrite conflicting values on the other device.';
+	@override String get reviewShort => 'Review';
+	@override String get reviewFailed => 'Could not verify the latest plan. Try again later.';
 	@override String get useRemote => 'Use other device’s data';
 	@override String get keepEditing => 'Keep editing';
 	@override String get latestMetric => 'Latest measurement';
@@ -3678,7 +3681,10 @@ extension on TranslationsEn {
 			'settings.bodyProfile.goalLabel' => 'Goal weight',
 			'settings.bodyProfile.dateLabel' => 'Goal date',
 			'settings.bodyProfile.discardDraft' => 'Use the other device’s data and discard all unsaved edits here?',
-			'settings.bodyProfile.saveDraft' => 'Save my changes',
+			'settings.bodyProfile.saveDraft' => 'Overwrite',
+			'settings.bodyProfile.overwriteWarning' => 'Saving these changes will overwrite conflicting values on the other device.',
+			'settings.bodyProfile.reviewShort' => 'Review',
+			'settings.bodyProfile.reviewFailed' => 'Could not verify the latest plan. Try again later.',
 			'settings.bodyProfile.useRemote' => 'Use other device’s data',
 			'settings.bodyProfile.keepEditing' => 'Keep editing',
 			'settings.bodyProfile.latestMetric' => 'Latest measurement',
@@ -3773,11 +3779,11 @@ extension on TranslationsEn {
 			'settings.chain.userApi' => 'Custom API',
 			'settings.chain.statusEnabled' => 'Enabled',
 			'settings.chain.statusDisabled' => 'Disabled',
+			_ => null,
+		} ?? switch (path) {
 			'settings.chain.statusNotDownloaded' => 'Not downloaded',
 			'settings.chain.statusDownloading' => 'Downloading',
 			'settings.chain.statusPaused' => 'Paused',
-			_ => null,
-		} ?? switch (path) {
 			'settings.chain.statusError' => 'Download failed',
 			'settings.chain.statusUnknown' => 'Not ready',
 			'settings.chain.statusConfigured' => 'Configured',

@@ -168,11 +168,29 @@ class _ProfileEditorState extends ConsumerState<_ProfileEditor> {
     );
   }
 
-  Future<void> _refresh() async {
+  Future<bool> _refresh() async {
     if (ref.read(authUserIdProvider) != 'anonymous' &&
-        ref.read(userMeProvider).valueOrNull?.version != null) {
-      final _ = await ref.refresh(userMeProvider.future);
+        (ref.read(userMeProvider).valueOrNull == null ||
+            ref.read(userMeProvider).valueOrNull?.version != null)) {
+      final uid = ref.read(authUserIdProvider);
+      final fresh = await ref.refresh(userMeProvider.future);
+      return mounted && fresh?.id == uid && fresh?.version != null;
     }
+    return true;
+  }
+
+  Future<bool> _verifyPlan() async {
+    final ok = await _refresh();
+    if (mounted && !ok) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            Translations.of(context).settings.bodyProfile.reviewFailed,
+          ),
+        ),
+      );
+    }
+    return ok;
   }
 
   Future<void> _review({required bool saving}) async {
@@ -190,8 +208,15 @@ class _ProfileEditorState extends ConsumerState<_ProfileEditor> {
     final original = field?.text;
     FocusScope.of(context).unfocus();
     try {
+      // Save has already fetched the current version in _checkAndSave.
+      if (!saving && !await _verifyPlan()) return;
+      var changedAgain = false;
       while (true) {
-        if (!mounted) return;
+        if (!mounted ||
+            ModalRoute.of(context)?.isCurrent != true ||
+            generation != _generation) {
+          return;
+        }
         final remote = _latest();
         final local = _draft;
         final labels = Translations.of(context).settings.bodyProfile;
@@ -238,7 +263,8 @@ class _ProfileEditorState extends ConsumerState<_ProfileEditor> {
                   Text(describe(item.$2)),
                   const SizedBox(height: 12),
                 ],
-                if (!saving) Text(labels.discardDraft),
+                if (changedAgain) Text(labels.changedAgain),
+                Text(saving ? labels.overwriteWarning : labels.discardDraft),
               ],
             ),
             actions: [
@@ -290,9 +316,16 @@ class _ProfileEditorState extends ConsumerState<_ProfileEditor> {
           }
           return;
         }
-        await _refresh();
-        if (!mounted) return;
-        if (remote != _latest()) continue;
+        if (!await _verifyPlan() ||
+            !mounted ||
+            generation != _generation ||
+            ModalRoute.of(context)?.isCurrent != true) {
+          return;
+        }
+        if (remote != _latest()) {
+          changedAgain = true;
+          continue;
+        }
         if (saving) {
           await _save(context);
         } else {
@@ -414,7 +447,10 @@ class _ProfileEditorState extends ConsumerState<_ProfileEditor> {
     if (me.hasValue &&
         !_saving &&
         (_baseline == null ||
-            (!dirty && !_editorFocus.hasFocus && _changed(initial)))) {
+            (!_reviewing &&
+                !dirty &&
+                !_editorFocus.hasFocus &&
+                _changed(initial)))) {
       _load(initial);
     }
     final conflict =
@@ -535,7 +571,19 @@ class _ProfileEditorState extends ConsumerState<_ProfileEditor> {
                 child: IconButton(
                   key: const ValueKey('profile.conflict'),
                   tooltip: t.settings.bodyProfile.reloadPlan,
-                  icon: const Icon(Icons.sync_problem_rounded),
+                  icon: compact
+                      ? Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(Icons.sync_problem_rounded, size: 16),
+                            Text(
+                              t.settings.bodyProfile.reviewShort,
+                              style: Theme.of(context).textTheme.labelSmall,
+                              maxLines: 1,
+                            ),
+                          ],
+                        )
+                      : const Icon(Icons.sync_problem_rounded),
                   onPressed: () => _review(saving: false),
                 ),
               ),

@@ -3017,8 +3017,17 @@ class Translations$settings$bodyProfile$zh_CN {
 	/// zh-CN: '使用其他设备的数据并放弃本机未保存的修改？'
 	String get discardDraft => '使用其他设备的数据并放弃本机未保存的修改？';
 
-	/// zh-CN: '保存本机修改'
-	String get saveDraft => '保存本机修改';
+	/// zh-CN: '确认覆盖'
+	String get saveDraft => '确认覆盖';
+
+	/// zh-CN: '保存本机修改将覆盖其他设备的冲突数据。'
+	String get overwriteWarning => '保存本机修改将覆盖其他设备的冲突数据。';
+
+	/// zh-CN: '有更新'
+	String get reviewShort => '有更新';
+
+	/// zh-CN: '暂时无法核对最新计划，请稍后重试。'
+	String get reviewFailed => '暂时无法核对最新计划，请稍后重试。';
 
 	/// zh-CN: '使用其他设备的数据'
 	String get useRemote => '使用其他设备的数据';
@@ -6173,7 +6182,10 @@ extension on Translations {
 			'settings.bodyProfile.goalLabel' => '目标体重',
 			'settings.bodyProfile.dateLabel' => '目标日期',
 			'settings.bodyProfile.discardDraft' => '使用其他设备的数据并放弃本机未保存的修改？',
-			'settings.bodyProfile.saveDraft' => '保存本机修改',
+			'settings.bodyProfile.saveDraft' => '确认覆盖',
+			'settings.bodyProfile.overwriteWarning' => '保存本机修改将覆盖其他设备的冲突数据。',
+			'settings.bodyProfile.reviewShort' => '有更新',
+			'settings.bodyProfile.reviewFailed' => '暂时无法核对最新计划，请稍后重试。',
 			'settings.bodyProfile.useRemote' => '使用其他设备的数据',
 			'settings.bodyProfile.keepEditing' => '继续编辑',
 			'settings.bodyProfile.latestMetric' => '最新测量',
@@ -6268,11 +6280,11 @@ extension on Translations {
 			'settings.chain.userApi' => '自定义 API',
 			'settings.chain.statusEnabled' => '已启用',
 			'settings.chain.statusDisabled' => '未启用',
+			_ => null,
+		} ?? switch (path) {
 			'settings.chain.statusNotDownloaded' => '未下载',
 			'settings.chain.statusDownloading' => '下载中',
 			'settings.chain.statusPaused' => '已暂停',
-			_ => null,
-		} ?? switch (path) {
 			'settings.chain.statusError' => '下载失败',
 			'settings.chain.statusUnknown' => '未就绪',
 			'settings.chain.statusConfigured' => '已配置',

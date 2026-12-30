@@ -298,6 +298,18 @@ void main() {
       await unmount(tester);
     });
 
+    testWidgets('目标带亚克小数时展示值之差与剩余斤数一致', (tester) async {
+      await prefs.setString('profile.weightUnit', 'jin');
+      SharedPreferencesOnboardingStore(prefs).saveProfile(
+        const OnboardingProfile(weightKg: 80, targetWeightKg: 75.3867),
+      );
+      await WeightLogStore(prefs).save('2026-07-28', 77.875);
+      await pumpHome(tester);
+      expect(find.text('当前 155.75 斤 · 目标 150.774 斤'), findsOneWidget);
+      expect(find.textContaining('距目标还有 4.976 斤'), findsOneWidget);
+      await unmount(tester);
+    });
+
     testWidgets('斤偏好同步换算当前、目标与剩余，不改变达标判断', (tester) async {
       await prefs.setString('profile.weightUnit', 'jin');
       SharedPreferencesOnboardingStore(prefs).saveProfile(
