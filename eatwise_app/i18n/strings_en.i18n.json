@@ -1180,6 +1180,9 @@
       "saveDraft": "Overwrite",
       "overwriteWarning": "Saving these changes will overwrite conflicting values on the other device.",
       "reviewShort": "Review",
+      "retryReview": "Check failed. Retry",
+      "excessPrecision": "Too many decimal places",
+      "savingProfile": "Saving…",
       "reviewFailed": "Could not verify the latest plan. Your edits are still here. Reconnect and retry.",
       "useRemote": "Use other device’s data",
       "keepEditing": "Keep editing",
@@ -1334,8 +1337,8 @@
   "social": {
     "feed": {
       "title": "Community",
-      "emptyTitle": "Waiting for today's first check-in to show up.",
-      "emptySubtitle": "Post your first check-in and light the way for others.",
+      "emptyTitle": "No check-ins yet",
+      "emptySubtitle": "Share a meal or how your fast went. Add a photo if you like.",
       "emptyCta": "Check in",
       "errorTitle": "Couldn't load the feed. Please try again.",
       "pendingBadge": "Under review — visible only to you",

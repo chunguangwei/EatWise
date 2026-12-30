@@ -68,19 +68,19 @@ class _ReportsPageState extends ConsumerState<ReportsPage> {
                 const ReportTrendSection()
               else
                 const WeeklySummaryCard(),
-              const SizedBox(height: AppSpacing.s6),
+              const SizedBox(height: AppSpacing.s4),
               if (widget.weightFirst)
                 const WeeklySummaryCard()
               else
                 const ReportTrendSection(),
-              const SizedBox(height: AppSpacing.s6),
+              const SizedBox(height: AppSpacing.s4),
               const GrowthSummaryCard(),
-              const SizedBox(height: AppSpacing.s6),
+              const SizedBox(height: AppSpacing.s4),
               // 累计成果（全生命周期）紧随窗口摘要：先看「最近」再看「一共」。
               const FastingLifetimeCard(),
-              const SizedBox(height: AppSpacing.s6),
+              const SizedBox(height: AppSpacing.s4),
               const WeeklyReportCard(),
-              const SizedBox(height: AppSpacing.s6),
+              const SizedBox(height: AppSpacing.s4),
               const MonthlyReportCard(),
             ],
           ),

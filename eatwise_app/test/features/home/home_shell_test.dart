@@ -164,7 +164,7 @@ void main() {
     await tester.tap(find.text('社区'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
-    expect(find.text('这里在等今天第一口美食登场。'), findsOneWidget);
+    expect(find.text('还没有打卡'), findsOneWidget);
     final fab = find.byType(FloatingActionButton);
     expect(
       tester.getRect(fab).bottom,

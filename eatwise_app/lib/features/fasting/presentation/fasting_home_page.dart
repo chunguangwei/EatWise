@@ -598,10 +598,10 @@ class _TimerBody extends ConsumerWidget {
           alignment: Alignment.centerLeft,
           child: StreakBanner(currentStreak: streak.currentStreak),
         ),
-        const SizedBox(height: AppSpacing.s6),
+        const SizedBox(height: AppSpacing.s4),
         // 运动与步数两列卡（三指标已上移至仪表，此区只留运动/步数）。
         const TodayMetricGrid(),
-        const SizedBox(height: AppSpacing.s6),
+        const SizedBox(height: AppSpacing.s4),
         // 底部一行三色 mini signal-card（蛋白/碳水/热量，点按跳数据页）。
         MiniSignalCards(
           onTap: () {

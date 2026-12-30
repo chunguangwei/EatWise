@@ -1179,6 +1179,9 @@
       "saveDraft": "确认覆盖",
       "overwriteWarning": "保存本机修改将覆盖其他设备的冲突数据。",
       "reviewShort": "有更新",
+      "retryReview": "核对失败，点此重试",
+      "excessPrecision": "小数位数超限",
+      "savingProfile": "正在保存…",
       "reviewFailed": "无法核对最新计划，草稿已保留。请联网后重试。",
       "useRemote": "使用其他设备的数据",
       "keepEditing": "继续编辑",
@@ -1333,8 +1336,8 @@
   "social": {
     "feed": {
       "title": "社区",
-      "emptyTitle": "这里在等今天第一口美食登场。",
-      "emptySubtitle": "发布你的第一条打卡，给同样在坚持的人一点光。",
+      "emptyTitle": "还没有打卡",
+      "emptySubtitle": "分享今天的一餐或断食感受，也可以配一张照片。",
       "emptyCta": "发布打卡",
       "errorTitle": "打卡流加载失败，请稍后重试",
       "pendingBadge": "内容审核中，仅自己可见",
