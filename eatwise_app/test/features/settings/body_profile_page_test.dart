@@ -215,6 +215,80 @@ void main() {
     expect(patchCount(), 0);
   });
 
+  testWidgets('断网核对失败不遮挡保存，重复失败保留草稿，重连首屏显示最新值', (tester) async {
+    void remote(int version, double goal) => adapter.stub(
+      '/users/me',
+      StubResponse.json(
+        200,
+        StubResponse.envelope({
+          'user': {
+            'id': 'u1',
+            'version': version,
+            'weightKg': 80,
+            'targetWeightKg': goal,
+          },
+        }),
+      ),
+    );
+    remote(3, 75.375);
+    remote(4, 75.625);
+    for (var i = 0; i < 2; i++) {
+      adapter.stub('/users/me', StubResponse.json(503, {}));
+    }
+    remote(5, 72.25);
+    store.saveProfile(
+      const OnboardingProfile(weightKg: 80, targetWeightKg: 75.375),
+    );
+    await pumpPage(tester, loggedIn: true);
+    final field = find.byKey(const ValueKey('goal.targetWeight'));
+    await tester.enterText(field, '75.8');
+    await tester.pumpAndSettle();
+    const key = ValueKey('settings.bodyProfile.save');
+    await tapVisible(tester, key);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('75.625 kg'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('profile.accept')));
+    for (var i = 0; i < 2; i++) {
+      await tester.pumpAndSettle();
+      expect(find.byType(SnackBar), findsNothing);
+      final message = find.textContaining('无法核对最新计划');
+      expect(message, findsOneWidget);
+      expect(
+        tester.getRect(find.byKey(key)).bottom,
+        lessThanOrEqualTo(tester.getRect(message).top),
+      );
+      expect(tester.widget<TextField>(field).controller!.text, '75.8');
+      await tester.tap(find.byKey(key).hitTestable());
+    }
+    await tester.pumpAndSettle();
+    expect(find.textContaining('72.25 kg'), findsOneWidget);
+    expect(find.textContaining('75.625 kg'), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('profile.keep')));
+    await tester.pumpAndSettle();
+    expect(
+      tester.getRect(find.byKey(key)).bottom,
+      lessThanOrEqualTo(tester.getRect(find.byType(ListView).first).bottom),
+    );
+    expect(patchCount(), 0);
+  });
+
+  testWidgets('高精度历史值可查看，新增超限小数不能保存', (tester) async {
+    store.saveProfile(
+      const OnboardingProfile(weightKg: 80, targetWeightKg: 75.386912),
+    );
+    await pumpPage(tester, loggedIn: false);
+    final field = find.byKey(const ValueKey('goal.targetWeight'));
+    expect(tester.widget<TextField>(field).controller!.text, '75.386912');
+    expect(find.textContaining('斤最多输入'), findsNothing);
+    await tester.enterText(field, '75.386913');
+    await tester.pumpAndSettle();
+    expect(find.textContaining('斤最多输入'), findsOneWidget);
+    expect(tester.widget<TextField>(field).controller!.text, '75.386913');
+    await tester.enterText(field, '75.38691');
+    await tester.pumpAndSettle();
+    expect(find.textContaining('斤最多输入'), findsNothing);
+  });
+
   testWidgets('保存直接核对新版本响应，不能用旧缓存搭配新版本号', (tester) async {
     for (final (version, target) in [(3, 75.375), (4, 75.625), (5, 75.875)]) {
       adapter.stub(

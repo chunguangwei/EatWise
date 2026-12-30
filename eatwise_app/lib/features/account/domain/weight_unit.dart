@@ -60,6 +60,15 @@ double? parseWeightNumber(String input) {
   return value != null && value.isFinite && value <= 600 ? value : null;
 }
 
+/// Preserve an existing value or an exact unit conversion, even if older
+/// clients stored more decimals. Never truncate pasted input.
+bool excessWeightPrecision(String raw, WeightUnit unit, String? preserved) {
+  final text = raw.trim();
+  if (text == preserved) return false;
+  final match = RegExp(r'^[0-9]+[.,，．]([0-9]+)$').firstMatch(text);
+  return match != null && match[1]!.length > (unit == WeightUnit.jin ? 4 : 5);
+}
+
 bool incompleteWeight(String raw) =>
     RegExp(r'^[0-9]+[.,，．]$').hasMatch(raw.trim());
 

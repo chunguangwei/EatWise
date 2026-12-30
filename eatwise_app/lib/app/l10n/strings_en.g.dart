@@ -435,6 +435,7 @@ class _Translations$onboarding$profile$en extends Translations$onboarding$profil
 	@override String get weightHint => 'e.g. 60';
 	@override String get weightHintJin => 'e.g. 120';
 	@override String get weightIncomplete => 'Finish the decimal before switching units or saving';
+	@override String get weightPrecision => 'Use up to 4 decimal places for jin or 5 for kg.';
 	@override String get weightFormat => 'Enter a number with at most one decimal separator';
 	@override String get weightInvalid => 'Enter a weight between 20 and 300 kg';
 	@override String get weightInvalidJin => 'Enter a weight between 40 and 600 jin';
@@ -1590,7 +1591,7 @@ class _Translations$settings$bodyProfile$en extends Translations$settings$bodyPr
 	@override String get saveDraft => 'Overwrite';
 	@override String get overwriteWarning => 'Saving these changes will overwrite conflicting values on the other device.';
 	@override String get reviewShort => 'Review';
-	@override String get reviewFailed => 'Could not verify the latest plan. Try again later.';
+	@override String get reviewFailed => 'Could not verify the latest plan. Your edits are still here. Reconnect and retry.';
 	@override String get useRemote => 'Use other device’s data';
 	@override String get keepEditing => 'Keep editing';
 	@override String get latestMetric => 'Latest measurement';
@@ -2836,6 +2837,7 @@ extension on TranslationsEn {
 			'onboarding.profile.weightHint' => 'e.g. 60',
 			'onboarding.profile.weightHintJin' => 'e.g. 120',
 			'onboarding.profile.weightIncomplete' => 'Finish the decimal before switching units or saving',
+			'onboarding.profile.weightPrecision' => 'Use up to 4 decimal places for jin or 5 for kg.',
 			'onboarding.profile.weightFormat' => 'Enter a number with at most one decimal separator',
 			'onboarding.profile.weightInvalid' => 'Enter a weight between 20 and 300 kg',
 			'onboarding.profile.weightInvalidJin' => 'Enter a weight between 40 and 600 jin',
@@ -3264,9 +3266,9 @@ extension on TranslationsEn {
 			'fasting.home.attributionEating' => ({required Object date}) => 'Your next fast will count toward ${date}',
 			'fasting.home.extendedBadge' => ({required Object minutes}) => 'Extended +${minutes} min',
 			'fasting.home.extendLimit' => 'You can extend by up to 4 hours per fast',
-			'fasting.home.nextFast' => ({required Object time}) => 'Fast starts at ${time}',
 			_ => null,
 		} ?? switch (path) {
+			'fasting.home.nextFast' => ({required Object time}) => 'Fast starts at ${time}',
 			'fasting.home.eatingHint' => ({required Object time}) => 'You are in the eating window — fasting resumes automatically at ${time}',
 			'fasting.home.planTag' => ({required Object fast, required Object start, required Object end}) => '${fast}-hour fast · Eating window ${start}–${end}',
 			'fasting.home.pendingPlanEdit' => 'Edit',
@@ -3684,7 +3686,7 @@ extension on TranslationsEn {
 			'settings.bodyProfile.saveDraft' => 'Overwrite',
 			'settings.bodyProfile.overwriteWarning' => 'Saving these changes will overwrite conflicting values on the other device.',
 			'settings.bodyProfile.reviewShort' => 'Review',
-			'settings.bodyProfile.reviewFailed' => 'Could not verify the latest plan. Try again later.',
+			'settings.bodyProfile.reviewFailed' => 'Could not verify the latest plan. Your edits are still here. Reconnect and retry.',
 			'settings.bodyProfile.useRemote' => 'Use other device’s data',
 			'settings.bodyProfile.keepEditing' => 'Keep editing',
 			'settings.bodyProfile.latestMetric' => 'Latest measurement',
@@ -3778,9 +3780,9 @@ extension on TranslationsEn {
 			'settings.chain.onDevice' => 'On-device model',
 			'settings.chain.userApi' => 'Custom API',
 			'settings.chain.statusEnabled' => 'Enabled',
-			'settings.chain.statusDisabled' => 'Disabled',
 			_ => null,
 		} ?? switch (path) {
+			'settings.chain.statusDisabled' => 'Disabled',
 			'settings.chain.statusNotDownloaded' => 'Not downloaded',
 			'settings.chain.statusDownloading' => 'Downloading',
 			'settings.chain.statusPaused' => 'Paused',

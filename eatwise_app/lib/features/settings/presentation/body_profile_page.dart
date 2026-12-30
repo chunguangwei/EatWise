@@ -70,6 +70,7 @@ class _ProfileEditorState extends ConsumerState<_ProfileEditor> {
   void _load(OnboardingProfile initial) {
     _clearSuccess();
     _units = WeightFormUnits(ref.read(weightUnitProvider));
+    _needsVerification = false;
     _baseline = initial;
     _profile = initial;
     _targetWeightKg = initial.targetWeightKg;
@@ -107,6 +108,7 @@ class _ProfileEditorState extends ConsumerState<_ProfileEditor> {
   }
 
   bool _reviewing = false;
+  bool _needsVerification = false;
   bool _opened = false;
   bool _leaving = false;
   bool _discarding = false;
@@ -179,17 +181,24 @@ class _ProfileEditorState extends ConsumerState<_ProfileEditor> {
     return true;
   }
 
+  void _showReviewFailure() {
+    if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
+    FocusScope.of(context).unfocus();
+    setState(() {
+      _clearSuccess();
+      _needsVerification = true;
+      _feedback = Translations.of(context).settings.bodyProfile.reviewFailed;
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _scroll.hasClients && _feedback != null) {
+        _scroll.jumpTo(_scroll.position.maxScrollExtent);
+      }
+    });
+  }
+
   Future<bool> _verifyPlan() async {
     final ok = await _refresh();
-    if (mounted && !ok) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            Translations.of(context).settings.bodyProfile.reviewFailed,
-          ),
-        ),
-      );
-    }
+    if (!ok) _showReviewFailure();
     return ok;
   }
 
@@ -210,6 +219,19 @@ class _ProfileEditorState extends ConsumerState<_ProfileEditor> {
     try {
       // Save has already fetched the current version in _checkAndSave.
       if (!saving && !await _verifyPlan()) return;
+      if (mounted && _feedback != null) {
+        final atEnd = _scroll.hasClients && _scroll.position.extentAfter < 1;
+        setState(() => _feedback = null);
+        // Removing the footer can grow the conflict section. Keep Save visible
+        // when the user returns to the end of the form without a keyboard.
+        if (atEnd && !restore) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted && generation == _generation && _scroll.hasClients) {
+              _scroll.jumpTo(_scroll.position.maxScrollExtent);
+            }
+          });
+        }
+      }
       var changedAgain = false;
       while (true) {
         if (!mounted ||
@@ -570,15 +592,34 @@ class _ProfileEditorState extends ConsumerState<_ProfileEditor> {
                 maintainState: true,
                 child: IconButton(
                   key: const ValueKey('profile.conflict'),
+                  padding: compact
+                      ? const EdgeInsets.symmetric(horizontal: 4)
+                      : null,
+                  style: compact
+                      ? IconButton.styleFrom(
+                          minimumSize: const Size(56, 48),
+                          backgroundColor: Theme.of(
+                            context,
+                          ).colorScheme.secondaryContainer,
+                          foregroundColor: Theme.of(
+                            context,
+                          ).colorScheme.onSecondaryContainer,
+                        )
+                      : null,
                   tooltip: t.settings.bodyProfile.reloadPlan,
                   icon: compact
                       ? Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            const Icon(Icons.sync_problem_rounded, size: 16),
+                            const Icon(Icons.sync_problem_rounded, size: 19),
                             Text(
                               t.settings.bodyProfile.reviewShort,
-                              style: Theme.of(context).textTheme.labelSmall,
+                              style: Theme.of(context).textTheme.labelMedium
+                                  ?.copyWith(
+                                    color: Theme.of(
+                                      context,
+                                    ).colorScheme.onSecondaryContainer,
+                                  ),
                               maxLines: 1,
                             ),
                           ],
@@ -790,18 +831,30 @@ class _ProfileEditorState extends ConsumerState<_ProfileEditor> {
   Future<void> _checkAndSave() async {
     if (_saving || _reviewing) return;
     final uid = ref.read(authUserIdProvider);
-    if (uid != 'anonymous' &&
-        ref.read(userMeProvider).valueOrNull?.version != null) {
-      setState(() => _saving = true);
-      try {
-        final fresh = await ref.refresh(userMeProvider.future);
-        if (fresh != null && fresh.id != uid) return;
-      } finally {
-        if (mounted) setState(() => _saving = false);
-      }
-      if (!mounted || uid != ref.read(authUserIdProvider)) return;
+    // A failed provider refresh can clear the cached version. Keep the
+    // collision signal across the await, but never use stale values to review.
+    final knownConflict = _overwrites(_latest());
+    final generation = _generation;
+    setState(() => _saving = true);
+    late final bool verified;
+    try {
+      verified = await _refresh();
+    } finally {
+      if (mounted) setState(() => _saving = false);
     }
-    if (_overwrites(_latest())) {
+    if (!mounted ||
+        uid != ref.read(authUserIdProvider) ||
+        generation != _generation ||
+        ModalRoute.of(context)?.isCurrent != true) {
+      return;
+    }
+    final conflict = _overwrites(_latest());
+    if (!verified && (_needsVerification || knownConflict || conflict)) {
+      _showReviewFailure();
+      return;
+    }
+    _needsVerification = conflict;
+    if (conflict) {
       await _review(saving: true);
     } else {
       await _save(context);
