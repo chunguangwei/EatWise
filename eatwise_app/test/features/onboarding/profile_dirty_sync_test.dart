@@ -40,6 +40,42 @@ void main() {
     return (sync: sync, calls: calls);
   }
 
+  test('版本冲突不自动覆盖，放弃计划仍保留其他待同步字段', () async {
+    var attempts = 0;
+    final sync = RemoteProfileSyncService(
+      (patch) async {
+        attempts++;
+        throw const BusinessApiException(
+          httpStatus: 409,
+          code: 'CONFLICT',
+          message: 'conflict',
+        );
+      },
+      () => true,
+      prefs,
+      () => uid,
+    );
+    await expectLater(
+      sync.submit({
+        'expectedVersion': 5,
+        'targetWeightKg': 75.8,
+        'targetDate': null,
+        'birthYear': 1990,
+        'settingsPrefs': {'weightPlan': null},
+      }),
+      throwsA(isA<BusinessApiException>()),
+    );
+    await sync.flushDirty();
+    expect(attempts, 1);
+    expect(
+      RemoteProfileSyncService.pendingPlan(prefs, uid)?['expectedVersion'],
+      5,
+    );
+    RemoteProfileSyncService.discardPlan(prefs, uid);
+    expect(jsonDecode(prefs.getString(dirtyKey)!), {'birthYear': 1990});
+    expect(sync.hasSyncFailure, isFalse);
+  });
+
   test('离线撤回后仅同步引导状态，不能再发送排队的身体档案', () async {
     await prefs.setString(
       dirtyKey,

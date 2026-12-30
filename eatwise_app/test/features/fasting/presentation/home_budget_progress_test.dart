@@ -256,6 +256,18 @@ void main() {
       });
     }
 
+    testWidgets('斤偏好同步换算当前、目标与剩余，不改变达标判断', (tester) async {
+      await prefs.setString('profile.weightUnit', 'jin');
+      SharedPreferencesOnboardingStore(prefs).saveProfile(
+        const OnboardingProfile(weightKg: 70, targetWeightKg: 76.55),
+      );
+      await WeightLogStore(prefs).save('2026-07-28', 76.5);
+      await pumpHome(tester);
+      expect(find.text('当前 153.0 斤 · 目标 153.1 斤'), findsOneWidget);
+      expect(find.textContaining('距目标还有 0.1 斤'), findsOneWidget);
+      await unmount(tester);
+    });
+
     testWidgets('显示小数增重目标与差值，未达到时不提示达标', (tester) async {
       SharedPreferencesOnboardingStore(prefs).saveProfile(
         const OnboardingProfile(weightKg: 70, targetWeightKg: 76.55),

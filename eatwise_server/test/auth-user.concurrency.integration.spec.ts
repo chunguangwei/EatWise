@@ -90,6 +90,23 @@ describePg('Auth/User 并发（真实 PostgreSQL，双连接）', () => {
     expect(await prismaA.user.count({ where: { username: name } })).toBe(1);
   }, 30_000);
 
+  it('跨实例同一版本提交体重计划只允许一个写入', async () => {
+    const user = await storeA.createUser({ username: username() });
+    createdUserIds.add(user.id);
+    const expectedVersion = user.version;
+    const results = await Promise.allSettled([
+      new UserService(storeA).patchMe(user.id, { expectedVersion, targetWeightKg: 75.875 }),
+      new UserService(storeB).patchMe(user.id, { expectedVersion, targetWeightKg: 75.8 }),
+    ]);
+    expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+    expect(results.find((r) => r.status === 'rejected')).toMatchObject({
+      reason: { code: 'CONFLICT' },
+    });
+    const stored = await storeB.findUserById(user.id);
+    expect(stored?.version).toBe(expectedVersion + 1);
+    expect([75.875, 75.8]).toContain(stored?.targetWeightKg);
+  }, 30_000);
+
   it('跨实例并发 settingsPrefs PATCH 各改不同键，最终两键都在', async () => {
     const user = await storeA.createUser({
       username: username(),

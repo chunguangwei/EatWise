@@ -2966,6 +2966,30 @@ class Translations$settings$bodyProfile$zh_CN {
 	/// zh-CN: '已保存在本机，待同步'
 	String get pendingSave => '已保存在本机，待同步';
 
+	/// zh-CN: '放弃未保存的修改？'
+	String get leaveTitle => '放弃未保存的修改？';
+
+	/// zh-CN: '离开后，本次编辑的内容将丢失。'
+	String get leaveBody => '离开后，本次编辑的内容将丢失。';
+
+	/// zh-CN: '放弃修改'
+	String get discardEdits => '放弃修改';
+
+	/// zh-CN: '未完成'
+	String get unfinished => '未完成';
+
+	/// zh-CN: '其他设备刚刚修改了档案，请核对后再保存。'
+	String get changedAgain => '其他设备刚刚修改了档案，请核对后再保存。';
+
+	/// zh-CN: '当前 ${current} 斤 · 目标 ${target} 斤'
+	String comparisonJin({required Object current, required Object target}) => '当前 ${current} 斤 · 目标 ${target} 斤';
+
+	/// zh-CN: '距目标还有 ${value} 斤'
+	String goalJin({required Object value}) => '距目标还有 ${value} 斤';
+
+	/// zh-CN: '目标 ${value} 斤'
+	String lineJin({required Object value}) => '目标 ${value} 斤';
+
 	/// zh-CN: '体重计划有更新'
 	String get planChanged => '体重计划有更新';
 
@@ -6126,6 +6150,14 @@ extension on Translations {
 			'settings.bodyProfile.localSave' => '已保存在本机',
 			'settings.bodyProfile.syncedSave' => '身体档案已同步',
 			'settings.bodyProfile.pendingSave' => '已保存在本机，待同步',
+			'settings.bodyProfile.leaveTitle' => '放弃未保存的修改？',
+			'settings.bodyProfile.leaveBody' => '离开后，本次编辑的内容将丢失。',
+			'settings.bodyProfile.discardEdits' => '放弃修改',
+			'settings.bodyProfile.unfinished' => '未完成',
+			'settings.bodyProfile.changedAgain' => '其他设备刚刚修改了档案，请核对后再保存。',
+			'settings.bodyProfile.comparisonJin' => ({required Object current, required Object target}) => '当前 ${current} 斤 · 目标 ${target} 斤',
+			'settings.bodyProfile.goalJin' => ({required Object value}) => '距目标还有 ${value} 斤',
+			'settings.bodyProfile.lineJin' => ({required Object value}) => '目标 ${value} 斤',
 			'settings.bodyProfile.planChanged' => '体重计划有更新',
 			'settings.bodyProfile.draftLabel' => '本机草稿',
 			'settings.bodyProfile.remoteLabel' => '其他设备',
@@ -6233,6 +6265,8 @@ extension on Translations {
 			'settings.chain.statusPaused' => '已暂停',
 			'settings.chain.statusError' => '下载失败',
 			'settings.chain.statusUnknown' => '未就绪',
+			_ => null,
+		} ?? switch (path) {
 			'settings.chain.statusConfigured' => '已配置',
 			'settings.chain.statusNotConfigured' => '未配置',
 			'settings.chain.current' => '当前生效',
@@ -6241,8 +6275,6 @@ extension on Translations {
 			'legal.consent.summary' => '我们会按照《隐私政策》收集和使用你的信息，用于提供断食计时、饮食记录与营养反馈等核心功能；数据存储于美国并加密传输。请阅读并确认以下授权：',
 			'legal.consent.agreeMain' => '我已阅读并同意《用户协议》与《隐私政策》',
 			'legal.consent.healthTitle' => '健康数据单独同意（可选）',
-			_ => null,
-		} ?? switch (path) {
 			'legal.consent.healthBody' => '你的身高、体重、年龄、性别及饮食、断食记录属于敏感个人信息。单独同意后，我们将其用于计算个性化营养目标与反馈，存储于美国。你可以拒绝（营养目标将使用默认值），拒绝不影响基础记录功能。 授权仅限当前账号，访客授权不延续到登录后。开启后会同步该账号待上传的历史记录。',
 			'legal.consent.disclaimerSummary' => '免责提示：本应用内容仅为健康生活方式的一般性参考，不构成医疗建议、诊断或治疗。',
 			'legal.consent.specialGroupsEntry' => '查看不适宜断食人群提示',

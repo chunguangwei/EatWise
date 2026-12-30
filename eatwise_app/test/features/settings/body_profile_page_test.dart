@@ -336,6 +336,34 @@ void main() {
     expect(value(), '87');
   });
 
+  testWidgets('半截小数返回或收到更新时可继续编辑', (tester) async {
+    store.saveProfile(
+      const OnboardingProfile(weightKg: 80, targetWeightKg: 75.375),
+    );
+    await pumpPage(tester, loggedIn: false);
+    final field = find.byKey(const ValueKey('goal.targetWeight'));
+    await tester.enterText(field, '75.');
+    await tester.pumpAndSettle();
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('放弃未保存的修改？'), findsOneWidget);
+    await tester.tap(find.text('继续编辑'));
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(field).controller!.text, '75.');
+    store.saveProfile(
+      const OnboardingProfile(weightKg: 80, targetWeightKg: 75.625),
+    );
+    ProviderScope.containerOf(
+      tester.element(find.byType(BodyProfilePage)),
+      listen: false,
+    ).read(profileRevisionProvider.notifier).state++;
+    await tester.pumpAndSettle();
+    await tapVisible(tester, const ValueKey('profile.reload'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('75. kg · 未完成'), findsOneWidget);
+    expect(find.textContaining('75.625 kg'), findsOneWidget);
+  });
+
   testWidgets('登录后拒绝健康授权阻止填写，主动授权后才可编辑', (tester) async {
     await pumpPage(tester, loggedIn: true, allowed: false);
     expect(find.byKey(const ValueKey('profile.weightKg')), findsNothing);

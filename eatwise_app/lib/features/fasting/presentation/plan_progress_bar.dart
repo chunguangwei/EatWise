@@ -6,6 +6,7 @@ import 'package:eatwise/core/theme/app_spacing.dart';
 import 'package:eatwise/core/theme/app_text_styles.dart';
 import 'package:eatwise/core/time/day_change.dart';
 import 'package:eatwise/core/widgets/glass.dart';
+import 'package:eatwise/features/account/application/weight_unit_controller.dart';
 import 'package:eatwise/features/account/domain/weight_unit.dart';
 import 'package:eatwise/features/fasting/presentation/fasting_timer_controller.dart'
     show fastingClockProvider;
@@ -87,12 +88,21 @@ class PlanProgressBar extends ConsumerWidget {
         ? null
         : (lostKg / goalKg).clamp(0.0, 1.0);
     final measured = ref.watch(_bounds)?.last;
-    final summary = t.fasting.home.weightComparison(
-      current: weightText(currentKg),
-      target: weightText(targetKg),
-    );
+    final jin = ref.watch(weightUnitProvider) == WeightUnit.jin;
+    final labels = t.settings.bodyProfile;
+    final summary = jin
+        ? labels.comparisonJin(
+            current: weightText(kgToJin(currentKg)),
+            target: weightText(kgToJin(targetKg)),
+          )
+        : t.fasting.home.weightComparison(
+            current: weightText(currentKg),
+            target: weightText(targetKg),
+          );
     final detail = remaining == 0
         ? t.reports.trend.goalReached
+        : jin
+        ? labels.goalJin(value: weightText(kgToJin(remaining)))
         : t.reports.trend.toGoal(kg: weightText(remaining));
     final text = t.fasting.home.weightWeek(week: week, detail: detail);
     final reached = remaining == 0;
