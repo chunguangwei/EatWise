@@ -7,6 +7,7 @@ import 'package:eatwise/core/theme/app_text_styles.dart';
 import 'package:eatwise/core/widgets/chart_labels.dart';
 import 'package:eatwise/core/widgets/glass.dart';
 import 'package:eatwise/core/widgets/quiet_tabs.dart';
+import 'package:eatwise/features/account/application/weight_unit_controller.dart';
 import 'package:eatwise/features/account/domain/weight_unit.dart';
 import 'package:eatwise/features/reports/application/report_aggregation.dart'
     show TrendBucket, TrendPoint;
@@ -56,6 +57,14 @@ class _ReportTrendSectionState extends ConsumerState<ReportTrendSection> {
     final dimension = ref.watch(reportDimensionProvider);
     final range = ref.watch(reportRangeProvider);
     final points = ref.watch(trendPointsProvider);
+    final jin =
+        dimension == ReportDimension.weight &&
+        ref.watch(weightUnitProvider) == WeightUnit.jin;
+    final strings = Translations.of(context);
+    final body = strings.settings.bodyProfile;
+    String goalLine(double kg) => jin
+        ? body.lineJin(value: weightText(kgToJin(kg)))
+        : trend.targetLine(kg: weightText(kg));
     final hasAny = points.any((p) => p.value != null);
 
     // 断食·坚持度视图：短窗口三态格，长窗口达标率折线。
@@ -92,14 +101,17 @@ class _ReportTrendSectionState extends ConsumerState<ReportTrendSection> {
     final drawPoints = isFastingConsistency && range.isLongRange
         ? ref.watch(fastingQualifiedRatePointsProvider)
         : points;
-    final values = drawPoints.map((p) => p.value).toList(growable: false);
+    final values = drawPoints
+        .map((p) => jin && p.value != null ? kgToJin(p.value!) : p.value)
+        .toList(growable: false);
     final labels = _labelsFor(drawPoints, range, locale);
 
     final isRate = isFastingConsistency && range.isLongRange;
     final unit = isRate
         ? '%'
         : switch (dimension) {
-            ReportDimension.weight => trend.unit.kg,
+            ReportDimension.weight =>
+              jin ? strings.onboarding.profile.weightUnitJin : trend.unit.kg,
             ReportDimension.kcal => trend.unit.kcal,
             ReportDimension.fasting => trend.unit.hour,
           };
@@ -202,7 +214,9 @@ class _ReportTrendSectionState extends ConsumerState<ReportTrendSection> {
                     child: Text(
                       dimension == ReportDimension.weight &&
                               latestWeight != null
-                          ? weightText(latestWeight)
+                          ? weightText(
+                              jin ? kgToJin(latestWeight) : latestWeight,
+                            )
                           : latestDrawValue.toStringAsFixed(
                               latestDrawValue == latestDrawValue.roundToDouble()
                                   ? 0
@@ -248,7 +262,7 @@ class _ReportTrendSectionState extends ConsumerState<ReportTrendSection> {
               Padding(
                 padding: const EdgeInsets.only(top: AppSpacing.s2),
                 child: Text(
-                  trend.targetLine(kg: weightText(targetKg)),
+                  goalLine(targetKg),
                   style: textStyles.textSm.copyWith(color: colors.textPrimary),
                 ),
               ),
@@ -274,11 +288,11 @@ class _ReportTrendSectionState extends ConsumerState<ReportTrendSection> {
                       // 体重保留 min-max 量程（零基线会压平 60~80kg 曲线）；
                       // 热量/断食时长/达标率零基线，杜绝「14h 贴图底被当 0」。
                       zeroBaseline: dimension != ReportDimension.weight,
-                      targetValue: targetKg,
+                      targetValue: jin && targetKg != null
+                          ? kgToJin(targetKg)
+                          : targetKg,
                       targetColor: colors.brandAccent,
-                      targetLabel: targetKg == null
-                          ? null
-                          : trend.targetLine(kg: weightText(targetKg)),
+                      targetLabel: targetKg == null ? null : goalLine(targetKg),
                     ),
                   ),
                   // 解锁钩子遮罩（半透明，曲线隐约可见但数值不可读）。
@@ -332,7 +346,11 @@ class _ReportTrendSectionState extends ConsumerState<ReportTrendSection> {
                 padding: const EdgeInsets.only(top: AppSpacing.s2),
                 child: Text(
                   remaining > 0
-                      ? trend.toGoal(kg: weightText(remaining))
+                      ? jin
+                            ? body.goalJin(
+                                value: weightText(kgToJin(remaining)),
+                              )
+                            : trend.toGoal(kg: weightText(remaining))
                       : trend.goalReached,
                   style: textStyles.textSm.copyWith(
                     color: colors.textSecondary,

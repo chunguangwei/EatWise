@@ -44,10 +44,13 @@ export class UserService {
     return { user: this.userView(user), nutritionTargets: computeTargets(user) };
   }
 
-  /** U2 修改资料：字段级 LWW（服务端 updatedAt 仲裁，无 409），触发营养目标重算（D-04） */
+  /** U2 修改资料：可选版本前置条件，旧客户端保留字段级 LWW，触发营养目标重算（D-04） */
   async patchMe(userId: string, body: PatchUserDto) {
     return this.driver.runInTransaction([`user:${userId}`], async (tx) => {
       const existing = await this.mustGet(userId, tx);
+      if (body.expectedVersion != null && existing.version !== body.expectedVersion) {
+        throw err.conflict({ reason: 'PROFILE_CHANGED', version: existing.version });
+      }
       const patch: Record<string, unknown> = {};
       for (const key of PATCHABLE) {
         if (body[key] !== undefined) patch[key] = body[key];

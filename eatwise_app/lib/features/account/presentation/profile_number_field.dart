@@ -69,7 +69,12 @@ class _ProfileNumberFieldState extends State<ProfileNumberField>
           ModalRoute.of(context)?.isCurrent == false) {
         return;
       }
-      Scrollable.ensureVisible(context, alignment: .45);
+      Scrollable.ensureVisible(
+        context,
+        alignment: MediaQuery.orientationOf(context) == Orientation.landscape
+            ? .94
+            : .45,
+      );
     });
   }
 
@@ -89,6 +94,7 @@ class _ProfileNumberFieldState extends State<ProfileNumberField>
       key: widget.inputKey,
       controller: widget.controller,
       focusNode: _focus,
+      scrollPadding: const EdgeInsets.fromLTRB(16, 60, 16, 8),
       keyboardType: widget.keyboardType,
       inputFormatters: widget.inputFormatters,
       onChanged: widget.onChanged,

@@ -53,6 +53,11 @@ class IsTargetDateConstraint implements ValidatorConstraintInterface {
 /** U2 修改资料（字段级 LWW）：全部可选；数值字段范围校验，timezone 校验 IANA 合法性 */
 export class PatchUserDto {
   @IsOptional()
+  @IsInt()
+  @Min(0)
+  expectedVersion?: number;
+
+  @IsOptional()
   @IsString()
   @MaxLength(50)
   nickname?: string;

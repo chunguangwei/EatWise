@@ -147,6 +147,41 @@ void main() {
       .where((r) => r.path == '/users/me' && r.method == 'PATCH')
       .length;
 
+  testWidgets('保存直接核对新版本响应，不能用旧缓存搭配新版本号', (tester) async {
+    for (final (version, target) in [(3, 75.375), (4, 75.625), (5, 75.875)]) {
+      adapter.stub(
+        '/users/me',
+        StubResponse.json(
+          200,
+          StubResponse.envelope({
+            'user': {
+              'id': 'u1',
+              'version': version,
+              'weightKg': 80,
+              'targetWeightKg': target,
+            },
+          }),
+        ),
+      );
+    }
+    store.saveProfile(
+      const OnboardingProfile(weightKg: 80, targetWeightKg: 75.375),
+    );
+    await pumpPage(tester, loggedIn: true);
+    await tester.enterText(
+      find.byKey(const ValueKey('goal.targetWeight')),
+      '75.8',
+    );
+    await tester.pumpAndSettle();
+    await tapVisible(tester, const ValueKey('settings.bodyProfile.save'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('75.625 kg'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('profile.accept')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('75.875 kg'), findsOneWidget);
+    expect(patchCount(), 0);
+  });
+
   testWidgets('清空档案体重必须提交显式空值', (tester) async {
     adapter.stub(
       '/users/me',
@@ -336,6 +371,34 @@ void main() {
     expect(value(), '87');
   });
 
+  testWidgets('半截小数返回或收到更新时可继续编辑', (tester) async {
+    store.saveProfile(
+      const OnboardingProfile(weightKg: 80, targetWeightKg: 75.375),
+    );
+    await pumpPage(tester, loggedIn: false);
+    final field = find.byKey(const ValueKey('goal.targetWeight'));
+    await tester.enterText(field, '75.');
+    await tester.pumpAndSettle();
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('放弃未保存的修改？'), findsOneWidget);
+    await tester.tap(find.text('继续编辑'));
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(field).controller!.text, '75.');
+    store.saveProfile(
+      const OnboardingProfile(weightKg: 80, targetWeightKg: 75.625),
+    );
+    ProviderScope.containerOf(
+      tester.element(find.byType(BodyProfilePage)),
+      listen: false,
+    ).read(profileRevisionProvider.notifier).state++;
+    await tester.pumpAndSettle();
+    await tapVisible(tester, const ValueKey('profile.reload'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('75. kg · 未完成'), findsOneWidget);
+    expect(find.textContaining('75.625 kg'), findsOneWidget);
+  });
+
   testWidgets('登录后拒绝健康授权阻止填写，主动授权后才可编辑', (tester) async {
     await pumpPage(tester, loggedIn: true, allowed: false);
     expect(find.byKey(const ValueKey('profile.weightKg')), findsNothing);
@@ -368,6 +431,10 @@ void main() {
     expect(state.widget.focusNode.hasFocus, isTrue);
     expect(tester.getRect(editable).bottom, lessThanOrEqualTo(150));
     expect(editable.hitTestable(), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('profile.compactUnit')).hitTestable(),
+      findsOneWidget,
+    );
     await tester.tap(find.byKey(const ValueKey('profile.hideKeyboard')));
     await tester.pumpAndSettle();
     expect(state.widget.focusNode.hasFocus, isFalse);

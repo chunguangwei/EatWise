@@ -701,6 +701,7 @@ void main() {
 
     /// 假下载器：dio 走 FakeHttpAdapter（stub apkUrl），openApk 记录调起；
     /// sleep/保亮注入假实现（失败路径的退避重试不耗真实时间）。
+    Completer<void>? finished;
     UpdateDownloader fakeDownloader({
       required FakeHttpAdapter adapter,
       required Directory tempDir,
@@ -712,7 +713,9 @@ void main() {
         openApk: open,
         tempDir: () async => tempDir,
         acquireWakelock: () async {},
-        releaseWakelock: () async {},
+        releaseWakelock: () async {
+          finished?.complete();
+        },
         sleep: (_) async {},
         readDownloadedVersion: () async => null,
         writeDownloadedVersion: (v) async {},
@@ -731,8 +734,11 @@ void main() {
     /// 放 runAsync（真实事件循环）内——fake 时钟区内注册的 IO 回调不会触发。
     Future<void> tapAndWaitDownload(WidgetTester tester, String label) async {
       await tester.runAsync(() async {
+        finished = Completer<void>();
         await tester.tap(find.text(label));
-        await Future<void>.delayed(const Duration(milliseconds: 300));
+        await finished!.future.timeout(const Duration(seconds: 15));
+        finished = null;
+        await Future<void>.delayed(Duration.zero);
       });
       await tester.pumpAndSettle(); // 收尾：结果帧 + 关窗动画
     }

@@ -39,6 +39,18 @@ describe('User profile patch validation (e2e)', () => {
   const patch = (body: Record<string, unknown>) =>
     request(server).patch('/v1/users/me').set('Authorization', `Bearer ${token}`).send(body);
 
+  it('同一版本并发修改仅提交一次，旧版本清空被拒绝', async () => {
+    const first = await patch({ targetWeightKg: 75.625 }).expect(200);
+    const expectedVersion = first.body.data.user.version;
+    const results = await Promise.all(
+      [75.875, 75.8].map((targetWeightKg) => patch({ expectedVersion, targetWeightKg })),
+    );
+    expect(results.map((r) => r.status).sort()).toEqual([200, 409]);
+    await patch({ expectedVersion, targetWeightKg: null }).expect(409);
+    await patch({ expectedVersion: -1 }).expect(400);
+    await patch({ targetWeightKg: null }).expect(200);
+  });
+
   it('合法资料 → 200 落库（timezone/birthYear/heightCm/weightKg）', async () => {
     const res = await patch({
       nickname: '小林',

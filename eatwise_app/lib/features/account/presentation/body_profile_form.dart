@@ -288,20 +288,27 @@ class _BodyProfileFormState extends ConsumerState<BodyProfileForm> {
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
           errorText: _weightError(t),
           onChanged: _onFieldChanged,
-          labelTrailing: SegmentedButton<WeightUnit>(
-            key: const ValueKey<String>('profile.weightUnit'),
-            segments: <ButtonSegment<WeightUnit>>[
-              ButtonSegment<WeightUnit>(
-                value: WeightUnit.kg,
-                label: Text(t.onboarding.profile.weightUnitKg),
-              ),
-              ButtonSegment<WeightUnit>(
-                value: WeightUnit.jin,
-                label: Text(t.onboarding.profile.weightUnitJin),
-              ),
-            ],
-            selected: <WeightUnit>{_unit},
-            onSelectionChanged: (selection) => _onUnitChanged(selection.first),
+          labelTrailing: Offstage(
+            offstage:
+                widget.units != null &&
+                MediaQuery.orientationOf(context) == Orientation.landscape &&
+                View.of(context).viewInsets.bottom > 0,
+            child: SegmentedButton<WeightUnit>(
+              key: const ValueKey<String>('profile.weightUnit'),
+              segments: <ButtonSegment<WeightUnit>>[
+                ButtonSegment<WeightUnit>(
+                  value: WeightUnit.kg,
+                  label: Text(t.onboarding.profile.weightUnitKg),
+                ),
+                ButtonSegment<WeightUnit>(
+                  value: WeightUnit.jin,
+                  label: Text(t.onboarding.profile.weightUnitJin),
+                ),
+              ],
+              selected: <WeightUnit>{_unit},
+              onSelectionChanged: (selection) =>
+                  _onUnitChanged(selection.first),
+            ),
           ),
         ),
         const SizedBox(height: AppSpacing.s4),

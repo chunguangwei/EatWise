@@ -250,6 +250,45 @@ final class RemoteProfileSyncService implements ProfileSyncService {
   bool _flushRequested = false;
   Future<void>? _activeFlush;
 
+  static Map<String, Object?>? pendingPlan(
+    SharedPreferences prefs,
+    String uid,
+  ) {
+    final raw = prefs.getString('profile_dirty_$uid');
+    if (raw == null) return null;
+    try {
+      final patch = Map<String, Object?>.from(jsonDecode(raw) as Map);
+      if (patch['expectedVersion'] is int) return patch;
+    } on Object {
+      return null;
+    }
+    return null;
+  }
+
+  static void discardPlan(SharedPreferences prefs, String uid) {
+    final patch = pendingPlan(prefs, uid);
+    if (patch == null) return;
+    for (final key in [
+      'expectedVersion',
+      'weightKg',
+      'targetWeightKg',
+      'targetDate',
+    ]) {
+      patch.remove(key);
+    }
+    final settings = patch['settingsPrefs'];
+    if (settings is Map) {
+      settings.remove('weightPlan');
+      if (settings.isEmpty) patch.remove('settingsPrefs');
+    }
+    if (patch.isEmpty) {
+      unawaited(prefs.remove('profile_dirty_$uid'));
+    } else {
+      unawaited(prefs.setString('profile_dirty_$uid', jsonEncode(patch)));
+    }
+    unawaited(prefs.remove('profile_failed_$uid'));
+  }
+
   static bool pendingTargetClear(SharedPreferences prefs, String uid) =>
       _pendingClear(prefs, uid, 'targetWeightKg');
   static bool pendingWeightClear(SharedPreferences prefs, String uid) =>
@@ -416,11 +455,12 @@ final class RemoteProfileSyncService implements ProfileSyncService {
       } on Object catch (e) {
         final error = toApiException(e);
         _lastFailure = error;
-        if (error is BusinessApiException && error.httpStatus == 400) {
+        if (error is BusinessApiException &&
+            (error.httpStatus == 400 || error.httpStatus == 409)) {
           if (_prefs.getString(key) == raw) {
             await _prefs.setString(failedKey, raw);
           }
-          debugPrint('ProfileSyncService: 档案上行 400，payload 已保留并进入退避 $error');
+          debugPrint('ProfileSyncService: 档案上行被拒绝，payload 已保留并进入退避 $error');
         } else {
           debugPrint('ProfileSyncService: 档案上行失败（保留脏标记，下轮重试） $error');
         }

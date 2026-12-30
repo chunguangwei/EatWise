@@ -70,6 +70,7 @@ final class BodyProfileService {
   Future<NutritionGoalSnapshot> save(
     OnboardingProfile profile, {
     OnboardingProfile? baseline,
+    int? expectedVersion,
   }) async {
     if (!_ref.read(healthAllowedProvider)) throw StateError('Consent required');
     final uid = _ref.read(authUserIdProvider);
@@ -123,6 +124,19 @@ final class BodyProfileService {
                 .containsKey('profile_dirty_$uid'))) {
       final sync = _ref.read(profileSyncServiceProvider);
       if (sync is RemoteProfileSyncService) {
+        if ((known || expectedVersion != null) &&
+            (!keepStart ||
+                !keepTarget ||
+                !keepDate ||
+                RemoteProfileSyncService.pendingPlan(
+                      _ref.read(sharedPreferencesProvider),
+                      uid,
+                    ) !=
+                    null)) {
+          patch['expectedVersion'] =
+              expectedVersion ??
+              (store as SharedPreferencesOnboardingStore).planVersion;
+        }
         await sync.submit(patch);
       } else {
         sync.markDirtyAndTryFlush(patch);

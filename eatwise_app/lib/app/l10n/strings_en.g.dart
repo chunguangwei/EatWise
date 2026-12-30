@@ -1570,6 +1570,14 @@ class _Translations$settings$bodyProfile$en extends Translations$settings$bodyPr
 	@override String get localSave => 'Saved on this device';
 	@override String get syncedSave => 'Profile synced';
 	@override String get pendingSave => 'Saved locally, pending sync';
+	@override String get leaveTitle => 'Discard unsaved edits?';
+	@override String get leaveBody => 'Leaving will discard your changes.';
+	@override String get discardEdits => 'Discard edits';
+	@override String get unfinished => 'Incomplete';
+	@override String get changedAgain => 'Profile changed on another device. Review before saving again.';
+	@override String comparisonJin({required Object current, required Object target}) => 'Current ${current} jin · Target ${target} jin';
+	@override String goalJin({required Object value}) => '${value} jin to goal';
+	@override String lineJin({required Object value}) => 'Goal ${value} jin';
 	@override String get planChanged => 'Weight plan updated';
 	@override String get draftLabel => 'Local draft';
 	@override String get remoteLabel => 'Other device';
@@ -3651,6 +3659,14 @@ extension on TranslationsEn {
 			'settings.bodyProfile.localSave' => 'Saved on this device',
 			'settings.bodyProfile.syncedSave' => 'Profile synced',
 			'settings.bodyProfile.pendingSave' => 'Saved locally, pending sync',
+			'settings.bodyProfile.leaveTitle' => 'Discard unsaved edits?',
+			'settings.bodyProfile.leaveBody' => 'Leaving will discard your changes.',
+			'settings.bodyProfile.discardEdits' => 'Discard edits',
+			'settings.bodyProfile.unfinished' => 'Incomplete',
+			'settings.bodyProfile.changedAgain' => 'Profile changed on another device. Review before saving again.',
+			'settings.bodyProfile.comparisonJin' => ({required Object current, required Object target}) => 'Current ${current} jin · Target ${target} jin',
+			'settings.bodyProfile.goalJin' => ({required Object value}) => '${value} jin to goal',
+			'settings.bodyProfile.lineJin' => ({required Object value}) => 'Goal ${value} jin',
 			'settings.bodyProfile.planChanged' => 'Weight plan updated',
 			'settings.bodyProfile.draftLabel' => 'Local draft',
 			'settings.bodyProfile.remoteLabel' => 'Other device',
@@ -3758,6 +3774,8 @@ extension on TranslationsEn {
 			'settings.chain.statusPaused' => 'Paused',
 			'settings.chain.statusError' => 'Download failed',
 			'settings.chain.statusUnknown' => 'Not ready',
+			_ => null,
+		} ?? switch (path) {
 			'settings.chain.statusConfigured' => 'Configured',
 			'settings.chain.statusNotConfigured' => 'Not configured',
 			'settings.chain.current' => 'Active',
@@ -3766,8 +3784,6 @@ extension on TranslationsEn {
 			'legal.consent.summary' => 'We collect and use your information per the Privacy Policy to provide fasting timers, diet logging and nutrition feedback. Data is stored in the United States with encrypted transmission. Please review and confirm the following consents:',
 			'legal.consent.agreeMain' => 'I have read and agree to the Terms of Service and Privacy Policy',
 			'legal.consent.healthTitle' => 'Separate consent for health data (optional)',
-			_ => null,
-		} ?? switch (path) {
 			'legal.consent.healthBody' => 'Your height, weight, age, gender, diet and fasting records are sensitive personal information. With your separate consent we use them to compute personalized nutrition goals and feedback, stored in the United States. You may decline (default goals will be used) without affecting basic logging. Consent applies only to this account. Guest consent does not carry over after sign-in. Enabling sync includes pending records.',
 			'legal.consent.disclaimerSummary' => 'Note: EatWise content is general healthy-lifestyle reference only — not medical advice, diagnosis, or treatment.',
 			'legal.consent.specialGroupsEntry' => 'See who should not fast',
