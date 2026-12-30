@@ -57,14 +57,35 @@ class PlanProgressBar extends ConsumerWidget {
     final textStyles = Theme.of(context).extension<AppTextStyles>()!;
     final radii = Theme.of(context).extension<AppRadii>()!;
 
+    final queue = ref.watch(profileQueueProvider);
+    final conflict = queue == ProfileQueue.conflict;
+    final blocked = conflict || queue == ProfileQueue.blocked;
+    void openProfile() {
+      context.push(
+        conflict ? '/settings/body-profile?review=1' : '/settings/body-profile',
+      );
+    }
+
+    final status = conflict
+        ? t.settings.bodyProfile.reviewConflict
+        : blocked
+        ? t.settings.bodyProfile.saveRejected
+        : t.settings.bodyProfile.pendingSave;
+    final fallback = queue == ProfileQueue.empty
+        ? const SizedBox.shrink()
+        : TextButton.icon(
+            onPressed: openProfile,
+            icon: Icon(blocked ? Icons.sync_problem : Icons.sync),
+            label: Text(status),
+          );
     final profile = ref.watch(weightPlanProvider);
     final store = ref.watch(onboardingStoreProvider);
     final targetKg = profile?.target;
-    if (targetKg == null) return const SizedBox.shrink();
+    if (targetKg == null) return fallback;
 
     final latestKg = ref.watch(latestWeightLogProvider).valueOrNull;
     final startKg = profile!.start ?? latestKg;
-    if (startKg == null) return const SizedBox.shrink();
+    if (startKg == null) return fallback;
 
     final currentKg = latestKg ?? startKg;
     final lostKg = (weightGrams(startKg) - weightGrams(currentKg)) / 1000;
@@ -91,7 +112,7 @@ class PlanProgressBar extends ConsumerWidget {
     final measured = ref.watch(_bounds)?.last;
     final jin = ref.watch(weightUnitProvider) == WeightUnit.jin;
     final labels = t.settings.bodyProfile;
-    final queue = ref.watch(profileQueueProvider);
+
     final summary = jin
         ? labels.comparisonJin(
             current: weightText(kgToJin(currentKg)),
@@ -113,6 +134,10 @@ class PlanProgressBar extends ConsumerWidget {
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: () {
+          if (blocked) {
+            openProfile();
+            return;
+          }
           ref
               .read(reportDimensionProvider.notifier)
               .select(ReportDimension.weight);
@@ -157,9 +182,8 @@ class PlanProgressBar extends ConsumerWidget {
               ),
               if (queue != ProfileQueue.empty)
                 Text(
-                  queue == ProfileQueue.blocked
-                      ? t.record.customFood.badgeSyncFailed
-                      : labels.pendingSave,
+                  status,
+                  key: const ValueKey('plan.syncStatus'),
                   style: textStyles.textSm.copyWith(color: colors.textPrimary),
                 ),
               const SizedBox(height: 2),

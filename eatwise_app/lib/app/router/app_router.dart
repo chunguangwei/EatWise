@@ -196,7 +196,9 @@ GoRouter createAppRouter({
               // 身体档案（账号组入口，与 /profile 同层；阶段 A）。
               GoRoute(
                 path: '/settings/body-profile',
-                builder: (context, state) => const BodyProfilePage(),
+                builder: (context, state) => BodyProfilePage(
+                  reviewConflict: state.uri.queryParameters['review'] == '1',
+                ),
               ),
               // D-06 换方案入口（设置页「断食方案」→ 方案推荐页，触发已有
               // 「次日 0:00 生效」确认弹窗）。不复用 /onboarding 前缀：

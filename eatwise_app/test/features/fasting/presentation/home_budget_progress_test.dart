@@ -11,6 +11,7 @@ import 'package:eatwise/features/health/application/health_sync_controller.dart'
 import 'package:eatwise/features/health/data/health_gateway.dart';
 import 'package:eatwise/features/legal/application/legal_providers.dart';
 import 'package:eatwise/features/onboarding/application/onboarding_controller.dart';
+import 'package:eatwise/features/onboarding/application/profile_sync.dart';
 import 'package:eatwise/features/onboarding/data/onboarding_store.dart';
 import 'package:eatwise/features/onboarding/domain/onboarding_profile.dart';
 import 'package:eatwise/features/reports/application/weight_log_store.dart';
@@ -56,13 +57,18 @@ void main() {
     healthController = null;
   });
 
-  Future<void> pumpHome(WidgetTester tester) async {
+  Future<void> pumpHome(WidgetTester tester, {ProfileQueue? queue}) async {
     tester.view.physicalSize = const Size(1170, 2532);
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.reset);
     final router = GoRouter(
       initialLocation: '/',
       routes: <RouteBase>[
+        GoRoute(
+          path: '/settings/body-profile',
+          builder: (c, s) =>
+              Scaffold(body: Text('review=${s.uri.queryParameters["review"]}')),
+        ),
         GoRoute(path: '/', builder: (c, s) => const FastingHomePage()),
         GoRoute(
           path: '/record',
@@ -78,6 +84,7 @@ void main() {
       TranslationProvider(
         child: ProviderScope(
           overrides: <Override>[
+            if (queue != null) profileQueueProvider.overrideWithValue(queue),
             healthAllowedProvider.overrideWithValue(true),
             sharedPreferencesProvider.overrideWithValue(prefs),
             fastingCycleStoreProvider.overrideWithValue(cycleStore),
@@ -252,6 +259,22 @@ void main() {
         await pumpHome(tester);
         expect(find.text('当前 81.0 kg · 目标 $target kg'), findsOneWidget);
         expect(planLpi(), target == 80 ? findsNothing : findsOneWidget);
+        await unmount(tester);
+      });
+    }
+
+    for (final target in [75.25, null]) {
+      testWidgets('计划冲突直接进入核对，含离线清空目标 $target', (tester) async {
+        SharedPreferencesOnboardingStore(
+          prefs,
+        ).saveProfile(OnboardingProfile(weightKg: 80, targetWeightKg: target));
+        await pumpHome(tester, queue: ProfileQueue.conflict);
+        final action = find.textContaining('体重计划有冲突');
+        await tester.ensureVisible(action);
+        await tester.pumpAndSettle();
+        await tester.tap(action);
+        await tester.pumpAndSettle();
+        expect(find.text('review=1'), findsOneWidget);
         await unmount(tester);
       });
     }

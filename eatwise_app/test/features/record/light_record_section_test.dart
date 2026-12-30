@@ -182,9 +182,16 @@ void main() {
       tester.getBottomRight(find.byType(FilledButton).last).dy,
       lessThanOrEqualTo(150),
     );
-    await tester.tap(find.byKey(const ValueKey('weight.compactUnit')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('斤').last);
+    final focus = tester
+        .widget<TextField>(find.byType(TextField).first)
+        .focusNode!;
+    for (final unit in ['jin', 'kg', 'jin']) {
+      await tester.tap(find.byKey(ValueKey('weight.unit.$unit')));
+      await tester.pumpAndSettle();
+      expect(focus.hasFocus, isTrue);
+      expect(tester.testTextInput.isVisible, isTrue);
+      expect(find.byType(PopupMenuItem), findsNothing);
+    }
     await tester.pumpAndSettle();
     expect(
       tester.widget<TextField>(find.byType(TextField).first).controller!.text,
