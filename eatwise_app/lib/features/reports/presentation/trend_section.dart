@@ -72,7 +72,7 @@ class _ReportTrendSectionState extends ConsumerState<ReportTrendSection> {
         ref.watch(recentProfileAckProvider);
     final conflict = queue == ProfileQueue.conflict;
     String goalLine(double kg) => jin
-        ? body.lineJin(value: weightText(kgToJin(kg)))
+        ? body.lineJin(value: weightText(displayJin(kg)))
         : trend.targetLine(kg: weightText(kg));
     final hasAny = points.any((p) => p.value != null);
 
@@ -111,7 +111,7 @@ class _ReportTrendSectionState extends ConsumerState<ReportTrendSection> {
         ? ref.watch(fastingQualifiedRatePointsProvider)
         : points;
     final values = drawPoints
-        .map((p) => jin && p.value != null ? kgToJin(p.value!) : p.value)
+        .map((p) => jin && p.value != null ? displayJin(p.value!) : p.value)
         .toList(growable: false);
     final labels = _labelsFor(drawPoints, range, locale);
 
@@ -244,7 +244,7 @@ class _ReportTrendSectionState extends ConsumerState<ReportTrendSection> {
                       dimension == ReportDimension.weight &&
                               latestWeight != null
                           ? weightText(
-                              jin ? kgToJin(latestWeight) : latestWeight,
+                              jin ? displayJin(latestWeight) : latestWeight,
                             )
                           : latestDrawValue.toStringAsFixed(
                               latestDrawValue == latestDrawValue.roundToDouble()
@@ -318,7 +318,7 @@ class _ReportTrendSectionState extends ConsumerState<ReportTrendSection> {
                       // 热量/断食时长/达标率零基线，杜绝「14h 贴图底被当 0」。
                       zeroBaseline: dimension != ReportDimension.weight,
                       targetValue: jin && targetKg != null
-                          ? kgToJin(targetKg)
+                          ? displayJin(targetKg)
                           : targetKg,
                       targetColor: colors.brandAccent,
                       targetLabel: targetKg == null ? null : goalLine(targetKg),
@@ -377,7 +377,7 @@ class _ReportTrendSectionState extends ConsumerState<ReportTrendSection> {
                   remaining > 0
                       ? jin
                             ? body.goalJin(
-                                value: weightText(kgToJin(remaining)),
+                                value: weightText(displayJin(remaining)),
                               )
                             : trend.toGoal(kg: weightText(remaining))
                       : trend.goalReached,

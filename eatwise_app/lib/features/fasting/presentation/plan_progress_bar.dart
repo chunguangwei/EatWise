@@ -121,8 +121,8 @@ class PlanProgressBar extends ConsumerWidget {
 
     final summary = jin
         ? labels.comparisonJin(
-            current: weightText(kgToJin(currentKg)),
-            target: weightText(kgToJin(targetKg)),
+            current: weightText(displayJin(currentKg)),
+            target: weightText(displayJin(targetKg)),
           )
         : t.fasting.home.weightComparison(
             current: weightText(currentKg),
@@ -131,7 +131,7 @@ class PlanProgressBar extends ConsumerWidget {
     final detail = remaining == 0
         ? t.reports.trend.goalReached
         : jin
-        ? labels.goalJin(value: weightText(kgToJin(remaining)))
+        ? labels.goalJin(value: weightText(displayJin(remaining)))
         : t.reports.trend.toGoal(kg: weightText(remaining));
     final text = t.fasting.home.weightWeek(week: week, detail: detail);
     final reached = remaining == 0;

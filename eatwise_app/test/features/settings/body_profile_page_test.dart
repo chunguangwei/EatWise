@@ -171,6 +171,50 @@ void main() {
     expect(find.text('身体档案已同步'), findsNothing);
   });
 
+  testWidgets('点击冲突入口先刷新再展示，保留输入草稿', (tester) async {
+    for (final (version, target) in [(3, 75.375), (4, 75.625), (5, 75.875)]) {
+      adapter.stub(
+        '/users/me',
+        StubResponse.json(
+          200,
+          StubResponse.envelope({
+            'user': {
+              'id': 'u1',
+              'version': version,
+              'weightKg': 80,
+              'targetWeightKg': target,
+            },
+          }),
+        ),
+      );
+    }
+    store.saveProfile(
+      const OnboardingProfile(weightKg: 80, targetWeightKg: 75.375),
+    );
+    await pumpPage(tester, loggedIn: true);
+    await tester.enterText(
+      find.byKey(const ValueKey('goal.targetWeight')),
+      '75.8',
+    );
+    await tester.pumpAndSettle();
+    final scope = ProviderScope.containerOf(
+      tester.element(find.byType(BodyProfilePage)),
+      listen: false,
+    );
+    scope.invalidate(userMeProvider);
+    store.saveProfile(
+      const OnboardingProfile(weightKg: 80, targetWeightKg: 75.625),
+    );
+    scope.read(profileRevisionProvider.notifier).state++;
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('profile.conflict')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('75.875 kg'), findsOneWidget);
+    expect(find.textContaining('75.625 kg'), findsNothing);
+    expect(find.textContaining('75.8 kg'), findsOneWidget);
+    expect(patchCount(), 0);
+  });
+
   testWidgets('保存直接核对新版本响应，不能用旧缓存搭配新版本号', (tester) async {
     for (final (version, target) in [(3, 75.375), (4, 75.625), (5, 75.875)]) {
       adapter.stub(
@@ -200,6 +244,7 @@ void main() {
     await tapVisible(tester, const ValueKey('settings.bodyProfile.save'));
     await tester.pumpAndSettle();
     expect(find.textContaining('75.625 kg'), findsOneWidget);
+    expect(find.text('确认覆盖'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('profile.accept')));
     await tester.pumpAndSettle();
     expect(find.textContaining('75.875 kg'), findsOneWidget);
@@ -381,6 +426,7 @@ void main() {
     remote(85);
     await tester.pumpAndSettle();
     expect(tester.getRect(units), position);
+    expect(find.text('有更新'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('profile.conflict')));
     tester.view.viewInsets = FakeViewPadding.zero;
     await tester.pumpAndSettle();
@@ -451,6 +497,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.textContaining('75. kg · 未完成'), findsOneWidget);
     expect(find.textContaining('75.625 kg'), findsOneWidget);
+    expect(find.text('确认覆盖'), findsNothing);
   });
 
   testWidgets('登录后拒绝健康授权阻止填写，主动授权后才可编辑', (tester) async {

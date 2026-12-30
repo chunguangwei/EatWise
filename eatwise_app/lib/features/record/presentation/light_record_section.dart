@@ -252,7 +252,7 @@ class _WeightCard extends ConsumerStatefulWidget {
 
 String _displayWeight(RecordStrings s, double kg, WeightUnit unit) =>
     unit == WeightUnit.jin
-    ? '${weightText(kgToJin(kg))} ${s.weightUnitJin}'
+    ? '${weightText(displayJin(kg))} ${s.weightUnitJin}'
     : s.weightCurrent(weightText(kg));
 
 class _WeightCardState extends ConsumerState<_WeightCard> {
