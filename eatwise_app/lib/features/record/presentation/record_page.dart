@@ -1465,7 +1465,7 @@ class _RecordPageState extends ConsumerState<_RecordSession> {
                                   compact: compactActions,
                                   children: <_EntryCard>[
                                     _EntryCard(
-                                      icon: Icons.photo_camera_rounded,
+                                      icon: Icons.photo_camera_outlined,
                                       label: s.entryPhoto,
                                       highlighted: true,
                                       onTap: () => _onEntryTap(

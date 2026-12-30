@@ -341,7 +341,7 @@ class _CommunityFeedPageState extends ConsumerState<CommunityFeedPage> {
       case FeedStatus.ready:
         if (feed.items.isEmpty) {
           return AppStateView(
-            icon: Icons.people_rounded,
+            icon: Icons.restaurant_menu_rounded,
             title: t.social.feed.emptyTitle,
             subtitle: t.social.feed.emptySubtitle,
             ctaLabel: t.social.feed.emptyCta,

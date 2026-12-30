@@ -1591,6 +1591,9 @@ class _Translations$settings$bodyProfile$en extends Translations$settings$bodyPr
 	@override String get saveDraft => 'Overwrite';
 	@override String get overwriteWarning => 'Saving these changes will overwrite conflicting values on the other device.';
 	@override String get reviewShort => 'Review';
+	@override String get retryReview => 'Check failed. Retry';
+	@override String get excessPrecision => 'Too many decimal places';
+	@override String get savingProfile => 'Saving…';
 	@override String get reviewFailed => 'Could not verify the latest plan. Your edits are still here. Reconnect and retry.';
 	@override String get useRemote => 'Use other device’s data';
 	@override String get keepEditing => 'Keep editing';
@@ -1797,8 +1800,8 @@ class _Translations$social$feed$en extends Translations$social$feed$zh_CN {
 
 	// Translations
 	@override String get title => 'Community';
-	@override String get emptyTitle => 'Waiting for today\'s first check-in to show up.';
-	@override String get emptySubtitle => 'Post your first check-in and light the way for others.';
+	@override String get emptyTitle => 'No check-ins yet';
+	@override String get emptySubtitle => 'Share a meal or how your fast went. Add a photo if you like.';
 	@override String get emptyCta => 'Check in';
 	@override String get errorTitle => 'Couldn\'t load the feed. Please try again.';
 	@override String get pendingBadge => 'Under review — visible only to you';
@@ -3686,6 +3689,9 @@ extension on TranslationsEn {
 			'settings.bodyProfile.saveDraft' => 'Overwrite',
 			'settings.bodyProfile.overwriteWarning' => 'Saving these changes will overwrite conflicting values on the other device.',
 			'settings.bodyProfile.reviewShort' => 'Review',
+			'settings.bodyProfile.retryReview' => 'Check failed. Retry',
+			'settings.bodyProfile.excessPrecision' => 'Too many decimal places',
+			'settings.bodyProfile.savingProfile' => 'Saving…',
 			'settings.bodyProfile.reviewFailed' => 'Could not verify the latest plan. Your edits are still here. Reconnect and retry.',
 			'settings.bodyProfile.useRemote' => 'Use other device’s data',
 			'settings.bodyProfile.keepEditing' => 'Keep editing',
@@ -3777,11 +3783,11 @@ extension on TranslationsEn {
 			'settings.onDevice.downloadConfirmAction' => 'Download',
 			'settings.onDevice.downloadTermsLink' => 'View Gemma Terms of Use',
 			'settings.chain.title' => 'Estimate routing',
+			_ => null,
+		} ?? switch (path) {
 			'settings.chain.onDevice' => 'On-device model',
 			'settings.chain.userApi' => 'Custom API',
 			'settings.chain.statusEnabled' => 'Enabled',
-			_ => null,
-		} ?? switch (path) {
 			'settings.chain.statusDisabled' => 'Disabled',
 			'settings.chain.statusNotDownloaded' => 'Not downloaded',
 			'settings.chain.statusDownloading' => 'Downloading',
@@ -3814,8 +3820,8 @@ extension on TranslationsEn {
 			'legal.userAgreement.title' => 'Terms of Service',
 			'legal.userAgreement.body' => 'Effective date: 2026-09-28 | Version 2.0\n\nWelcome to EatWise (the "App"). Please read these Terms of Use ("Terms") carefully before using the App. By using the App you accept these Terms in full.\n\n1. Scope\nThese Terms govern your use of the fasting timer, diet and exercise logging, nutrition feedback and community features (the "Service").\n\n2. Account and registration\n- You register and sign in with a username and password. Phone-number login is not currently enabled.\n- You are responsible for the accuracy of your account information and for keeping your password secure; losses caused by your own disclosure are your responsibility.\n- You confirm that you are at least 13 years old. Children under 13 may not use the App, and fasting features are not recommended for minors.\n\n3. Service content and changes\n- Nutrition goals, calorie and nutrient values, fasting plans and exercise burn figures are estimates produced by generic formulas and may vary by individual.\n- We may improve, add, suspend or discontinue features from time to time, with reasonable notice in the App.\n- Some features depend on the network and on your device data; we are not liable for interruptions caused by your device, network or third-party services (app stores, OS health services).\n\n4. Acceptable use\nWhen using community features you must not:\n- post content that is illegal, fraudulent, defamatory, harassing, discriminatory, obscene or infringing;\n- post medical diagnoses, treatment advice, prescription-drug or supplement promotion, or other content that may mislead;\n- post false nutrition data, advertising spam or content that disrupts the community;\n- scrape, reverse engineer or interfere with the Service by technical means;\n- infringe others\' intellectual property, privacy or personal data rights.\nViolating content may be removed, and accounts may be restricted or terminated.\n\n5. Content license and intellectual property\n- You retain ownership of your posts. You grant us a non-exclusive, royalty-free, revocable license to store, display, reproduce and distribute your posts as necessary to provide and improve the Service (the license ends when you delete the content, except for reasonably retained caches).\n- The App\'s software, interface, text and design are owned by us or the respective rights holders and may not be used without permission.\n- The Gemma on-device model is owned by Google; use is subject to the Gemma Terms of Use and Prohibited Use Policy (https://ai.google.dev/gemma/terms).\n\n6. Health disclaimer\nNutrition goals, signal-light feedback, fasting plans, and nutrition and exercise figures provided by the App are general lifestyle references only and do not constitute medical advice, diagnosis or treatment, and are no substitute for a physician or registered dietitian. If you are pregnant or breastfeeding, a minor, have a history of or high risk for eating disorders, diabetes or other chronic conditions, are underweight or malnourished, or are recovering from surgery or serious illness, do not fast on your own or use the App only under medical guidance. You are solely responsible for health decisions made using the App.\n\n7. Privacy\nYour personal information is handled per the Privacy Policy. System health data (Apple HealthKit / Health Connect) is used only on your device and is never uploaded.\n\n8. Account deletion and termination\n- You can delete your account in Settings: sessions are revoked immediately, a 7-day cooling-off period applies (undo available), after which your data is physically deleted.\n- If you breach these Terms we may suspend or terminate the Service to you; you may also stop using the App and delete your account at any time.\n\n9. Limitation of liability\nTo the maximum extent permitted by law, we are not liable for indirect, incidental, special or punitive damages (including data loss, lost profits, or health harm); our aggregate liability is limited to the fees you paid for the App (if any) in the last 12 months.\n\n10. Governing law and disputes\nThese Terms and any disputes are governed by the mandatory laws of your jurisdiction; absent such rules, disputes shall be resolved through friendly consultation.\n\n11. Changes and contact\nIf these Terms change, we will publish the updated version in the App; continued use constitutes acceptance. Questions: chunguangwee@gmail.com.',
 			'social.feed.title' => 'Community',
-			'social.feed.emptyTitle' => 'Waiting for today\'s first check-in to show up.',
-			'social.feed.emptySubtitle' => 'Post your first check-in and light the way for others.',
+			'social.feed.emptyTitle' => 'No check-ins yet',
+			'social.feed.emptySubtitle' => 'Share a meal or how your fast went. Add a photo if you like.',
 			'social.feed.emptyCta' => 'Check in',
 			'social.feed.errorTitle' => 'Couldn\'t load the feed. Please try again.',
 			'social.feed.pendingBadge' => 'Under review — visible only to you',

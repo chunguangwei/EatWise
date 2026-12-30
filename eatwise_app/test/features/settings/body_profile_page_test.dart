@@ -171,6 +171,64 @@ void main() {
     expect(find.text('身体档案已同步'), findsNothing);
   });
 
+  testWidgets('横屏断网核对保留焦点选区和滚动，重试标注超精度草稿', (tester) async {
+    for (final (version, target) in [(3, 75.375), (4, 75.625), (5, 75.875)]) {
+      if (version == 5) adapter.stub('/users/me', StubResponse.json(503, {}));
+      adapter.stub(
+        '/users/me',
+        StubResponse.json(
+          200,
+          StubResponse.envelope({
+            'user': {
+              'id': 'u1',
+              'version': version,
+              'weightKg': 80,
+              'targetWeightKg': target,
+            },
+          }),
+        ),
+      );
+    }
+    store.saveProfile(
+      const OnboardingProfile(weightKg: 80, targetWeightKg: 75.375),
+    );
+    await pumpPage(tester, loggedIn: true);
+    final field = find.byKey(const ValueKey('goal.targetWeight'));
+    await tester.ensureVisible(field);
+    await tester.pumpAndSettle();
+    await tester.tap(field);
+    await tester.pump();
+    tester.testTextInput.enterText('75.123456');
+    final input = tester.widget<TextField>(field);
+    input.controller!.selection = const TextSelection.collapsed(offset: 3);
+    tester.view.physicalSize = const Size(2532, 1170);
+    tester.view.viewInsets = const FakeViewPadding(bottom: 720);
+    await tester.pumpAndSettle();
+    final scope = ProviderScope.containerOf(
+      tester.element(find.byType(BodyProfilePage)),
+      listen: false,
+    );
+    scope.invalidate(userMeProvider);
+    store.saveProfile(
+      const OnboardingProfile(weightKg: 80, targetWeightKg: 75.625),
+    );
+    scope.read(profileRevisionProvider.notifier).state++;
+    await tester.pumpAndSettle();
+    final offset = tester.getTopLeft(field);
+    await tester.tap(find.byKey(const ValueKey('profile.conflict')));
+    await tester.pumpAndSettle();
+    expect(input.focusNode!.hasFocus, isTrue);
+    expect(input.controller!.selection.baseOffset, 3);
+    expect(tester.getTopLeft(field), offset);
+    expect(tester.testTextInput.isVisible, isTrue);
+    await tester.tap(find.byKey(const ValueKey('profile.retryReview')));
+    tester.view.viewInsets = FakeViewPadding.zero;
+    await tester.pumpAndSettle();
+    expect(find.textContaining('75.123456 kg · 小数位数超限'), findsOneWidget);
+    expect(find.textContaining('75.875 kg'), findsOneWidget);
+    expect(patchCount(), 0);
+  });
+
   testWidgets('点击冲突入口先刷新再展示，保留输入草稿', (tester) async {
     for (final (version, target) in [(3, 75.375), (4, 75.625), (5, 75.875)]) {
       adapter.stub(
@@ -702,6 +760,11 @@ void main() {
     final goal = store.loadNutritionGoal()!;
     expect(goal.usedFallback, isFalse);
     expect(goal.targetKcal, 1510);
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.textContaining('身体档案已同步'), findsOneWidget);
+    expect(find.textContaining('待同步'), findsNothing);
+    await tester.pump(const Duration(seconds: 5));
+    expect(find.textContaining('身体档案已同步'), findsNothing);
   });
 
   testWidgets('本地无档案且已登录：表单用服务端档案预填', (tester) async {

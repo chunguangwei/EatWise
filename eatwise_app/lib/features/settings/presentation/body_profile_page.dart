@@ -71,6 +71,7 @@ class _ProfileEditorState extends ConsumerState<_ProfileEditor> {
     _clearSuccess();
     _units = WeightFormUnits(ref.read(weightUnitProvider));
     _needsVerification = false;
+    _reviewFailed = false;
     _baseline = initial;
     _profile = initial;
     _targetWeightKg = initial.targetWeightKg;
@@ -109,6 +110,7 @@ class _ProfileEditorState extends ConsumerState<_ProfileEditor> {
 
   bool _reviewing = false;
   bool _needsVerification = false;
+  bool _reviewFailed = false;
   bool _opened = false;
   bool _leaving = false;
   bool _discarding = false;
@@ -181,25 +183,21 @@ class _ProfileEditorState extends ConsumerState<_ProfileEditor> {
     return true;
   }
 
-  void _showReviewFailure() {
+  void _showReviewFailure({bool keepEditor = false}) {
     if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
-    FocusScope.of(context).unfocus();
+    if (!keepEditor) FocusScope.of(context).unfocus();
     setState(() {
+      _reviewFailed = true;
       _clearSuccess();
       _needsVerification = true;
       _feedback = Translations.of(context).settings.bodyProfile.reviewFailed;
     });
+    if (keepEditor) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted && _scroll.hasClients && _feedback != null) {
         _scroll.jumpTo(_scroll.position.maxScrollExtent);
       }
     });
-  }
-
-  Future<bool> _verifyPlan() async {
-    final ok = await _refresh();
-    if (!ok) _showReviewFailure();
-    return ok;
   }
 
   Future<void> _review({required bool saving}) async {
@@ -215,10 +213,55 @@ class _ProfileEditorState extends ConsumerState<_ProfileEditor> {
         ?.key;
     final selection = field?.selection;
     final original = field?.text;
-    FocusScope.of(context).unfocus();
+    void restoreEditor() {
+      if (mounted &&
+          restore &&
+          generation == _generation &&
+          focus.context != null &&
+          focus.canRequestFocus &&
+          ModalRoute.of(context)?.isCurrent == true) {
+        if (scroll != null && _scroll.hasClients) {
+          _scroll.jumpTo(scroll.clamp(0.0, _scroll.position.maxScrollExtent));
+        }
+        if (field != null &&
+            field.text == original &&
+            selection != null &&
+            selection.isValid) {
+          field.selection = selection;
+        }
+        focus.requestFocus();
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted ||
+              generation != _generation ||
+              !focus.hasFocus ||
+              focus.context == null) {
+            return;
+          }
+          Scrollable.ensureVisible(
+            focus.context!,
+            alignment: .45,
+            alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+          );
+        });
+      }
+    }
+
     try {
-      // Save has already fetched the current version in _checkAndSave.
-      if (!saving && !await _verifyPlan()) return;
+      // Keep the active editor connected until a comparison is available.
+      if (!saving && !await _refresh()) {
+        if (mounted && generation == _generation) {
+          _showReviewFailure(keepEditor: _editorFocus.hasFocus);
+        }
+        return;
+      }
+      if (!mounted ||
+          generation != _generation ||
+          ModalRoute.of(context)?.isCurrent != true ||
+          (restore && !identical(focus, FocusManager.instance.primaryFocus))) {
+        return;
+      }
+      FocusScope.of(context).unfocus();
+      _reviewFailed = false;
       if (mounted && _feedback != null) {
         final atEnd = _scroll.hasClients && _scroll.position.extentAfter < 1;
         setState(() => _feedback = null);
@@ -251,6 +294,9 @@ class _ProfileEditorState extends ConsumerState<_ProfileEditor> {
             for (final field in _units.fields.keys) {
               if (identical(field, _units.target) != goal) continue;
               final raw = field.text.trim();
+              if (_units.precisionChecks[field]?.call() == false) {
+                return '$raw $suffix · ${labels.excessPrecision}';
+              }
               if (raw.isNotEmpty && !canSwitchWeight(raw, unit, target: goal)) {
                 return '$raw $suffix · ${labels.unfinished}';
               }
@@ -305,41 +351,17 @@ class _ProfileEditorState extends ConsumerState<_ProfileEditor> {
         );
         if (!mounted) return;
         if (accepted != true) {
-          if (restore &&
-              generation == _generation &&
-              focus.context != null &&
-              focus.canRequestFocus &&
-              ModalRoute.of(context)?.isCurrent == true) {
-            if (scroll != null && _scroll.hasClients) {
-              _scroll.jumpTo(
-                scroll.clamp(0.0, _scroll.position.maxScrollExtent),
-              );
-            }
-            if (field != null &&
-                field.text == original &&
-                selection != null &&
-                selection.isValid) {
-              field.selection = selection;
-            }
-            focus.requestFocus();
-            WidgetsBinding.instance.addPostFrameCallback((_) {
-              if (!mounted ||
-                  generation != _generation ||
-                  !focus.hasFocus ||
-                  focus.context == null) {
-                return;
-              }
-              Scrollable.ensureVisible(
-                focus.context!,
-                alignment: .45,
-                alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
-              );
-            });
+          restoreEditor();
+          return;
+        }
+        if (!await _refresh()) {
+          if (mounted && generation == _generation) {
+            _showReviewFailure(keepEditor: restore);
+            restoreEditor();
           }
           return;
         }
-        if (!await _verifyPlan() ||
-            !mounted ||
+        if (!mounted ||
             generation != _generation ||
             ModalRoute.of(context)?.isCurrent != true) {
           return;
@@ -476,7 +498,9 @@ class _ProfileEditorState extends ConsumerState<_ProfileEditor> {
       _load(initial);
     }
     final conflict =
-        me.hasValue && !_saving && (_changed(initial) || _pendingConflict());
+        me.hasValue &&
+        !_saving &&
+        (_reviewFailed || _changed(initial) || _pendingConflict());
 
     final queue = ref.watch(profileQueueProvider);
     if (widget.reviewConflict &&
@@ -495,6 +519,7 @@ class _ProfileEditorState extends ConsumerState<_ProfileEditor> {
     ref.listen(profileQueueProvider, (before, after) {
       if (mounted &&
           !_saving &&
+          _successTimer == null &&
           before == ProfileQueue.pending &&
           after != ProfileQueue.pending) {
         setState(() {
@@ -539,17 +564,34 @@ class _ProfileEditorState extends ConsumerState<_ProfileEditor> {
               ? Row(
                   children: [
                     Expanded(
-                      child: Text(
-                        _units.target != null &&
-                                _units.focus[_units.target]?.hasFocus == true
-                            ? (_units.unit == WeightUnit.kg
-                                  ? t.onboarding.goal.targetWeightLabel
-                                  : t.onboarding.goal.targetWeightLabelJin)
-                            : t.settings.bodyProfile.title,
-                        style: textStyles.textSm,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
+                      child: _reviewFailed
+                          ? Semantics(
+                              liveRegion: true,
+                              child: TextButton(
+                                key: const ValueKey('profile.retryReview'),
+                                onPressed: () => _review(saving: false),
+                                child: Text(
+                                  t.settings.bodyProfile.retryReview,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            )
+                          : Text(
+                              _units.target != null &&
+                                      _units.focus[_units.target]?.hasFocus ==
+                                          true
+                                  ? (_units.unit == WeightUnit.kg
+                                        ? t.onboarding.goal.targetWeightLabel
+                                        : t
+                                              .onboarding
+                                              .goal
+                                              .targetWeightLabelJin)
+                                  : t.settings.bodyProfile.title,
+                              style: textStyles.textSm,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
                     ),
                     SegmentedButton<WeightUnit>(
                       key: const ValueKey('profile.compactUnit'),
@@ -582,7 +624,11 @@ class _ProfileEditorState extends ConsumerState<_ProfileEditor> {
               TextButton(
                 key: const ValueKey('profile.reload'),
                 onPressed: () => _review(saving: false),
-                child: Text(t.settings.bodyProfile.reloadPlan),
+                child: Text(
+                  _reviewFailed
+                      ? t.settings.bodyProfile.retryReview
+                      : t.settings.bodyProfile.reloadPlan,
+                ),
               )
             else if (conflict || compact)
               Visibility(
@@ -736,15 +782,16 @@ class _ProfileEditorState extends ConsumerState<_ProfileEditor> {
                                   onChanged: (profile, valid) {
                                     // 总是 setState：BMI 卡随输入实时刷新。
                                     setState(() {
-                                      if (_profile.sex != profile.sex ||
-                                          _profile.activityLevel !=
-                                              profile.activityLevel ||
-                                          _profile.birthYear !=
-                                              profile.birthYear ||
-                                          _profile.heightCm !=
-                                              profile.heightCm ||
-                                          _profile.weightKg !=
-                                              profile.weightKg) {
+                                      if (_edited &&
+                                          (_profile.sex != profile.sex ||
+                                              _profile.activityLevel !=
+                                                  profile.activityLevel ||
+                                              _profile.birthYear !=
+                                                  profile.birthYear ||
+                                              _profile.heightCm !=
+                                                  profile.heightCm ||
+                                              _profile.weightKg !=
+                                                  profile.weightKg)) {
                                         _feedback = null;
                                       }
                                       _profile = profile;
@@ -770,8 +817,9 @@ class _ProfileEditorState extends ConsumerState<_ProfileEditor> {
                                   initialDate:
                                       (_baseline ?? initial).targetDate,
                                   onChanged: (weightKg, date, valid) {
-                                    if (_targetWeightKg != weightKg ||
-                                        _targetDate != date) {
+                                    if (_edited &&
+                                        (_targetWeightKg != weightKg ||
+                                            _targetDate != date)) {
                                       _feedback = null;
                                     }
                                     _targetWeightKg = weightKg;
@@ -788,7 +836,8 @@ class _ProfileEditorState extends ConsumerState<_ProfileEditor> {
                           },
                         ),
                         const SizedBox(height: AppSpacing.s6),
-                        if (!conflict &&
+                        if (!_saving &&
+                            !conflict &&
                             queue != ProfileQueue.empty &&
                             _feedback == null)
                           Text(
@@ -801,7 +850,11 @@ class _ProfileEditorState extends ConsumerState<_ProfileEditor> {
                           TextButton(
                             key: const ValueKey('profile.reload'),
                             onPressed: () => _review(saving: false),
-                            child: Text(t.settings.bodyProfile.reloadPlan),
+                            child: Text(
+                              _reviewFailed
+                                  ? t.settings.bodyProfile.retryReview
+                                  : t.settings.bodyProfile.reloadPlan,
+                            ),
                           ),
                         ],
                         FilledButton(
@@ -815,7 +868,14 @@ class _ProfileEditorState extends ConsumerState<_ProfileEditor> {
                             backgroundColor: colors.actionPrimary,
                             minimumSize: const Size.fromHeight(AppSpacing.s12),
                           ),
-                          child: Text(t.settings.bodyProfile.save),
+                          child: Semantics(
+                            liveRegion: true,
+                            child: Text(
+                              _saving
+                                  ? t.settings.bodyProfile.savingProfile
+                                  : t.settings.bodyProfile.save,
+                            ),
+                          ),
                         ),
                       ],
                     ),
@@ -866,6 +926,7 @@ class _ProfileEditorState extends ConsumerState<_ProfileEditor> {
     if (_saving) return;
     FocusScope.of(context).unfocus();
     _clearSuccess();
+    _feedback = null;
     setState(() => _saving = true);
     try {
       final submitted = _profile.copyWith(
@@ -885,6 +946,13 @@ class _ProfileEditorState extends ConsumerState<_ProfileEditor> {
       final status = ref.read(authUserIdProvider) == 'anonymous'
           ? labels.localSave
           : labels.syncedSave;
+      final queue = ref.read(profileQueueProvider);
+      if (queue != ProfileQueue.empty) {
+        _feedback = queue == ProfileQueue.pending
+            ? labels.pendingSave
+            : labels.saveRejected;
+        return;
+      }
       _feedback = goal.usedFallback
           ? status
           : '$status · ${labels.goalUpdated(kcal: goal.targetKcal)}';

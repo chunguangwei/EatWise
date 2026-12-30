@@ -114,7 +114,7 @@ void main() {
   });
   testWidgets('加载中骨架 → 空态引导发布（文案 + CTA + FAB）', (tester) async {
     await pumpFeed(tester);
-    expect(find.text('这里在等今天第一口美食登场。'), findsOneWidget);
+    expect(find.text('还没有打卡'), findsOneWidget);
     expect(find.text('发布打卡'), findsOneWidget);
     final fab = tester.widget<FloatingActionButton>(
       find.byType(FloatingActionButton),
@@ -230,7 +230,7 @@ void main() {
     expect(find.text('被举报的内容'), findsNothing);
     expect(find.text('已举报，感谢反馈'), findsOneWidget);
     // 流空 → 空态引导
-    expect(find.text('这里在等今天第一口美食登场。'), findsOneWidget);
+    expect(find.text('还没有打卡'), findsOneWidget);
     await unmount(tester);
   });
 
@@ -341,10 +341,7 @@ void main() {
   testWidgets('英文渲染：空态与 CTA 双语（D-15）', (tester) async {
     await LocaleSettings.setLocale(AppLocale.en);
     await pumpFeed(tester);
-    expect(
-      find.text("Waiting for today's first check-in to show up."),
-      findsOneWidget,
-    );
+    expect(find.text('No check-ins yet'), findsOneWidget);
     expect(find.text('Check in'), findsOneWidget);
     await unmount(tester);
     await LocaleSettings.setLocale(AppLocale.zhCn);
