@@ -630,6 +630,9 @@ class Translations$onboarding$profile$zh_CN {
 	/// zh-CN: '请补全小数后再切换单位或保存'
 	String get weightIncomplete => '请补全小数后再切换单位或保存';
 
+	/// zh-CN: '斤最多输入 4 位小数，公斤最多输入 5 位小数'
+	String get weightPrecision => '斤最多输入 4 位小数，公斤最多输入 5 位小数';
+
 	/// zh-CN: '请输入完整数字，只能有一个小数点'
 	String get weightFormat => '请输入完整数字，只能有一个小数点';
 
@@ -3026,8 +3029,8 @@ class Translations$settings$bodyProfile$zh_CN {
 	/// zh-CN: '有更新'
 	String get reviewShort => '有更新';
 
-	/// zh-CN: '暂时无法核对最新计划，请稍后重试。'
-	String get reviewFailed => '暂时无法核对最新计划，请稍后重试。';
+	/// zh-CN: '无法核对最新计划，草稿已保留。请联网后重试。'
+	String get reviewFailed => '无法核对最新计划，草稿已保留。请联网后重试。';
 
 	/// zh-CN: '使用其他设备的数据'
 	String get useRemote => '使用其他设备的数据';
@@ -5337,6 +5340,7 @@ extension on Translations {
 			'onboarding.profile.weightHint' => '如 60',
 			'onboarding.profile.weightHintJin' => '如 120',
 			'onboarding.profile.weightIncomplete' => '请补全小数后再切换单位或保存',
+			'onboarding.profile.weightPrecision' => '斤最多输入 4 位小数，公斤最多输入 5 位小数',
 			'onboarding.profile.weightFormat' => '请输入完整数字，只能有一个小数点',
 			'onboarding.profile.weightInvalid' => '请输入 20–300 之间的体重',
 			'onboarding.profile.weightInvalidJin' => '请输入 40–600 之间的体重（斤）',
@@ -5765,9 +5769,9 @@ extension on Translations {
 			'fasting.home.attributionEating' => ({required Object date}) => '下一段断食将计入 ${date}',
 			'fasting.home.extendedBadge' => ({required Object minutes}) => '已延长 +${minutes} 分钟',
 			'fasting.home.extendLimit' => '单次最多延长 4 小时',
-			'fasting.home.nextFast' => ({required Object time}) => '${time} 开始断食',
 			_ => null,
 		} ?? switch (path) {
+			'fasting.home.nextFast' => ({required Object time}) => '${time} 开始断食',
 			'fasting.home.eatingHint' => ({required Object time}) => '现在处于进食窗口，下一段断食将于 ${time} 自动开始',
 			'fasting.home.planTag' => ({required Object fast, required Object start, required Object end}) => '断食 ${fast} 小时 · 进食窗口 ${start}–${end}',
 			'fasting.home.pendingPlanEdit' => '修改',
@@ -6185,7 +6189,7 @@ extension on Translations {
 			'settings.bodyProfile.saveDraft' => '确认覆盖',
 			'settings.bodyProfile.overwriteWarning' => '保存本机修改将覆盖其他设备的冲突数据。',
 			'settings.bodyProfile.reviewShort' => '有更新',
-			'settings.bodyProfile.reviewFailed' => '暂时无法核对最新计划，请稍后重试。',
+			'settings.bodyProfile.reviewFailed' => '无法核对最新计划，草稿已保留。请联网后重试。',
 			'settings.bodyProfile.useRemote' => '使用其他设备的数据',
 			'settings.bodyProfile.keepEditing' => '继续编辑',
 			'settings.bodyProfile.latestMetric' => '最新测量',
@@ -6279,9 +6283,9 @@ extension on Translations {
 			'settings.chain.onDevice' => '端侧小模型',
 			'settings.chain.userApi' => '自定义 API',
 			'settings.chain.statusEnabled' => '已启用',
-			'settings.chain.statusDisabled' => '未启用',
 			_ => null,
 		} ?? switch (path) {
+			'settings.chain.statusDisabled' => '未启用',
 			'settings.chain.statusNotDownloaded' => '未下载',
 			'settings.chain.statusDownloading' => '下载中',
 			'settings.chain.statusPaused' => '已暂停',

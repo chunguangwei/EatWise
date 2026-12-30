@@ -318,6 +318,7 @@ final class RecordStrings {
 
   /// record.weight.invalid
   String get weightIncomplete => _t.onboarding.profile.weightIncomplete;
+  String get weightPrecision => _t.onboarding.profile.weightPrecision;
   String get weightFormat => _t.onboarding.profile.weightFormat;
   String get weightInvalid => _t.record.weight.invalid;
 

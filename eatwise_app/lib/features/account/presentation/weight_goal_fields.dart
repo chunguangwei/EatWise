@@ -71,6 +71,8 @@ class _WeightGoalFieldsState extends ConsumerState<WeightGoalFields> {
       text: w == null ? '' : formatWeightForUnit(w, _unit),
     );
     widget.units?.target = _weightController;
+    _preserved = _weightController.text;
+    widget.units?.precisionChecks[_weightController] = () => !_tooPrecise;
     widget.units?.fields[_weightController] = _applyUnit;
     widget.units?.focus[_weightController] = _weightFocus;
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -80,6 +82,7 @@ class _WeightGoalFieldsState extends ConsumerState<WeightGoalFields> {
 
   @override
   void dispose() {
+    widget.units?.precisionChecks.remove(_weightController);
     widget.units?.fields.remove(_weightController);
     widget.units?.focus.remove(_weightController);
     _weightFocus.dispose();
@@ -96,7 +99,12 @@ class _WeightGoalFieldsState extends ConsumerState<WeightGoalFields> {
     return _unit == WeightUnit.jin ? jinToKg(value) : value;
   }
 
+  late String _preserved;
+  bool get _tooPrecise =>
+      excessWeightPrecision(_weightController.text, _unit, _preserved);
+
   String? _weightError(Translations t) {
+    if (_tooPrecise) return t.onboarding.profile.weightPrecision;
     final raw = _weightController.text.trim();
     if (raw.isEmpty) return null;
     // 校验按存储单位 kg（25–300）：斤输入先换算再判定。
@@ -118,6 +126,7 @@ class _WeightGoalFieldsState extends ConsumerState<WeightGoalFields> {
   void _onUnitChanged(WeightUnit unit) {
     if (unit == _unit) return;
     if (widget.units?.change(unit, manual: true) == false ||
+        _tooPrecise ||
         !canSwitchWeight(_weightController.text, _unit, target: true)) {
       return;
     }
@@ -128,7 +137,8 @@ class _WeightGoalFieldsState extends ConsumerState<WeightGoalFields> {
   /// 应用新单位：已输入的数值按旧单位换算成 kg 后以新单位重填
   /// （非法输入保留原文，交由校验提示）。
   void _applyUnit(WeightUnit unit) {
-    if (!canSwitchWeight(_weightController.text, _unit, target: true)) {
+    if (_tooPrecise ||
+        !canSwitchWeight(_weightController.text, _unit, target: true)) {
       return;
     }
     if (unit == _unit) return;
@@ -139,7 +149,8 @@ class _WeightGoalFieldsState extends ConsumerState<WeightGoalFields> {
         : (_unit == WeightUnit.jin ? jinToKg(parsed) : parsed);
     setState(() => _unit = unit);
     if (kg != null) {
-      _weightController.text = formatWeightForUnit(kg, unit);
+      _preserved = formatWeightForUnit(kg, unit);
+      _weightController.text = _preserved;
     }
     _emit();
   }

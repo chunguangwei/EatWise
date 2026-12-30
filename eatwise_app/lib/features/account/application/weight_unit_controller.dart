@@ -43,6 +43,7 @@ class WeightFormUnits {
   WeightUnit unit;
   final fields = <TextEditingController, void Function(WeightUnit)>{};
 
+  final precisionChecks = <TextEditingController, bool Function()>{};
   TextEditingController? target;
   final focus = <TextEditingController, FocusNode>{};
   bool get editing => focus.values.any((node) => node.hasFocus);
@@ -50,7 +51,8 @@ class WeightFormUnits {
     if (unit == next) return true;
     if (!manual && editing) return false;
     for (final c in fields.keys) {
-      if (canSwitchWeight(c.text, unit, target: identical(c, target)) &&
+      if (precisionChecks[c]?.call() != false &&
+          canSwitchWeight(c.text, unit, target: identical(c, target)) &&
           c.value.composing.isCollapsed) {
         continue;
       }

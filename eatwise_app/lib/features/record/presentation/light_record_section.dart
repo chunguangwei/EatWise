@@ -688,6 +688,11 @@ class _WeightDialogState extends ConsumerState<_WeightDialog> {
   }
 
   late final TextEditingController _controller;
+  late String _preserved;
+  bool get _tooPrecise =>
+      excessWeightPrecision(_controller.text, _unit, _preserved);
+  bool get _canConvert =>
+      !_tooPrecise && canSwitchWeight(_controller.text.trim(), _unit);
   late final TextEditingController _bodyFatController = TextEditingController(
     text: widget.current?.bodyFatPct?.toStringAsFixed(1) ?? '',
   );
@@ -716,6 +721,7 @@ class _WeightDialogState extends ConsumerState<_WeightDialog> {
           ? currentKg.toStringAsFixed(1)
           : currentKg.toString(),
     );
+    _preserved = _controller.text;
   }
 
   @override
@@ -729,10 +735,7 @@ class _WeightDialogState extends ConsumerState<_WeightDialog> {
   }
 
   void _followUnit() {
-    if (mounted &&
-        !_kgFocus.hasFocus &&
-        !_busy &&
-        canSwitchWeight(_controller.text, _unit)) {
+    if (mounted && !_kgFocus.hasFocus && !_busy && _canConvert) {
       _applyUnit(ref.read(weightUnitProvider));
     }
   }
@@ -741,10 +744,12 @@ class _WeightDialogState extends ConsumerState<_WeightDialog> {
   /// listen 同步换算，与档案表单/目标字段共用）。
   void _onUnitChanged(WeightUnit unit) {
     if (unit == _unit) return;
-    if (!canSwitchWeight(_controller.text, _unit)) {
+    if (!_canConvert) {
       final s = RecordStrings.of(context);
       setState(
-        () => _error = incompleteWeight(_controller.text)
+        () => _error = _tooPrecise
+            ? s.weightPrecision
+            : incompleteWeight(_controller.text)
             ? s.weightIncomplete
             : parseWeightNumber(_controller.text) == null
             ? s.weightFormat
@@ -761,10 +766,12 @@ class _WeightDialogState extends ConsumerState<_WeightDialog> {
   /// 应用新单位：已输入的数值按旧单位换算成 kg 后以新单位重填
   /// （非法输入保留原文，交由保存时校验提示）。
   void _applyUnit(WeightUnit unit) {
-    if (!canSwitchWeight(_controller.text, _unit)) {
+    if (!_canConvert) {
       final s = RecordStrings.of(context);
       setState(
-        () => _error = incompleteWeight(_controller.text)
+        () => _error = _tooPrecise
+            ? s.weightPrecision
+            : incompleteWeight(_controller.text)
             ? s.weightIncomplete
             : parseWeightNumber(_controller.text) == null
             ? s.weightFormat
@@ -786,6 +793,7 @@ class _WeightDialogState extends ConsumerState<_WeightDialog> {
     });
     if (kg != null) {
       final text = formatWeightForUnit(kg, unit);
+      _preserved = text;
       _controller.value = TextEditingValue(
         text: text,
         selection: TextSelection.collapsed(offset: text.length),
@@ -860,11 +868,16 @@ class _WeightDialogState extends ConsumerState<_WeightDialog> {
     final kgValue = value == null
         ? null
         : (_unit == WeightUnit.jin ? jinToKg(value) : value);
-    if (kgValue == null || !kgValue.isFinite || !isValidWeightKg(kgValue)) {
+    if (_tooPrecise ||
+        kgValue == null ||
+        !kgValue.isFinite ||
+        !isValidWeightKg(kgValue)) {
       _kgFocus.requestFocus();
       _reveal(_kgKey);
       setState(
-        () => _error = incompleteWeight(_controller.text)
+        () => _error = _tooPrecise
+            ? s.weightPrecision
+            : incompleteWeight(_controller.text)
             ? s.weightIncomplete
             : value == null && double.tryParse(_controller.text) == null
             ? s.weightFormat
@@ -925,9 +938,7 @@ class _WeightDialogState extends ConsumerState<_WeightDialog> {
     ref.listen(localDayProvider, (_, _) => checkSession());
     // 单位偏好为单一事实源：他处切换时此处同步换算。
     ref.listen<WeightUnit>(weightUnitProvider, (prev, next) {
-      if (!_kgFocus.hasFocus &&
-          !_busy &&
-          canSwitchWeight(_controller.text, _unit)) {
+      if (!_kgFocus.hasFocus && !_busy && _canConvert) {
         _applyUnit(next);
       }
     });
