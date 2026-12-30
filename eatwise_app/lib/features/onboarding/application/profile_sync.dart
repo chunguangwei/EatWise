@@ -218,6 +218,28 @@ bool planCollision(Map<String, Object?> patch, OnboardingProfile remote) {
 
 enum ProfileQueue { empty, pending, blocked, conflict }
 
+// Only an acknowledged write can announce success. Discarding a draft
+// and switching accounts also empty the queue.
+final profileAckProvider = StateProvider<DateTime?>((ref) {
+  ref.watch(authUserIdProvider);
+  return null;
+});
+final recentProfileAckProvider = Provider.autoDispose<bool>((ref) {
+  final ack = ref.watch(profileAckProvider);
+  if (ack == null || ref.watch(profileQueueProvider) != ProfileQueue.empty) {
+    return false;
+  }
+  final left = ack.add(const Duration(seconds: 5)).difference(DateTime.now());
+  if (left <= Duration.zero) return false;
+  final timer = Timer(left, () {
+    if (ref.read(profileAckProvider) == ack) {
+      ref.read(profileAckProvider.notifier).state = null;
+    }
+  });
+  ref.onDispose(timer.cancel);
+  return true;
+});
+
 final profileQueueProvider = Provider<ProfileQueue>((ref) {
   ref.watch(profileRevisionProvider);
   final uid = ref.watch(authUserIdProvider);
@@ -243,11 +265,13 @@ final class RemoteProfileSyncService implements ProfileSyncService {
     this.captureSession,
     this.canUploadProfile,
     this.onUploaded,
+    this.onProfileAck,
     this.fetchProfile,
     this.onQueueChanged,
   });
 
   final void Function()? onUploaded;
+  final void Function(String)? onProfileAck;
   final Future<UserMeView> Function()? fetchProfile;
   final void Function()? onQueueChanged;
   final bool Function()? canUploadProfile;
@@ -542,6 +566,22 @@ final class RemoteProfileSyncService implements ProfileSyncService {
           }
           await _prefs.remove(key);
           checkActiveSession();
+          if (_userId() == uid &&
+              me.id == uid &&
+              canUploadProfile?.call() != false &&
+              patch.keys.any(
+                const {
+                  'weightKg',
+                  'targetWeightKg',
+                  'targetDate',
+                  'birthYear',
+                  'heightCm',
+                  'gender',
+                  'activityLevel',
+                }.contains,
+              )) {
+            onProfileAck?.call(uid);
+          }
           onQueueChanged?.call();
           onUploaded?.call();
           if (_prefs.getString(failedKey) == raw) {
@@ -605,7 +645,19 @@ final profileSyncServiceProvider = Provider<ProfileSyncService>((ref) {
       }
     },
     fetchProfile: api.getMe,
-    onQueueChanged: () => ref.read(profileRevisionProvider.notifier).state++,
+    onQueueChanged: () {
+      if (ref
+          .read(sharedPreferencesProvider)
+          .containsKey('profile_dirty_${ref.read(authUserIdProvider)}')) {
+        ref.read(profileAckProvider.notifier).state = null;
+      }
+      ref.read(profileRevisionProvider.notifier).state++;
+    },
+    onProfileAck: (uid) {
+      if (ref.read(authUserIdProvider) == uid) {
+        ref.read(profileAckProvider.notifier).state = DateTime.now();
+      }
+    },
     onUploaded: () => ref.invalidate(userMeProvider),
     canUploadProfile: () => ref.read(healthAllowedProvider),
     captureSession: () => SessionLease.capture(ref.read(apiDioProvider)),

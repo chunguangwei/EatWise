@@ -9,6 +9,7 @@ import 'package:eatwise/core/widgets/glass.dart';
 import 'package:eatwise/core/widgets/quiet_tabs.dart';
 import 'package:eatwise/features/account/application/weight_unit_controller.dart';
 import 'package:eatwise/features/account/domain/weight_unit.dart';
+import 'package:eatwise/features/onboarding/application/profile_sync.dart';
 import 'package:eatwise/features/reports/application/report_aggregation.dart'
     show TrendBucket, TrendPoint;
 import 'package:eatwise/features/reports/application/reports_controller.dart';
@@ -62,6 +63,13 @@ class _ReportTrendSectionState extends ConsumerState<ReportTrendSection> {
         ref.watch(weightUnitProvider) == WeightUnit.jin;
     final strings = Translations.of(context);
     final body = strings.settings.bodyProfile;
+    final queue = dimension == ReportDimension.weight
+        ? ref.watch(profileQueueProvider)
+        : ProfileQueue.empty;
+    final synced =
+        dimension == ReportDimension.weight &&
+        ref.watch(recentProfileAckProvider);
+    final conflict = queue == ProfileQueue.conflict;
     String goalLine(double kg) => jin
         ? body.lineJin(value: weightText(kgToJin(kg)))
         : trend.targetLine(kg: weightText(kg));
@@ -173,6 +181,26 @@ class _ReportTrendSectionState extends ConsumerState<ReportTrendSection> {
             },
             onSelected: ref.read(reportRangeProvider.notifier).select,
           ),
+          if (synced || queue == ProfileQueue.pending)
+            Semantics(
+              liveRegion: true,
+              child: Text(
+                synced ? body.syncedSave : body.pendingSave,
+                key: const ValueKey('trend.syncStatus'),
+                style: textStyles.textSm.copyWith(color: colors.textPrimary),
+              ),
+            ),
+          if (conflict || queue == ProfileQueue.blocked)
+            TextButton.icon(
+              key: const ValueKey('trend.resolve'),
+              onPressed: () => context.push(
+                conflict
+                    ? '/settings/body-profile?review=1'
+                    : '/settings/body-profile',
+              ),
+              icon: const Icon(Icons.sync_problem_rounded),
+              label: Text(conflict ? body.reviewConflict : body.saveRejected),
+            ),
           if (dimension == ReportDimension.fasting)
             AppQuietTabs<_FastingView>(
               values: const <_FastingView>[
