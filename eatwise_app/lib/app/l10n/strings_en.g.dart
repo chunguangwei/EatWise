@@ -1578,6 +1578,8 @@ class _Translations$settings$bodyProfile$en extends Translations$settings$bodyPr
 	@override String comparisonJin({required Object current, required Object target}) => 'Current ${current} jin · Target ${target} jin';
 	@override String goalJin({required Object value}) => '${value} jin to goal';
 	@override String lineJin({required Object value}) => 'Goal ${value} jin';
+	@override String get reviewConflict => 'Review conflicting weight plans';
+	@override String get saveRejected => 'Profile not synced. Check your entries and save again.';
 	@override String get planChanged => 'Weight plan updated';
 	@override String get draftLabel => 'Local draft';
 	@override String get remoteLabel => 'Other device';
@@ -3667,6 +3669,8 @@ extension on TranslationsEn {
 			'settings.bodyProfile.comparisonJin' => ({required Object current, required Object target}) => 'Current ${current} jin · Target ${target} jin',
 			'settings.bodyProfile.goalJin' => ({required Object value}) => '${value} jin to goal',
 			'settings.bodyProfile.lineJin' => ({required Object value}) => 'Goal ${value} jin',
+			'settings.bodyProfile.reviewConflict' => 'Review conflicting weight plans',
+			'settings.bodyProfile.saveRejected' => 'Profile not synced. Check your entries and save again.',
 			'settings.bodyProfile.planChanged' => 'Weight plan updated',
 			'settings.bodyProfile.draftLabel' => 'Local draft',
 			'settings.bodyProfile.remoteLabel' => 'Other device',
@@ -3772,10 +3776,10 @@ extension on TranslationsEn {
 			'settings.chain.statusNotDownloaded' => 'Not downloaded',
 			'settings.chain.statusDownloading' => 'Downloading',
 			'settings.chain.statusPaused' => 'Paused',
-			'settings.chain.statusError' => 'Download failed',
-			'settings.chain.statusUnknown' => 'Not ready',
 			_ => null,
 		} ?? switch (path) {
+			'settings.chain.statusError' => 'Download failed',
+			'settings.chain.statusUnknown' => 'Not ready',
 			'settings.chain.statusConfigured' => 'Configured',
 			'settings.chain.statusNotConfigured' => 'Not configured',
 			'settings.chain.current' => 'Active',

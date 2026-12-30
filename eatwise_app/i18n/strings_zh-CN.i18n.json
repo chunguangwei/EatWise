@@ -1166,6 +1166,8 @@
       "comparisonJin": "当前 ${current} 斤 · 目标 ${target} 斤",
       "goalJin": "距目标还有 ${value} 斤",
       "lineJin": "目标 ${value} 斤",
+      "reviewConflict": "体重计划有冲突，点此核对",
+      "saveRejected": "档案未同步，请检查后重新保存",
       "planChanged": "体重计划有更新",
       "draftLabel": "本机草稿",
       "remoteLabel": "其他设备",

@@ -216,7 +216,7 @@ bool planCollision(Map<String, Object?> patch, OnboardingProfile remote) {
   );
 }
 
-enum ProfileQueue { empty, pending, blocked }
+enum ProfileQueue { empty, pending, blocked, conflict }
 
 final profileQueueProvider = Provider<ProfileQueue>((ref) {
   ref.watch(profileRevisionProvider);
@@ -225,9 +225,13 @@ final profileQueueProvider = Provider<ProfileQueue>((ref) {
   final prefs = ref.watch(sharedPreferencesProvider);
   final raw = prefs.getString('profile_dirty_$uid');
   if (raw == null) return ProfileQueue.empty;
-  return prefs.getString('profile_failed_$uid') == raw
-      ? ProfileQueue.blocked
-      : ProfileQueue.pending;
+  if (prefs.getString('profile_failed_$uid') != raw) {
+    return ProfileQueue.pending;
+  }
+  return prefs.getInt('profile_rejection_$uid') != 400 &&
+          RemoteProfileSyncService.pendingPlan(prefs, uid) != null
+      ? ProfileQueue.conflict
+      : ProfileQueue.blocked;
 });
 
 final class RemoteProfileSyncService implements ProfileSyncService {
@@ -381,6 +385,7 @@ final class RemoteProfileSyncService implements ProfileSyncService {
     _filter(merged);
     unawaited(_prefs.setString(key, jsonEncode(merged)));
     unawaited(_prefs.remove(_failedKey(uid)));
+    unawaited(_prefs.remove('profile_rejection_$uid'));
     onQueueChanged?.call();
   }
 
@@ -549,6 +554,9 @@ final class RemoteProfileSyncService implements ProfileSyncService {
         if (error is BusinessApiException &&
             (error.httpStatus == 400 || error.httpStatus == 409)) {
           if (_prefs.getString(key) == raw) {
+            await _prefs.setInt('profile_rejection_$uid', error.httpStatus);
+            checkActiveSession();
+            if (_prefs.getString(key) != raw) continue;
             await _prefs.setString(failedKey, raw);
             checkActiveSession();
             onQueueChanged?.call();

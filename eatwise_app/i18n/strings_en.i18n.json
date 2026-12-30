@@ -1167,6 +1167,8 @@
       "comparisonJin": "Current ${current} jin · Target ${target} jin",
       "goalJin": "${value} jin to goal",
       "lineJin": "Goal ${value} jin",
+      "reviewConflict": "Review conflicting weight plans",
+      "saveRejected": "Profile not synced. Check your entries and save again.",
       "planChanged": "Weight plan updated",
       "draftLabel": "Local draft",
       "remoteLabel": "Other device",

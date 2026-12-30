@@ -785,7 +785,11 @@ class _WeightDialogState extends ConsumerState<_WeightDialog> {
       _error = null;
     });
     if (kg != null) {
-      _controller.text = formatWeightForUnit(kg, unit);
+      final text = formatWeightForUnit(kg, unit);
+      _controller.value = TextEditingValue(
+        text: text,
+        selection: TextSelection.collapsed(offset: text.length),
+      );
     }
   }
 
@@ -1039,36 +1043,43 @@ class _WeightDialogState extends ConsumerState<_WeightDialog> {
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 if (inlineUnits)
-                                  PopupMenuButton<WeightUnit>(
+                                  TextFieldTapRegion(
                                     key: const ValueKey('weight.compactUnit'),
-                                    initialValue: _unit,
-                                    onSelected: _onUnitChanged,
-                                    itemBuilder: (_) => [
-                                      PopupMenuItem(
-                                        value: WeightUnit.kg,
-                                        child: Text(s.weightUnitKg),
-                                      ),
-                                      PopupMenuItem(
-                                        value: WeightUnit.jin,
-                                        child: Text(s.weightUnitJin),
-                                      ),
-                                    ],
-                                    child: ConstrainedBox(
-                                      constraints: const BoxConstraints(
-                                        minHeight: 48,
-                                        minWidth: 48,
-                                      ),
-                                      child: Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          Text(
-                                            _unit == WeightUnit.kg
-                                                ? s.weightUnitKg
-                                                : s.weightUnitJin,
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        for (final unit in WeightUnit.values)
+                                          Semantics(
+                                            selected: _unit == unit,
+                                            child: TextButton(
+                                              key: ValueKey(
+                                                'weight.unit.${unit.name}',
+                                              ),
+                                              style: TextButton.styleFrom(
+                                                minimumSize: const Size(48, 48),
+                                                padding: EdgeInsets.zero,
+                                                backgroundColor: unit == _unit
+                                                    ? Theme.of(context)
+                                                          .colorScheme
+                                                          .secondaryContainer
+                                                    : null,
+                                                foregroundColor: unit == _unit
+                                                    ? Theme.of(context)
+                                                          .colorScheme
+                                                          .onSecondaryContainer
+                                                    : colors.textPrimary,
+                                              ),
+                                              onPressed: _busy
+                                                  ? null
+                                                  : () => _onUnitChanged(unit),
+                                              child: Text(
+                                                unit == WeightUnit.kg
+                                                    ? s.weightUnitKg
+                                                    : s.weightUnitJin,
+                                              ),
+                                            ),
                                           ),
-                                          const Icon(Icons.arrow_drop_down),
-                                        ],
-                                      ),
+                                      ],
                                     ),
                                   ),
                                 IconButton(

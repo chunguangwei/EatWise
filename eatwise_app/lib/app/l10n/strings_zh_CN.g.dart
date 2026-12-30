@@ -2990,6 +2990,12 @@ class Translations$settings$bodyProfile$zh_CN {
 	/// zh-CN: '目标 ${value} 斤'
 	String lineJin({required Object value}) => '目标 ${value} 斤';
 
+	/// zh-CN: '体重计划有冲突，点此核对'
+	String get reviewConflict => '体重计划有冲突，点此核对';
+
+	/// zh-CN: '档案未同步，请检查后重新保存'
+	String get saveRejected => '档案未同步，请检查后重新保存';
+
 	/// zh-CN: '体重计划有更新'
 	String get planChanged => '体重计划有更新';
 
@@ -6158,6 +6164,8 @@ extension on Translations {
 			'settings.bodyProfile.comparisonJin' => ({required Object current, required Object target}) => '当前 ${current} 斤 · 目标 ${target} 斤',
 			'settings.bodyProfile.goalJin' => ({required Object value}) => '距目标还有 ${value} 斤',
 			'settings.bodyProfile.lineJin' => ({required Object value}) => '目标 ${value} 斤',
+			'settings.bodyProfile.reviewConflict' => '体重计划有冲突，点此核对',
+			'settings.bodyProfile.saveRejected' => '档案未同步，请检查后重新保存',
 			'settings.bodyProfile.planChanged' => '体重计划有更新',
 			'settings.bodyProfile.draftLabel' => '本机草稿',
 			'settings.bodyProfile.remoteLabel' => '其他设备',
@@ -6263,10 +6271,10 @@ extension on Translations {
 			'settings.chain.statusNotDownloaded' => '未下载',
 			'settings.chain.statusDownloading' => '下载中',
 			'settings.chain.statusPaused' => '已暂停',
-			'settings.chain.statusError' => '下载失败',
-			'settings.chain.statusUnknown' => '未就绪',
 			_ => null,
 		} ?? switch (path) {
+			'settings.chain.statusError' => '下载失败',
+			'settings.chain.statusUnknown' => '未就绪',
 			'settings.chain.statusConfigured' => '已配置',
 			'settings.chain.statusNotConfigured' => '未配置',
 			'settings.chain.current' => '当前生效',

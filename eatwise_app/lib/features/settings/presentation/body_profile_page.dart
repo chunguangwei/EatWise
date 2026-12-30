@@ -34,7 +34,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 /// 保存即重算当日营养目标（D-04 + 缺口法，历史不回溯）；
 /// 登录态同步 PATCH /users/me（U2）。
 class BodyProfilePage extends ConsumerStatefulWidget {
-  const BodyProfilePage({super.key});
+  const BodyProfilePage({super.key, this.reviewConflict = false});
+  final bool reviewConflict;
 
   @override
   ConsumerState<BodyProfilePage> createState() => _BodyProfilePageState();
@@ -45,12 +46,16 @@ class _BodyProfilePageState extends ConsumerState<BodyProfilePage> {
   Widget build(BuildContext context) {
     final uid = ref.watch(authUserIdProvider);
     final allowed = ref.watch(healthAllowedProvider);
-    return _ProfileEditor(key: ValueKey((uid, allowed)));
+    return _ProfileEditor(
+      reviewConflict: widget.reviewConflict,
+      key: ValueKey((uid, allowed)),
+    );
   }
 }
 
 class _ProfileEditor extends ConsumerStatefulWidget {
-  const _ProfileEditor({super.key});
+  const _ProfileEditor({super.key, required this.reviewConflict});
+  final bool reviewConflict;
   @override
   ConsumerState<_ProfileEditor> createState() => _ProfileEditorState();
 }
@@ -102,6 +107,7 @@ class _ProfileEditorState extends ConsumerState<_ProfileEditor> {
   }
 
   bool _reviewing = false;
+  bool _opened = false;
   bool _leaving = false;
   bool _discarding = false;
   Future<void> _confirmLeave() async {
@@ -367,12 +373,38 @@ class _ProfileEditorState extends ConsumerState<_ProfileEditor> {
         me.hasValue && !_saving && (_changed(initial) || _pendingConflict());
 
     final queue = ref.watch(profileQueueProvider);
+    if (widget.reviewConflict &&
+        !_opened &&
+        conflict &&
+        queue == ProfileQueue.conflict) {
+      _opened = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted &&
+            ModalRoute.of(context)?.isCurrent == true &&
+            _pendingConflict()) {
+          unawaited(_review(saving: false));
+        }
+      });
+    }
     ref.listen(profileQueueProvider, (before, after) {
       if (mounted &&
           !_saving &&
           before == ProfileQueue.pending &&
           after != ProfileQueue.pending) {
-        setState(() => _feedback = null);
+        setState(() {
+          _clearSuccess();
+          _feedback = null;
+          if (after == ProfileQueue.empty &&
+              !dirty &&
+              ref.read(healthAllowedProvider) &&
+              ModalRoute.of(context)?.isCurrent == true &&
+              !_editorFocus.hasFocus) {
+            _feedback = t.settings.bodyProfile.syncedSave;
+            _successTimer = Timer(const Duration(seconds: 3), () {
+              if (mounted) setState(_clearSuccess);
+            });
+          }
+        });
       }
     });
     final effective = _edited ? _draft : initial;
@@ -380,6 +412,7 @@ class _ProfileEditorState extends ConsumerState<_ProfileEditor> {
     final compact =
         MediaQuery.orientationOf(context) == Orientation.landscape &&
         MediaQuery.viewInsetsOf(context).bottom > 0;
+    final keyboard = MediaQuery.viewInsetsOf(context).bottom > 0;
     final fields = t.onboarding.profile;
 
     return PopScope<Object?>(
@@ -433,7 +466,13 @@ class _ProfileEditorState extends ConsumerState<_ProfileEditor> {
                 )
               : Text(t.settings.bodyProfile.title),
           actions: [
-            if (conflict)
+            if (conflict && keyboard && !compact)
+              TextButton(
+                key: const ValueKey('profile.reload'),
+                onPressed: () => _review(saving: false),
+                child: Text(t.settings.bodyProfile.reloadPlan),
+              )
+            else if (conflict)
               IconButton(
                 key: const ValueKey('profile.conflict'),
                 tooltip: t.settings.bodyProfile.reloadPlan,
@@ -449,7 +488,7 @@ class _ProfileEditorState extends ConsumerState<_ProfileEditor> {
               ),
           ],
         ),
-        bottomNavigationBar: _feedback == null
+        bottomNavigationBar: keyboard || _feedback == null
             ? null
             : SafeArea(
                 top: false,
@@ -604,11 +643,11 @@ class _ProfileEditorState extends ConsumerState<_ProfileEditor> {
                             queue != ProfileQueue.empty &&
                             _feedback == null)
                           Text(
-                            queue == ProfileQueue.blocked
-                                ? t.record.customFood.badgeSyncFailed
+                            queue != ProfileQueue.pending
+                                ? t.settings.bodyProfile.saveRejected
                                 : t.settings.bodyProfile.pendingSave,
                           ),
-                        if (conflict) ...[
+                        if (conflict && !keyboard) ...[
                           Text(t.settings.bodyProfile.remoteChange),
                           TextButton(
                             key: const ValueKey('profile.reload'),

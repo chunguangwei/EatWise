@@ -347,6 +347,15 @@ void main() {
     remote(85);
     await tester.pumpAndSettle();
     expect(value(), '75.25');
+    tester.view.viewInsets = const FakeViewPadding(bottom: 900);
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey('profile.reload')).hitTestable(),
+      findsOneWidget,
+    );
+    expect(value(), '75.25');
+    tester.view.viewInsets = FakeViewPadding.zero;
+    await tester.pumpAndSettle();
     expect(find.text('重新加载'), findsOneWidget);
     await tapVisible(tester, const ValueKey('profile.reload'));
     await tester.pumpAndSettle();
