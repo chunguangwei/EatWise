@@ -477,12 +477,12 @@ void main() {
     expect(find.text('请输入 40 到 600 之间的数（斤）'), findsOneWidget);
     expect(weightStore.loadRange(todayKey(), todayKey()), isEmpty);
 
-    // 131 斤 → 存 65.5 kg；卡片仍按 kg 展示。
+    // 131 斤 → 存 65.5 kg；卡片按斤展示。
     await tester.enterText(find.byType(TextField).first, '131');
     await tester.tap(find.text('确认记录'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
-    expect(find.text('65.5 千克'), findsOneWidget);
+    expect(find.text('131.0 斤'), findsOneWidget);
     expect(weightStore.loadRange(todayKey(), todayKey())[todayKey()], 65.5);
 
     // 偏好持久化：三处输入共用同一键。
@@ -504,7 +504,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
     expect(weightStore.loadRange(todayKey(), todayKey())[todayKey()], 85.0);
-    expect(find.text('85.0 千克'), findsOneWidget);
+    expect(find.text('170.0 斤'), findsOneWidget);
 
     // 切回公斤：已输入的斤数换算回 kg 显示。
     await tester.tap(find.text('体重'));

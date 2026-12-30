@@ -40,6 +40,54 @@ void main() {
     return (sync: sync, calls: calls);
   }
 
+  for (final conflict in [false, true]) {
+    test('离线清空目标遇到版本变化，实际目标冲突=$conflict', () async {
+      final calls = <Map<String, Object?>>[];
+      final fresh = UserMeView(
+        id: uid,
+        username: 'u',
+        maskedPhone: '',
+        targetWeightKg: conflict ? 75.875 : 75.375,
+        version: 6,
+        weightKg: 81,
+      );
+      final sync = RemoteProfileSyncService(
+        (patch) async {
+          calls.add(patch);
+          if (calls.length == 1) {
+            throw const BusinessApiException(
+              httpStatus: 409,
+              code: 'CONFLICT',
+              message: 'conflict',
+            );
+          }
+          return fresh;
+        },
+        () => true,
+        prefs,
+        () => uid,
+        fetchProfile: () async => fresh,
+      );
+      final submit = sync.submit({
+        'expectedVersion': 5,
+        'targetWeightKg': null,
+        '_planBase': {'targetWeightKg': 75.375},
+      });
+      if (conflict) {
+        await expectLater(submit, throwsA(isA<BusinessApiException>()));
+        await sync.flushDirty();
+        expect(calls, hasLength(1));
+        expect(prefs.getString(dirtyKey), isNotNull);
+      } else {
+        await submit;
+        expect(calls, hasLength(2));
+        expect(calls.last, {'expectedVersion': 6, 'targetWeightKg': null});
+        expect(prefs.getString(dirtyKey), isNull);
+      }
+      expect(calls.first.containsKey('_planBase'), isFalse);
+    });
+  }
+
   test('版本冲突不自动覆盖，放弃计划仍保留其他待同步字段', () async {
     var attempts = 0;
     final sync = RemoteProfileSyncService(

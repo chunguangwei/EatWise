@@ -250,6 +250,11 @@ class _WeightCard extends ConsumerStatefulWidget {
   ConsumerState<_WeightCard> createState() => _WeightCardState();
 }
 
+String _displayWeight(RecordStrings s, double kg, WeightUnit unit) =>
+    unit == WeightUnit.jin
+    ? '${weightText(kgToJin(kg))} ${s.weightUnitJin}'
+    : s.weightCurrent(weightText(kg));
+
 class _WeightCardState extends ConsumerState<_WeightCard> {
   bool _retrying = false;
   Future<void> _review(MapEntry<String, WeightLogEntry> item) async {
@@ -277,6 +282,7 @@ class _WeightCardState extends ConsumerState<_WeightCard> {
                   ModalRoute.of(context)?.isCurrent == false))) {
         return;
       }
+      final unit = scope.read(weightUnitProvider);
       Widget comparison(String source, WeightLogEntry? row) {
         final fat = row?.bodyFatPct;
         return Padding(
@@ -288,9 +294,7 @@ class _WeightCardState extends ConsumerState<_WeightCard> {
               if (row == null || row.deleted)
                 Text(s.noWeight)
               else ...[
-                Text(
-                  '${s.weightTitle}  ${s.weightCurrent(weightText(row.kg))}',
-                ),
+                Text('${s.weightTitle}  ${_displayWeight(s, row.kg, unit)}'),
                 Text(
                   '${s.fatTitle}  ${fat == null ? s.missingFat : "${fat.toStringAsFixed(1)}%"}',
                 ),
@@ -509,6 +513,7 @@ class _WeightCardState extends ConsumerState<_WeightCard> {
     final day = localDayKey(ref.watch(localDayProvider));
     final row = store.entryForDay(day);
     final weight = row?.deleted == true ? null : row;
+    final unit = ref.watch(weightUnitProvider);
     final allowed =
         store.userId != 'anonymous' && ref.watch(healthAllowedProvider);
     final conflict = allowed ? store.conflicts().firstOrNull : null;
@@ -558,7 +563,7 @@ class _WeightCardState extends ConsumerState<_WeightCard> {
                 Text(
                   weight == null
                       ? s.weightNotLogged
-                      : s.weightCurrent(weightText(weight.kg)),
+                      : _displayWeight(s, weight.kg, unit),
                   style: textStyles.textSm.copyWith(
                     color: weight == null
                         ? colors.textSecondary
@@ -1140,9 +1145,8 @@ class _WeightDialogState extends ConsumerState<_WeightDialog> {
                             ),
                           ),
                         ),
-                        if (!sideActions || widget.current != null)
-                          const SizedBox(height: 12),
-                        if (!sideActions || widget.current != null)
+                        if (!sideActions) const SizedBox(height: 12),
+                        if (!sideActions)
                           Wrap(
                             alignment: WrapAlignment.end,
                             crossAxisAlignment: WrapCrossAlignment.center,
@@ -1199,6 +1203,18 @@ class _WeightDialogState extends ConsumerState<_WeightDialog> {
                                     : () => Navigator.of(context).pop(false),
                               ),
                               hide,
+                              if (widget.current != null)
+                                IconButton(
+                                  key: const ValueKey('record.weight.delete'),
+                                  tooltip: s.weightDeleteAction,
+                                  onPressed: _busy
+                                      ? null
+                                      : () => unawaited(_delete(s)),
+                                  icon: Icon(
+                                    Icons.delete_outline,
+                                    color: Theme.of(context).colorScheme.error,
+                                  ),
+                                ),
                             ],
                           ),
                           if (inlineUnits)
