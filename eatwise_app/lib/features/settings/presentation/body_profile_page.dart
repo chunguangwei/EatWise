@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:eatwise/app/l10n/strings.g.dart';
 import 'package:eatwise/core/network/api_error_text.dart';
 import 'package:eatwise/core/network/api_exception.dart';
@@ -5,6 +7,7 @@ import 'package:eatwise/core/theme/app_colors.dart';
 import 'package:eatwise/core/theme/app_spacing.dart';
 import 'package:eatwise/core/theme/app_text_styles.dart';
 import 'package:eatwise/features/account/application/weight_unit_controller.dart';
+import 'package:eatwise/features/account/domain/weight_unit.dart';
 import 'package:eatwise/features/account/presentation/body_profile_form.dart';
 import 'package:eatwise/features/account/presentation/weight_goal_fields.dart';
 import 'package:eatwise/features/auth/application/auth_providers.dart';
@@ -55,6 +58,7 @@ class _ProfileEditorState extends ConsumerState<_ProfileEditor> {
     targetDate: () => _targetDate,
   );
   void _load(OnboardingProfile initial) {
+    _clearSuccess();
     _units = WeightFormUnits(ref.read(weightUnitProvider));
     _baseline = initial;
     _profile = initial;
@@ -83,8 +87,104 @@ class _ProfileEditorState extends ConsumerState<_ProfileEditor> {
   final _scroll = ScrollController();
   final _editorFocus = FocusNode(canRequestFocus: false);
   String? _feedback;
+  Timer? _successTimer;
+  void _clearSuccess() {
+    if (_successTimer != null) {
+      _successTimer?.cancel();
+      _successTimer = null;
+      _feedback = null;
+    }
+  }
+
+  bool _reviewing = false;
+  OnboardingProfile _latest() => ref
+      .read(bodyProfileServiceProvider)
+      .initialProfile(ref.read(userMeProvider).valueOrNull);
+  Future<void> _review({required bool saving}) async {
+    if (_reviewing || _saving) return;
+    _reviewing = true;
+    FocusScope.of(context).unfocus();
+    try {
+      while (true) {
+        if (!mounted) return;
+        final remote = _latest();
+        final local = _draft;
+        final labels = Translations.of(context).settings.bodyProfile;
+        String kg(double? value) => value == null
+            ? labels.unsetValue
+            : '${formatWeightForUnit(value, WeightUnit.kg)} kg';
+        String describe(OnboardingProfile value) => [
+          if (local.weightKg != remote.weightKg)
+            '${labels.startLabel}  ${kg(value.weightKg)}',
+          if (local.targetWeightKg != remote.targetWeightKg)
+            '${labels.goalLabel}  ${kg(value.targetWeightKg)}',
+          if (local.targetDate != remote.targetDate)
+            '${labels.dateLabel}  ${value.targetDate ?? labels.unsetValue}',
+        ].join('\n');
+        final accepted = await showDialog<bool>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            scrollable: true,
+            title: Text(labels.planChanged),
+            content: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                for (final item in [
+                  (labels.draftLabel, local),
+                  (labels.remoteLabel, remote),
+                ]) ...[
+                  Text(item.$1, style: Theme.of(ctx).textTheme.titleSmall),
+                  Text(describe(item.$2)),
+                  const SizedBox(height: 12),
+                ],
+                if (!saving) Text(labels.discardDraft),
+              ],
+            ),
+            actions: [
+              TextButton(
+                key: const ValueKey('profile.keep'),
+                onPressed: () => Navigator.pop(ctx, false),
+                child: Text(labels.keepEditing),
+              ),
+              FilledButton(
+                key: const ValueKey('profile.accept'),
+                onPressed: () => Navigator.pop(ctx, true),
+                child: Text(saving ? labels.saveDraft : labels.useRemote),
+              ),
+            ],
+          ),
+        );
+        if (!mounted || accepted != true) return;
+        if (remote != _latest()) continue;
+        if (saving) {
+          await _save(context);
+        } else {
+          setState(() => _load(remote));
+        }
+        return;
+      }
+    } finally {
+      _reviewing = false;
+    }
+  }
+
+  bool _overwrites(OnboardingProfile remote) {
+    final base = _baseline;
+    if (base == null) return false;
+    bool collides(Object? a, Object? b, Object? c) =>
+        a != b && a != c && b != c;
+    return collides(base.weightKg, _draft.weightKg, remote.weightKg) ||
+        collides(
+          base.targetWeightKg,
+          _draft.targetWeightKg,
+          remote.targetWeightKg,
+        ) ||
+        collides(base.targetDate, _draft.targetDate, remote.targetDate);
+  }
+
   @override
   void dispose() {
+    _successTimer?.cancel();
     _scroll.dispose();
     _editorFocus.dispose();
     super.dispose();
@@ -92,8 +192,8 @@ class _ProfileEditorState extends ConsumerState<_ProfileEditor> {
 
   void _focusChanged(bool focused) {
     if (focused) {
-      if (_feedback != null) {
-        setState(() => _feedback = null);
+      if (_successTimer != null) {
+        setState(_clearSuccess);
       }
       return;
     }
@@ -158,52 +258,19 @@ class _ProfileEditorState extends ConsumerState<_ProfileEditor> {
         toolbarHeight: MediaQuery.sizeOf(context).height < 480 ? 48 : null,
         title: Text(t.settings.bodyProfile.title),
         actions: [
+          if (conflict)
+            IconButton(
+              key: const ValueKey('profile.conflict'),
+              tooltip: t.settings.bodyProfile.reloadPlan,
+              icon: const Icon(Icons.sync_problem_rounded),
+              onPressed: () => _review(saving: false),
+            ),
           if (MediaQuery.viewInsetsOf(context).bottom > 0)
             IconButton(
               key: const ValueKey('profile.hideKeyboard'),
               tooltip: t.record.weight.hideKeys,
               icon: const Icon(Icons.keyboard_hide_outlined),
               onPressed: () => FocusScope.of(context).unfocus(),
-            ),
-          if (conflict)
-            IconButton(
-              key: const ValueKey('profile.conflict'),
-              tooltip: t.settings.bodyProfile.reloadPlan,
-              icon: const Icon(Icons.sync_problem_rounded),
-              onPressed: () {
-                FocusScope.of(context).unfocus();
-                showDialog<bool>(
-                  context: context,
-                  builder: (ctx) => AlertDialog(
-                    scrollable: true,
-                    content: Text(t.settings.bodyProfile.remoteChange),
-                    actions: [
-                      TextButton(
-                        onPressed: () => Navigator.pop(ctx, false),
-                        child: Text(
-                          MaterialLocalizations.of(ctx).cancelButtonLabel,
-                        ),
-                      ),
-                      FilledButton(
-                        onPressed: () => Navigator.pop(ctx, true),
-                        child: Text(t.settings.bodyProfile.reloadPlan),
-                      ),
-                    ],
-                  ),
-                ).then((reload) {
-                  if (reload == true && mounted && !_saving) {
-                    setState(
-                      () => _load(
-                        ref
-                            .read(bodyProfileServiceProvider)
-                            .initialProfile(
-                              ref.read(userMeProvider).valueOrNull,
-                            ),
-                      ),
-                    );
-                  }
-                });
-              },
             ),
         ],
       ),
@@ -359,10 +426,7 @@ class _ProfileEditorState extends ConsumerState<_ProfileEditor> {
                         Text(t.settings.bodyProfile.remoteChange),
                         TextButton(
                           key: const ValueKey('profile.reload'),
-                          onPressed: () {
-                            FocusScope.of(context).unfocus();
-                            setState(() => _load(initial));
-                          },
+                          onPressed: () => _review(saving: false),
                           child: Text(t.settings.bodyProfile.reloadPlan),
                         ),
                       ],
@@ -372,7 +436,7 @@ class _ProfileEditorState extends ConsumerState<_ProfileEditor> {
                         ),
                         onPressed: !_valid || !_goalValid || _saving
                             ? null
-                            : () => _save(context),
+                            : _checkAndSave,
                         style: FilledButton.styleFrom(
                           backgroundColor: colors.actionPrimary,
                           minimumSize: const Size.fromHeight(AppSpacing.s12),
@@ -387,10 +451,34 @@ class _ProfileEditorState extends ConsumerState<_ProfileEditor> {
     );
   }
 
+  // Narrow the window between periodic foreground refreshes. Offline saves
+  // still use the existing persistent queue.
+  Future<void> _checkAndSave() async {
+    if (_saving || _reviewing) return;
+    final uid = ref.read(authUserIdProvider);
+    if (uid != 'anonymous' &&
+        ref.read(userMeProvider).valueOrNull?.version != null) {
+      setState(() => _saving = true);
+      try {
+        final fresh = await ref.refresh(userMeProvider.future);
+        if (fresh != null && fresh.id != uid) return;
+      } finally {
+        if (mounted) setState(() => _saving = false);
+      }
+      if (!mounted || uid != ref.read(authUserIdProvider)) return;
+    }
+    if (_overwrites(_latest())) {
+      await _review(saving: true);
+    } else {
+      await _save(context);
+    }
+  }
+
   Future<void> _save(BuildContext context) async {
     final t = Translations.of(context);
     if (_saving) return;
     FocusScope.of(context).unfocus();
+    _clearSuccess();
     setState(() => _saving = true);
     try {
       final submitted = _profile.copyWith(
@@ -409,6 +497,9 @@ class _ProfileEditorState extends ConsumerState<_ProfileEditor> {
       _feedback = goal.usedFallback
           ? status
           : '$status · ${labels.goalUpdated(kcal: goal.targetKcal)}';
+      _successTimer = Timer(const Duration(seconds: 4), () {
+        if (mounted) setState(_clearSuccess);
+      });
     } on ApiException catch (e) {
       if (!context.mounted || e is SessionChangedException) return;
       final error = apiErrorDisplayMessage(t, e);

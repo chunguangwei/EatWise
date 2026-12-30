@@ -7,6 +7,16 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 /// 体重单位（公斤/斤）换算与偏好持久化（真机走查防呆：按斤填体重）。
 void main() {
+  test('切换只接受各自范围内的完整值，空值可切换', () {
+    expect(canSwitchWeight('20', WeightUnit.kg), isTrue);
+    expect(canSwitchWeight('40', WeightUnit.jin, target: true), isFalse);
+    expect(canSwitchWeight('50', WeightUnit.jin, target: true), isTrue);
+    expect(canSwitchWeight('300', WeightUnit.kg), isTrue);
+    expect(canSwitchWeight('301', WeightUnit.kg), isFalse);
+    expect(canSwitchWeight('600', WeightUnit.jin), isTrue);
+    expect(canSwitchWeight('602', WeightUnit.jin), isFalse);
+    expect(canSwitchWeight('', WeightUnit.kg), isTrue);
+  });
   test('体重整段解析，不能静默去符号或拼接数字', () {
     for (final v in ['25,5', '25，5', '25.5', '25．5']) {
       expect(parseWeightNumber(v), 25.5);

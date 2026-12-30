@@ -4,6 +4,8 @@
 /// 表单展示的换算层（1 斤 = 0.5 kg），保存前除以 2 转回 kg。
 library;
 
+import 'package:eatwise/features/onboarding/domain/onboarding_profile.dart';
+
 /// 体重输入单位（默认公斤）。
 enum WeightUnit { kg, jin }
 
@@ -63,3 +65,12 @@ bool canConvertWeight(String raw) =>
 
 bool samePlanTarget(double? a, double? b) =>
     a == null || b == null ? a == b : weightGrams(a) == weightGrams(b);
+
+/// Reject out-of-range values before conversion so both directions remain valid.
+bool canSwitchWeight(String raw, WeightUnit unit, {bool target = false}) {
+  if (raw.trim().isEmpty) return true;
+  final value = parseWeightNumber(raw);
+  if (value == null) return false;
+  final kg = unit == WeightUnit.jin ? jinToKg(value) : value;
+  return target ? isValidTargetWeightKg(kg) : isValidWeightKg(kg);
+}

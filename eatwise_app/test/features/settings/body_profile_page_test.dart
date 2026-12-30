@@ -315,7 +315,25 @@ void main() {
     expect(find.text('重新加载'), findsOneWidget);
     await tapVisible(tester, const ValueKey('profile.reload'));
     await tester.pumpAndSettle();
-    expect(value(), '85');
+    expect(value(), '75.25');
+    await tester.tap(find.byKey(const ValueKey('profile.keep')));
+    await tester.pumpAndSettle();
+    expect(value(), '75.25');
+    await tapVisible(tester, const ValueKey('settings.bodyProfile.save'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('85 kg'), findsOneWidget);
+    expect(store.loadProfile()!.targetWeightKg, 85);
+    remote(87);
+    await tester.tap(find.byKey(const ValueKey('profile.accept')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('87 kg'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('profile.keep')));
+    await tester.pumpAndSettle();
+    await tapVisible(tester, const ValueKey('profile.reload'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('profile.accept')));
+    await tester.pumpAndSettle();
+    expect(value(), '87');
   });
 
   testWidgets('登录后拒绝健康授权阻止填写，主动授权后才可编辑', (tester) async {

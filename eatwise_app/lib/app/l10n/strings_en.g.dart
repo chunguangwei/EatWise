@@ -1570,6 +1570,18 @@ class _Translations$settings$bodyProfile$en extends Translations$settings$bodyPr
 	@override String get localSave => 'Saved on this device';
 	@override String get syncedSave => 'Profile synced';
 	@override String get pendingSave => 'Saved locally, pending sync';
+	@override String get planChanged => 'Weight plan updated';
+	@override String get draftLabel => 'Local draft';
+	@override String get remoteLabel => 'Other device';
+	@override String get startLabel => 'Profile weight';
+	@override String get goalLabel => 'Goal weight';
+	@override String get dateLabel => 'Goal date';
+	@override String get discardDraft => 'Use the other device’s data and discard all unsaved edits here?';
+	@override String get saveDraft => 'Save my changes';
+	@override String get useRemote => 'Use other device’s data';
+	@override String get keepEditing => 'Keep editing';
+	@override String get latestMetric => 'Latest measurement';
+	@override String get unsetValue => 'Not set';
 	@override String get reloadPlan => 'Reload';
 	@override String get title => 'Body profile';
 	@override String get subtitle => 'Height, weight & more — used for precise nutrition goals';
@@ -3639,6 +3651,18 @@ extension on TranslationsEn {
 			'settings.bodyProfile.localSave' => 'Saved on this device',
 			'settings.bodyProfile.syncedSave' => 'Profile synced',
 			'settings.bodyProfile.pendingSave' => 'Saved locally, pending sync',
+			'settings.bodyProfile.planChanged' => 'Weight plan updated',
+			'settings.bodyProfile.draftLabel' => 'Local draft',
+			'settings.bodyProfile.remoteLabel' => 'Other device',
+			'settings.bodyProfile.startLabel' => 'Profile weight',
+			'settings.bodyProfile.goalLabel' => 'Goal weight',
+			'settings.bodyProfile.dateLabel' => 'Goal date',
+			'settings.bodyProfile.discardDraft' => 'Use the other device’s data and discard all unsaved edits here?',
+			'settings.bodyProfile.saveDraft' => 'Save my changes',
+			'settings.bodyProfile.useRemote' => 'Use other device’s data',
+			'settings.bodyProfile.keepEditing' => 'Keep editing',
+			'settings.bodyProfile.latestMetric' => 'Latest measurement',
+			'settings.bodyProfile.unsetValue' => 'Not set',
 			'settings.bodyProfile.reloadPlan' => 'Reload',
 			'settings.bodyProfile.title' => 'Body profile',
 			'settings.bodyProfile.subtitle' => 'Height, weight & more — used for precise nutrition goals',
@@ -3742,6 +3766,8 @@ extension on TranslationsEn {
 			'legal.consent.summary' => 'We collect and use your information per the Privacy Policy to provide fasting timers, diet logging and nutrition feedback. Data is stored in the United States with encrypted transmission. Please review and confirm the following consents:',
 			'legal.consent.agreeMain' => 'I have read and agree to the Terms of Service and Privacy Policy',
 			'legal.consent.healthTitle' => 'Separate consent for health data (optional)',
+			_ => null,
+		} ?? switch (path) {
 			'legal.consent.healthBody' => 'Your height, weight, age, gender, diet and fasting records are sensitive personal information. With your separate consent we use them to compute personalized nutrition goals and feedback, stored in the United States. You may decline (default goals will be used) without affecting basic logging. Consent applies only to this account. Guest consent does not carry over after sign-in. Enabling sync includes pending records.',
 			'legal.consent.disclaimerSummary' => 'Note: EatWise content is general healthy-lifestyle reference only — not medical advice, diagnosis, or treatment.',
 			'legal.consent.specialGroupsEntry' => 'See who should not fast',
@@ -3754,8 +3780,6 @@ extension on TranslationsEn {
 			'legal.disclaimer.notMedicalBody' => 'EatWise provides content (including fasting plans, nutrition targets, signal-light feedback and suggestions) for general healthy-lifestyle reference only. It is not medical advice, diagnosis, or treatment, and is no substitute for guidance from a physician, registered dietitian, or other qualified professional. Your nutrition targets are estimated from general formulas and may not fit your individual condition. If you have any health condition, take medication, or have a disease, consult a qualified healthcare professional before fasting or changing your diet. EatWise assumes no medical liability for consequences arising from use of this information.',
 			'legal.disclaimer.specialGroupsTitle' => 'Special Groups Notice',
 			'legal.disclaimer.specialGroupsBody' => '⚠️ Intermittent fasting is not recommended for the following groups, or should only be done under medical supervision: pregnant or breastfeeding women; minors (under 18); people with a history of or at risk for eating disorders (e.g., anorexia, bulimia); people with diabetes (especially those using insulin or glucose-lowering medication); people with hypoglycemia or hypotension; people who are underweight (BMI < 18.5); people with chronic conditions such as gout, kidney or liver disease; people recovering from recent surgery or illness; and frail older adults. If you fall into any of these categories, do not start a fasting plan and consult your doctor first.',
-			_ => null,
-		} ?? switch (path) {
 			'legal.disclaimer.short' => 'EatWise content is not medical advice',
 			'legal.privacyPolicy.title' => 'Privacy Policy',
 			'legal.privacyPolicy.body' => 'Effective date: 2026-09-28 | Version 2.0\n\nEatWise ("we", "us") is a fasting and nutrition app for users outside mainland China and the European Union. This policy explains how we collect, use, store and protect your information.\n\n1. Where we operate\nThis app is offered to users in overseas markets, Hong Kong, Macau and Taiwan. We do not actively target users in the European Union or mainland China. If you are located in those regions, local law may not apply to this service.\n\n2. Information we collect\n- Account: username and password (stored encrypted), and an optional avatar photo (uploaded by you and stored on our servers for account display). Phone-number login is not currently enabled.\n- Health and usage data: height, weight, age, gender, diet records, fasting records, water intake records, exercise and step records. These are required to provide account features (cross-device sync, nutrition goal calculation and feedback) and are stored on our servers.\n- Device and usage information: anonymized product interaction events (see Section 6).\n\n3. System health data (Apple HealthKit / Health Connect)\nWith your separate authorization, we read steps, active energy and latest weight in read-only mode, solely to display them on your device and include them in your daily burn total. This data never leaves your device: we do not upload, store or share it with any third party. You can revoke this authorization at any time in system settings or in the app.\n\n4. On-device AI and your own AI endpoint\n- On-device model (optional): you may download the Gemma model (Google, approx. 2.4 GB). Photo recognition, voice recognition, barcode recognition and nutrition estimation all run locally on your device. Photos, screenshots and audio never leave your device.\n- Your own endpoint (optional): if you configure an OpenAI-compatible endpoint, the API key is stored only on your device, and recognition/estimation requests go directly to your endpoint, governed by your own relationship with that provider. We do not relay or retain such content.\n\n5. Community content\nPosts you publish (text and images) are uploaded to and stored on our servers. Posts containing images become visible to other users after manual approval; text-only posts are visible when published. Other users may report content, which triggers removal from public view and review.\n\n6. Product analytics\nWe collect anonymized product interaction events (such as page visits and feature usage paths, using HMAC-based anonymous identifiers, without health details) solely to improve the product. You can turn off analytics collection at any time in Settings.\n\n7. Data storage and security\nData is stored in the United States (HostEONS VPS, wcg.polin.tech). Transmissions are encrypted. We apply reasonable technical and organizational measures, but no internet transmission or electronic storage is ever fully secure. Account data is retained while you use the service; after account deletion, Section 8 applies.\n\n8. Your rights and account deletion\nYou can review and correct your profile, and export your data in the app. You can delete your account in Settings: your sessions are revoked immediately, a 7-day cooling-off period begins (during which you can undo), and after that period your account data is physically deleted. Depending on your jurisdiction, you may also have rights of access, portability, restriction and objection, which you can exercise via the contact below.\n\n9. Children\nThis app is not directed to children under 13, and fasting features are not recommended for minors. If we learn that we have collected personal information from a child under 13, we will delete it promptly.\n\n10. Jurisdiction notes\nTaiwan: under the Personal Data Protection Act (PDPA), you have the right to access, obtain copies of, supplement, correct, and request cessation of processing or deletion of your personal data. Hong Kong SAR: under the Personal Data (Privacy) Ordinance (PDPO), you have the right to access and correct your personal data. You may exercise these rights via the contact below, and we will respond within a reasonable period.\nEuropean Union: this app does not actively offer services to, or target, users in the EU.\n\n11. Governing law and disputes\nThis policy and any disputes are governed by the mandatory laws of your jurisdiction; absent such rules, disputes shall be resolved through friendly consultation.\n\n12. Changes and contact\nIf this policy changes, we will publish the updated version in the app. For any questions about this policy or our data practices, contact: chunguangwee@gmail.com.',
