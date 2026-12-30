@@ -124,7 +124,7 @@ final class BodyProfileService {
                 .containsKey('profile_dirty_$uid'))) {
       final sync = _ref.read(profileSyncServiceProvider);
       if (sync is RemoteProfileSyncService) {
-        if (known &&
+        if ((known || expectedVersion != null) &&
             (!keepStart ||
                 !keepTarget ||
                 !keepDate ||
@@ -133,7 +133,9 @@ final class BodyProfileService {
                       uid,
                     ) !=
                     null)) {
-          patch['expectedVersion'] = expectedVersion ?? store.planVersion;
+          patch['expectedVersion'] =
+              expectedVersion ??
+              (store as SharedPreferencesOnboardingStore).planVersion;
         }
         await sync.submit(patch);
       } else {

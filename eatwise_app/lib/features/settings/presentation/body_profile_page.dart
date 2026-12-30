@@ -147,13 +147,12 @@ class _ProfileEditorState extends ConsumerState<_ProfileEditor> {
     final initial = ref.read(bodyProfileServiceProvider).initialProfile(me);
     if (me == null ||
         me.id != ref.read(authUserIdProvider) ||
-        me.version == null ||
-        _pending() == null) {
+        me.version == null) {
       return initial;
     }
     final remote = serverProfileOf(me);
     return initial.copyWith(
-      weightKg: () => remote.weightKg,
+      weightKg: () => me.hasWeightField ? remote.weightKg : initial.weightKg,
       targetWeightKg: () => remote.targetWeightKg,
       targetDate: () => remote.targetDate,
     );
@@ -264,11 +263,11 @@ class _ProfileEditorState extends ConsumerState<_ProfileEditor> {
     final version = ref.read(userMeProvider).valueOrNull?.version;
     if (version == null) return false;
     final pending = _pending();
-    return pending != null &&
-        pending['expectedVersion'] != version &&
-        (_latest().weightKg != _draft.weightKg ||
-            _latest().targetWeightKg != _draft.targetWeightKg ||
-            _latest().targetDate != _draft.targetDate);
+    if (pending == null || pending['expectedVersion'] == version) return false;
+    final remote = _latest();
+    return remote.weightKg != _draft.weightKg ||
+        remote.targetWeightKg != _draft.targetWeightKg ||
+        remote.targetDate != _draft.targetDate;
   }
 
   bool _overwrites(OnboardingProfile remote) {
@@ -358,6 +357,10 @@ class _ProfileEditorState extends ConsumerState<_ProfileEditor> {
 
     final effective = _edited ? _draft : initial;
     final completeness = profileCompletenessPercent(effective);
+    final compact =
+        MediaQuery.orientationOf(context) == Orientation.landscape &&
+        MediaQuery.viewInsetsOf(context).bottom > 0;
+    final fields = t.onboarding.profile;
 
     return PopScope<Object?>(
       canPop: _leaving || (!dirty && !_saving),
@@ -367,7 +370,48 @@ class _ProfileEditorState extends ConsumerState<_ProfileEditor> {
       child: Scaffold(
         appBar: AppBar(
           toolbarHeight: MediaQuery.sizeOf(context).height < 480 ? 48 : null,
-          title: Text(t.settings.bodyProfile.title),
+          title: compact
+              ? Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        _units.target != null &&
+                                _units.focus[_units.target]?.hasFocus == true
+                            ? (_units.unit == WeightUnit.kg
+                                  ? t.onboarding.goal.targetWeightLabel
+                                  : t.onboarding.goal.targetWeightLabelJin)
+                            : t.settings.bodyProfile.title,
+                        style: textStyles.textSm,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    SegmentedButton<WeightUnit>(
+                      key: const ValueKey('profile.compactUnit'),
+                      showSelectedIcon: false,
+                      segments: [
+                        ButtonSegment(
+                          value: WeightUnit.kg,
+                          label: Text(fields.weightUnitKg),
+                        ),
+                        ButtonSegment(
+                          value: WeightUnit.jin,
+                          label: Text(fields.weightUnitJin),
+                        ),
+                      ],
+                      selected: {_units.unit},
+                      onSelectionChanged: (selection) {
+                        if (_units.change(selection.first, manual: true)) {
+                          ref
+                              .read(weightUnitProvider.notifier)
+                              .setUnit(selection.first);
+                          setState(() {});
+                        }
+                      },
+                    ),
+                  ],
+                )
+              : Text(t.settings.bodyProfile.title),
           actions: [
             if (conflict)
               IconButton(

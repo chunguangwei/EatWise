@@ -197,33 +197,41 @@ class _WeightGoalFieldsState extends ConsumerState<WeightGoalFields> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        Row(
-          children: <Widget>[
-            Expanded(
-              child: Text(
-                _unit == WeightUnit.jin
-                    ? t.onboarding.goal.targetWeightLabelJin
-                    : t.onboarding.goal.targetWeightLabel,
-                style: textStyles.textSm.copyWith(color: colors.textSecondary),
+        Offstage(
+          offstage:
+              widget.units != null &&
+              MediaQuery.orientationOf(context) == Orientation.landscape &&
+              View.of(context).viewInsets.bottom > 0,
+          child: Row(
+            children: <Widget>[
+              Expanded(
+                child: Text(
+                  _unit == WeightUnit.jin
+                      ? t.onboarding.goal.targetWeightLabelJin
+                      : t.onboarding.goal.targetWeightLabel,
+                  style: textStyles.textSm.copyWith(
+                    color: colors.textSecondary,
+                  ),
+                ),
               ),
-            ),
-            SegmentedButton<WeightUnit>(
-              key: const ValueKey<String>('goal.weightUnit'),
-              segments: <ButtonSegment<WeightUnit>>[
-                ButtonSegment<WeightUnit>(
-                  value: WeightUnit.kg,
-                  label: Text(t.onboarding.profile.weightUnitKg),
-                ),
-                ButtonSegment<WeightUnit>(
-                  value: WeightUnit.jin,
-                  label: Text(t.onboarding.profile.weightUnitJin),
-                ),
-              ],
-              selected: <WeightUnit>{_unit},
-              onSelectionChanged: (selection) =>
-                  _onUnitChanged(selection.first),
-            ),
-          ],
+              SegmentedButton<WeightUnit>(
+                key: const ValueKey<String>('goal.weightUnit'),
+                segments: <ButtonSegment<WeightUnit>>[
+                  ButtonSegment<WeightUnit>(
+                    value: WeightUnit.kg,
+                    label: Text(t.onboarding.profile.weightUnitKg),
+                  ),
+                  ButtonSegment<WeightUnit>(
+                    value: WeightUnit.jin,
+                    label: Text(t.onboarding.profile.weightUnitJin),
+                  ),
+                ],
+                selected: <WeightUnit>{_unit},
+                onSelectionChanged: (selection) =>
+                    _onUnitChanged(selection.first),
+              ),
+            ],
+          ),
         ),
         const SizedBox(height: AppSpacing.s1),
         ProfileNumberField(

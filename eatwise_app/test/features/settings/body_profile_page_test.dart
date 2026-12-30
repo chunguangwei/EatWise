@@ -147,6 +147,41 @@ void main() {
       .where((r) => r.path == '/users/me' && r.method == 'PATCH')
       .length;
 
+  testWidgets('保存直接核对新版本响应，不能用旧缓存搭配新版本号', (tester) async {
+    for (final (version, target) in [(3, 75.375), (4, 75.625), (5, 75.875)]) {
+      adapter.stub(
+        '/users/me',
+        StubResponse.json(
+          200,
+          StubResponse.envelope({
+            'user': {
+              'id': 'u1',
+              'version': version,
+              'weightKg': 80,
+              'targetWeightKg': target,
+            },
+          }),
+        ),
+      );
+    }
+    store.saveProfile(
+      const OnboardingProfile(weightKg: 80, targetWeightKg: 75.375),
+    );
+    await pumpPage(tester, loggedIn: true);
+    await tester.enterText(
+      find.byKey(const ValueKey('goal.targetWeight')),
+      '75.8',
+    );
+    await tester.pumpAndSettle();
+    await tapVisible(tester, const ValueKey('settings.bodyProfile.save'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('75.625 kg'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('profile.accept')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('75.875 kg'), findsOneWidget);
+    expect(patchCount(), 0);
+  });
+
   testWidgets('清空档案体重必须提交显式空值', (tester) async {
     adapter.stub(
       '/users/me',
@@ -396,6 +431,10 @@ void main() {
     expect(state.widget.focusNode.hasFocus, isTrue);
     expect(tester.getRect(editable).bottom, lessThanOrEqualTo(150));
     expect(editable.hitTestable(), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('profile.compactUnit')).hitTestable(),
+      findsOneWidget,
+    );
     await tester.tap(find.byKey(const ValueKey('profile.hideKeyboard')));
     await tester.pumpAndSettle();
     expect(state.widget.focusNode.hasFocus, isFalse);
