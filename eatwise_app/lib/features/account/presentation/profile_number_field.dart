@@ -8,6 +8,7 @@ class ProfileNumberField extends StatefulWidget {
   const ProfileNumberField({
     super.key,
     this.inputKey,
+    this.suggestion,
     required this.controller,
     required this.keyboardType,
     required this.decoration,
@@ -18,6 +19,7 @@ class ProfileNumberField extends StatefulWidget {
     this.style,
   });
   final Key? inputKey;
+  final String? suggestion;
   final TextEditingController controller;
   final TextInputType keyboardType;
   final InputDecoration decoration;
@@ -105,26 +107,70 @@ class _ProfileNumberFieldState extends State<ProfileNumberField>
       onEditingComplete: next == null ? _focus.unfocus : next.requestFocus,
       decoration: widget.decoration.copyWith(
         errorMaxLines: 3,
-        suffixIcon: ListenableBuilder(
-          listenable: _focus,
-          builder: (context, _) => !_focus.hasFocus
-              ? const SizedBox.shrink()
-              : Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (next != null)
-                      IconButton(
-                        tooltip: labels.nextField,
-                        icon: const Icon(Icons.arrow_forward_rounded),
-                        onPressed: next.requestFocus,
+        suffixIcon: widget.suggestion != null
+            ? WeightSuggestion(
+                controller: widget.controller,
+                value: widget.suggestion!,
+                onChanged: widget.onChanged,
+              )
+            : ListenableBuilder(
+                listenable: _focus,
+                builder: (context, _) => !_focus.hasFocus
+                    ? const SizedBox.shrink()
+                    : Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (next != null)
+                            IconButton(
+                              tooltip: labels.nextField,
+                              icon: const Icon(Icons.arrow_forward_rounded),
+                              onPressed: next.requestFocus,
+                            ),
+                          IconButton(
+                            tooltip: labels.hideKeys,
+                            icon: const Icon(Icons.keyboard_hide_outlined),
+                            onPressed: _focus.unfocus,
+                          ),
+                        ],
                       ),
-                    IconButton(
-                      tooltip: labels.hideKeys,
-                      icon: const Icon(Icons.keyboard_hide_outlined),
-                      onPressed: _focus.unfocus,
-                    ),
-                  ],
-                ),
+              ),
+      ),
+    );
+  }
+}
+
+class WeightSuggestion extends StatelessWidget {
+  const WeightSuggestion({
+    super.key,
+    required this.controller,
+    required this.value,
+    required this.onChanged,
+  });
+  final TextEditingController controller;
+  final String value;
+  final ValueChanged<String> onChanged;
+  @override
+  Widget build(BuildContext context) {
+    final source = controller.text;
+    return TextFieldTapRegion(
+      child: TextButton.icon(
+        key: const ValueKey('weight.suggestion'),
+        onPressed: () {
+          if (controller.text != source ||
+              !controller.value.composing.isCollapsed) {
+            return;
+          }
+          controller.value = TextEditingValue(
+            text: value,
+            selection: TextSelection.collapsed(offset: value.length),
+          );
+          onChanged(value);
+        },
+        icon: const Icon(Icons.edit_outlined, size: 16),
+        label: Text(
+          value,
+          semanticsLabel:
+              '${Translations.of(context).onboarding.profile.useSuggested} $value',
         ),
       ),
     );

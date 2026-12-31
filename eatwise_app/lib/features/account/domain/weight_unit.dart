@@ -75,6 +75,29 @@ bool excessWeightPrecision(String raw, WeightUnit unit, String? preserved) {
           int.parse(fraction[4]).isOdd);
 }
 
+/// Round decimal digits directly. Ties go up, without binary float rounding.
+String? suggestedWeight(String raw, WeightUnit unit, {bool target = false}) {
+  if (!excessWeightPrecision(raw, unit, null) ||
+      !canSwitchWeight(raw, unit, target: target)) {
+    return null;
+  }
+  final parts = raw.trim().split(RegExp(r'[.,，．]'));
+  final digits = parts.last.padRight(6, '0');
+  var scaled =
+      int.parse(parts.first) * 100000 + int.parse(digits.substring(0, 5));
+  if (unit == WeightUnit.jin) {
+    if (scaled.isOdd) scaled++;
+  } else if (int.parse(digits[5]) >= 5) {
+    scaled++;
+  }
+  final value = scaled / 100000;
+  final result = formatWeightForUnit(
+    unit == WeightUnit.kg ? value : jinToKg(value),
+    unit,
+  );
+  return canSwitchWeight(result, unit, target: target) ? result : null;
+}
+
 bool incompleteWeight(String raw) =>
     RegExp(r'^[0-9]+[.,，．]$').hasMatch(raw.trim());
 

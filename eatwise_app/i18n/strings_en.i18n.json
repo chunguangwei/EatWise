@@ -126,6 +126,7 @@
       "weightHint": "e.g. 60",
       "weightHintJin": "e.g. 120",
       "weightIncomplete": "Finish the decimal before switching units or saving",
+      "useSuggested": "Use suggested value",
       "weightPrecision": "Use up to 5 decimal places. For jin, the fifth digit must be even.",
       "weightFormat": "Enter a number with at most one decimal separator",
       "weightInvalid": "Enter a weight between 20 and 300 kg",
@@ -1158,6 +1159,7 @@
     "bodyProfile": {
       "remoteChange": "Your weight plan changed on another device. Keep your edits or reload the latest profile.",
       "localSave": "Saved on this device",
+      "resolvedSave": "Conflict resolved. Profile synced.",
       "syncedSave": "Profile synced",
       "pendingSave": "Saved locally, pending sync",
       "leaveTitle": "Discard unsaved edits?",

@@ -246,6 +246,9 @@ class _WeightGoalFieldsState extends ConsumerState<WeightGoalFields> {
         ),
         const SizedBox(height: AppSpacing.s1),
         ProfileNumberField(
+          suggestion: _tooPrecise
+              ? suggestedWeight(_weightController.text, _unit, target: true)
+              : null,
           node: _weightFocus,
           inputKey: const ValueKey<String>('goal.targetWeight'),
           controller: _weightController,

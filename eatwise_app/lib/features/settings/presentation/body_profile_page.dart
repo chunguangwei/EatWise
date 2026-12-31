@@ -62,6 +62,30 @@ class _ProfileEditor extends ConsumerStatefulWidget {
 
 class _ProfileEditorState extends ConsumerState<_ProfileEditor> {
   int _generation = 0;
+  Timer? _planPoll;
+  @override
+  void initState() {
+    super.initState();
+    _planPoll = Timer.periodic(const Duration(seconds: 6), (_) {
+      if (!mounted ||
+          _saving ||
+          _reviewing ||
+          WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed ||
+          ModalRoute.of(context)?.isCurrent != true ||
+          !TickerMode.valuesOf(context).enabled ||
+          !ref.read(healthAllowedProvider) ||
+          ref.read(authUserIdProvider) == 'anonymous') {
+        return;
+      }
+      final me = ref.read(userMeProvider);
+      if (!me.isLoading &&
+          me.valueOrNull?.version != null &&
+          me.valueOrNull?.id == ref.read(authUserIdProvider)) {
+        ref.invalidate(userMeProvider);
+      }
+    });
+  }
+
   late WeightFormUnits _units;
   OnboardingProfile get _draft => _profile.copyWith(
     targetWeightKg: () => _targetWeightKg,
@@ -445,6 +469,7 @@ class _ProfileEditorState extends ConsumerState<_ProfileEditor> {
   @override
   void dispose() {
     _successTimer?.cancel();
+    _planPoll?.cancel();
     _scroll.dispose();
     _editorFocus.dispose();
     super.dispose();
@@ -952,12 +977,13 @@ class _ProfileEditorState extends ConsumerState<_ProfileEditor> {
     if (conflict) {
       await _review(saving: true);
     } else {
+      final resolved = verified && _failedSaveIntent == true;
       _failedSaveIntent = null;
-      await _save(context);
+      await _save(context, resolved: resolved);
     }
   }
 
-  Future<void> _save(BuildContext context) async {
+  Future<void> _save(BuildContext context, {bool resolved = false}) async {
     final t = Translations.of(context);
     if (_saving) return;
     FocusManager.instance.primaryFocus?.unfocus();
@@ -981,6 +1007,8 @@ class _ProfileEditorState extends ConsumerState<_ProfileEditor> {
       final labels = t.settings.bodyProfile;
       final status = ref.read(authUserIdProvider) == 'anonymous'
           ? labels.localSave
+          : resolved
+          ? labels.resolvedSave
           : labels.syncedSave;
       final queue = ref.read(profileQueueProvider);
       if (queue != ProfileQueue.empty) {
