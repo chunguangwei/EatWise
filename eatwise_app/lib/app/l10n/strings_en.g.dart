@@ -435,7 +435,7 @@ class _Translations$onboarding$profile$en extends Translations$onboarding$profil
 	@override String get weightHint => 'e.g. 60';
 	@override String get weightHintJin => 'e.g. 120';
 	@override String get weightIncomplete => 'Finish the decimal before switching units or saving';
-	@override String get weightPrecision => 'Use up to 4 decimal places for jin or 5 for kg.';
+	@override String get weightPrecision => 'Use up to 5 decimal places. For jin, the fifth digit must be even.';
 	@override String get weightFormat => 'Enter a number with at most one decimal separator';
 	@override String get weightInvalid => 'Enter a weight between 20 and 300 kg';
 	@override String get weightInvalidJin => 'Enter a weight between 40 and 600 jin';
@@ -1591,6 +1591,7 @@ class _Translations$settings$bodyProfile$en extends Translations$settings$bodyPr
 	@override String get saveDraft => 'Overwrite';
 	@override String get overwriteWarning => 'Saving these changes will overwrite conflicting values on the other device.';
 	@override String get reviewShort => 'Review';
+	@override String get retryOverwrite => 'Retry overwrite review';
 	@override String get retryReview => 'Check failed. Retry';
 	@override String get excessPrecision => 'Too many decimal places';
 	@override String get savingProfile => 'Saving…';
@@ -2840,7 +2841,7 @@ extension on TranslationsEn {
 			'onboarding.profile.weightHint' => 'e.g. 60',
 			'onboarding.profile.weightHintJin' => 'e.g. 120',
 			'onboarding.profile.weightIncomplete' => 'Finish the decimal before switching units or saving',
-			'onboarding.profile.weightPrecision' => 'Use up to 4 decimal places for jin or 5 for kg.',
+			'onboarding.profile.weightPrecision' => 'Use up to 5 decimal places. For jin, the fifth digit must be even.',
 			'onboarding.profile.weightFormat' => 'Enter a number with at most one decimal separator',
 			'onboarding.profile.weightInvalid' => 'Enter a weight between 20 and 300 kg',
 			'onboarding.profile.weightInvalidJin' => 'Enter a weight between 40 and 600 jin',
@@ -3689,6 +3690,7 @@ extension on TranslationsEn {
 			'settings.bodyProfile.saveDraft' => 'Overwrite',
 			'settings.bodyProfile.overwriteWarning' => 'Saving these changes will overwrite conflicting values on the other device.',
 			'settings.bodyProfile.reviewShort' => 'Review',
+			'settings.bodyProfile.retryOverwrite' => 'Retry overwrite review',
 			'settings.bodyProfile.retryReview' => 'Check failed. Retry',
 			'settings.bodyProfile.excessPrecision' => 'Too many decimal places',
 			'settings.bodyProfile.savingProfile' => 'Saving…',
@@ -3782,9 +3784,9 @@ extension on TranslationsEn {
 			'settings.onDevice.downloadConfirmBody' => 'The model file is approx. 2.4 GB. We recommend downloading over Wi-Fi — continuing will use mobile data. The model is Gemma (Google); by downloading and using it you agree to the Gemma Terms of Use and Prohibited Use Policy.',
 			'settings.onDevice.downloadConfirmAction' => 'Download',
 			'settings.onDevice.downloadTermsLink' => 'View Gemma Terms of Use',
-			'settings.chain.title' => 'Estimate routing',
 			_ => null,
 		} ?? switch (path) {
+			'settings.chain.title' => 'Estimate routing',
 			'settings.chain.onDevice' => 'On-device model',
 			'settings.chain.userApi' => 'Custom API',
 			'settings.chain.statusEnabled' => 'Enabled',

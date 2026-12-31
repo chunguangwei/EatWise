@@ -66,7 +66,13 @@ bool excessWeightPrecision(String raw, WeightUnit unit, String? preserved) {
   final text = raw.trim();
   if (text == preserved) return false;
   final match = RegExp(r'^[0-9]+[.,，．]([0-9]+)$').firstMatch(text);
-  return match != null && match[1]!.length > (unit == WeightUnit.jin ? 4 : 5);
+  if (match == null) return false;
+  final fraction = match[1]!;
+  // Half a kilogram per jin. An odd fifth digit needs six kg decimals.
+  return fraction.length > 5 ||
+      (unit == WeightUnit.jin &&
+          fraction.length == 5 &&
+          int.parse(fraction[4]).isOdd);
 }
 
 bool incompleteWeight(String raw) =>
