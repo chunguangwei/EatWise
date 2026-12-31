@@ -296,6 +296,9 @@ class _BodyProfileFormState extends ConsumerState<BodyProfileForm> {
               : t.onboarding.profile.weightHint,
           controller: _weightController,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          suggestion: _tooPrecise
+              ? suggestedWeight(_weightController.text, _unit)
+              : null,
           errorText: _weightError(t),
           onChanged: _onFieldChanged,
           labelTrailing: Offstage(
@@ -371,6 +374,7 @@ class _ProfileField extends StatelessWidget {
     required this.onChanged,
     this.inputFormatters,
     this.errorText,
+    this.suggestion,
     this.labelTrailing,
     this.node,
     this.next,
@@ -383,6 +387,7 @@ class _ProfileField extends StatelessWidget {
   final VoidCallback onChanged;
   final List<TextInputFormatter>? inputFormatters;
   final String? errorText;
+  final String? suggestion;
 
   /// 标签行右侧挂件（如体重单位切换）。
   final Widget? labelTrailing;
@@ -411,6 +416,7 @@ class _ProfileField extends StatelessWidget {
           ),
         const SizedBox(height: AppSpacing.s1),
         ProfileNumberField(
+          suggestion: suggestion,
           node: node,
           next: next,
           controller: controller,

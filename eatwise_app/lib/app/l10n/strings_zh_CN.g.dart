@@ -630,6 +630,9 @@ class Translations$onboarding$profile$zh_CN {
 	/// zh-CN: '请补全小数后再切换单位或保存'
 	String get weightIncomplete => '请补全小数后再切换单位或保存';
 
+	/// zh-CN: '采用建议值'
+	String get useSuggested => '采用建议值';
+
 	/// zh-CN: '最多输入 5 位小数。使用斤时，第 5 位须为偶数。'
 	String get weightPrecision => '最多输入 5 位小数。使用斤时，第 5 位须为偶数。';
 
@@ -2962,6 +2965,9 @@ class Translations$settings$bodyProfile$zh_CN {
 
 	/// zh-CN: '已保存在本机'
 	String get localSave => '已保存在本机';
+
+	/// zh-CN: '冲突已解除，身体档案已同步'
+	String get resolvedSave => '冲突已解除，身体档案已同步';
 
 	/// zh-CN: '身体档案已同步'
 	String get syncedSave => '身体档案已同步';
@@ -5352,6 +5358,7 @@ extension on Translations {
 			'onboarding.profile.weightHint' => '如 60',
 			'onboarding.profile.weightHintJin' => '如 120',
 			'onboarding.profile.weightIncomplete' => '请补全小数后再切换单位或保存',
+			'onboarding.profile.useSuggested' => '采用建议值',
 			'onboarding.profile.weightPrecision' => '最多输入 5 位小数。使用斤时，第 5 位须为偶数。',
 			'onboarding.profile.weightFormat' => '请输入完整数字，只能有一个小数点',
 			'onboarding.profile.weightInvalid' => '请输入 20–300 之间的体重',
@@ -5780,9 +5787,9 @@ extension on Translations {
 			'fasting.home.attribution' => ({required Object date}) => '本次断食计入 ${date}',
 			'fasting.home.attributionEating' => ({required Object date}) => '下一段断食将计入 ${date}',
 			'fasting.home.extendedBadge' => ({required Object minutes}) => '已延长 +${minutes} 分钟',
-			'fasting.home.extendLimit' => '单次最多延长 4 小时',
 			_ => null,
 		} ?? switch (path) {
+			'fasting.home.extendLimit' => '单次最多延长 4 小时',
 			'fasting.home.nextFast' => ({required Object time}) => '${time} 开始断食',
 			'fasting.home.eatingHint' => ({required Object time}) => '现在处于进食窗口，下一段断食将于 ${time} 自动开始',
 			'fasting.home.planTag' => ({required Object fast, required Object start, required Object end}) => '断食 ${fast} 小时 · 进食窗口 ${start}–${end}',
@@ -6179,6 +6186,7 @@ extension on Translations {
 			'settings.fastingPlan.subtitle' => '查看或更换断食方案，进行中周期保持不变',
 			'settings.bodyProfile.remoteChange' => '其他设备已更新体重计划。保留本次编辑，或重新加载最新档案。',
 			'settings.bodyProfile.localSave' => '已保存在本机',
+			'settings.bodyProfile.resolvedSave' => '冲突已解除，身体档案已同步',
 			'settings.bodyProfile.syncedSave' => '身体档案已同步',
 			'settings.bodyProfile.pendingSave' => '已保存在本机，待同步',
 			'settings.bodyProfile.leaveTitle' => '放弃未保存的修改？',
@@ -6293,10 +6301,10 @@ extension on Translations {
 			'settings.onDevice.errorResumeHint' => ({required Object percent}) => '已下载 ${percent}%，重试将从断点继续',
 			'settings.onDevice.downloadConfirmTitle' => '下载端侧模型？',
 			'settings.onDevice.downloadConfirmBody' => '模型文件约 2.4GB，建议在 Wi-Fi 环境下载，继续将消耗移动数据。模型为 Gemma（Google），下载并使用即表示你同意遵守 Gemma Terms of Use 与 Prohibited Use Policy。',
-			'settings.onDevice.downloadConfirmAction' => '下载',
-			'settings.onDevice.downloadTermsLink' => '查看 Gemma 使用条款',
 			_ => null,
 		} ?? switch (path) {
+			'settings.onDevice.downloadConfirmAction' => '下载',
+			'settings.onDevice.downloadTermsLink' => '查看 Gemma 使用条款',
 			'settings.chain.title' => '估算生效链路',
 			'settings.chain.onDevice' => '端侧小模型',
 			'settings.chain.userApi' => '自定义 API',

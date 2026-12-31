@@ -435,6 +435,7 @@ class _Translations$onboarding$profile$en extends Translations$onboarding$profil
 	@override String get weightHint => 'e.g. 60';
 	@override String get weightHintJin => 'e.g. 120';
 	@override String get weightIncomplete => 'Finish the decimal before switching units or saving';
+	@override String get useSuggested => 'Use suggested value';
 	@override String get weightPrecision => 'Use up to 5 decimal places. For jin, the fifth digit must be even.';
 	@override String get weightFormat => 'Enter a number with at most one decimal separator';
 	@override String get weightInvalid => 'Enter a weight between 20 and 300 kg';
@@ -1569,6 +1570,7 @@ class _Translations$settings$bodyProfile$en extends Translations$settings$bodyPr
 	// Translations
 	@override String get remoteChange => 'Your weight plan changed on another device. Keep your edits or reload the latest profile.';
 	@override String get localSave => 'Saved on this device';
+	@override String get resolvedSave => 'Conflict resolved. Profile synced.';
 	@override String get syncedSave => 'Profile synced';
 	@override String get pendingSave => 'Saved locally, pending sync';
 	@override String get leaveTitle => 'Discard unsaved edits?';
@@ -2841,6 +2843,7 @@ extension on TranslationsEn {
 			'onboarding.profile.weightHint' => 'e.g. 60',
 			'onboarding.profile.weightHintJin' => 'e.g. 120',
 			'onboarding.profile.weightIncomplete' => 'Finish the decimal before switching units or saving',
+			'onboarding.profile.useSuggested' => 'Use suggested value',
 			'onboarding.profile.weightPrecision' => 'Use up to 5 decimal places. For jin, the fifth digit must be even.',
 			'onboarding.profile.weightFormat' => 'Enter a number with at most one decimal separator',
 			'onboarding.profile.weightInvalid' => 'Enter a weight between 20 and 300 kg',
@@ -3269,9 +3272,9 @@ extension on TranslationsEn {
 			'fasting.home.attribution' => ({required Object date}) => 'This fast counts toward ${date}',
 			'fasting.home.attributionEating' => ({required Object date}) => 'Your next fast will count toward ${date}',
 			'fasting.home.extendedBadge' => ({required Object minutes}) => 'Extended +${minutes} min',
-			'fasting.home.extendLimit' => 'You can extend by up to 4 hours per fast',
 			_ => null,
 		} ?? switch (path) {
+			'fasting.home.extendLimit' => 'You can extend by up to 4 hours per fast',
 			'fasting.home.nextFast' => ({required Object time}) => 'Fast starts at ${time}',
 			'fasting.home.eatingHint' => ({required Object time}) => 'You are in the eating window — fasting resumes automatically at ${time}',
 			'fasting.home.planTag' => ({required Object fast, required Object start, required Object end}) => '${fast}-hour fast · Eating window ${start}–${end}',
@@ -3668,6 +3671,7 @@ extension on TranslationsEn {
 			'settings.fastingPlan.subtitle' => 'Review or change your plan; the current cycle stays unchanged',
 			'settings.bodyProfile.remoteChange' => 'Your weight plan changed on another device. Keep your edits or reload the latest profile.',
 			'settings.bodyProfile.localSave' => 'Saved on this device',
+			'settings.bodyProfile.resolvedSave' => 'Conflict resolved. Profile synced.',
 			'settings.bodyProfile.syncedSave' => 'Profile synced',
 			'settings.bodyProfile.pendingSave' => 'Saved locally, pending sync',
 			'settings.bodyProfile.leaveTitle' => 'Discard unsaved edits?',
@@ -3782,10 +3786,10 @@ extension on TranslationsEn {
 			'settings.onDevice.errorResumeHint' => ({required Object percent}) => '${percent}% downloaded — retry resumes from where it stopped',
 			'settings.onDevice.downloadConfirmTitle' => 'Download on-device model?',
 			'settings.onDevice.downloadConfirmBody' => 'The model file is approx. 2.4 GB. We recommend downloading over Wi-Fi — continuing will use mobile data. The model is Gemma (Google); by downloading and using it you agree to the Gemma Terms of Use and Prohibited Use Policy.',
-			'settings.onDevice.downloadConfirmAction' => 'Download',
-			'settings.onDevice.downloadTermsLink' => 'View Gemma Terms of Use',
 			_ => null,
 		} ?? switch (path) {
+			'settings.onDevice.downloadConfirmAction' => 'Download',
+			'settings.onDevice.downloadTermsLink' => 'View Gemma Terms of Use',
 			'settings.chain.title' => 'Estimate routing',
 			'settings.chain.onDevice' => 'On-device model',
 			'settings.chain.userApi' => 'Custom API',

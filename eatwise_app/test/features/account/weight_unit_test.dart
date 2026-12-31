@@ -7,6 +7,22 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 /// 体重单位（公斤/斤）换算与偏好持久化（真机走查防呆：按斤填体重）。
 void main() {
+  test('建议值按十进制舍入，原值合法、无效格式、超范围不建议', () {
+    expect(suggestedWeight('150，77357', WeightUnit.jin), '150.77358');
+    expect(suggestedWeight('150.773569', WeightUnit.jin), '150.77356');
+    expect(suggestedWeight('75.386775', WeightUnit.kg), '75.38678');
+    expect(suggestedWeight('599.99999', WeightUnit.jin), '600');
+    for (final raw in [
+      '75.38678',
+      '75.',
+      '-75.123456',
+      '601.123456',
+      '1.123456',
+    ]) {
+      expect(suggestedWeight(raw, WeightUnit.kg), isNull);
+    }
+  });
+
   test('精度限制兼容中文小数、原值与换算产生的额外位数', () {
     expect(excessWeightPrecision('150.77356', WeightUnit.jin, null), isFalse);
     expect(excessWeightPrecision('150，77358', WeightUnit.jin, null), isFalse);

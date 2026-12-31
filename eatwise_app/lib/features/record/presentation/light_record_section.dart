@@ -14,6 +14,8 @@ import 'package:eatwise/core/time/day_change.dart';
 import 'package:eatwise/core/widgets/glass.dart';
 import 'package:eatwise/features/account/application/weight_unit_controller.dart';
 import 'package:eatwise/features/account/domain/weight_unit.dart';
+import 'package:eatwise/features/account/presentation/profile_number_field.dart'
+    show WeightSuggestion;
 import 'package:eatwise/features/legal/application/legal_providers.dart';
 import 'package:eatwise/features/onboarding/domain/onboarding_profile.dart';
 import 'package:eatwise/features/record/application/water_reminder_planner.dart'
@@ -956,6 +958,9 @@ class _WeightDialogState extends ConsumerState<_WeightDialog> {
         MediaQuery.viewInsetsOf(context).bottom > 0 &&
         MediaQuery.sizeOf(context).width >= 400 &&
         MediaQuery.textScalerOf(context).scale(16) <= 22;
+    final suggested = _tooPrecise
+        ? suggestedWeight(_controller.text, _unit)
+        : null;
     final confirm = FilledButton(
       onPressed: () => unawaited(_save(s)),
       style: FilledButton.styleFrom(
@@ -1036,7 +1041,11 @@ class _WeightDialogState extends ConsumerState<_WeightDialog> {
                           autofocus: true,
                           textInputAction: TextInputAction.next,
                           onChanged: (_) {
-                            if (_error != null) setState(() => _error = null);
+                            setState(
+                              () => _error = _tooPrecise
+                                  ? s.weightPrecision
+                                  : null,
+                            );
                           },
                           keyboardType: const TextInputType.numberWithOptions(
                             decimal: true,
@@ -1050,59 +1059,78 @@ class _WeightDialogState extends ConsumerState<_WeightDialog> {
                             labelText: _unit == WeightUnit.jin
                                 ? s.weightInputLabelJin
                                 : s.weightInputLabel,
-                            suffixIcon: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                if (inlineUnits)
-                                  TextFieldTapRegion(
-                                    key: const ValueKey('weight.compactUnit'),
-                                    child: Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        for (final unit in WeightUnit.values)
-                                          Semantics(
-                                            selected: _unit == unit,
-                                            child: TextButton(
-                                              key: ValueKey(
-                                                'weight.unit.${unit.name}',
-                                              ),
-                                              style: TextButton.styleFrom(
-                                                minimumSize: const Size(48, 48),
-                                                padding: EdgeInsets.zero,
-                                                backgroundColor: unit == _unit
-                                                    ? Theme.of(context)
-                                                          .colorScheme
-                                                          .secondaryContainer
-                                                    : null,
-                                                foregroundColor: unit == _unit
-                                                    ? Theme.of(context)
-                                                          .colorScheme
-                                                          .onSecondaryContainer
-                                                    : colors.textPrimary,
-                                              ),
-                                              onPressed: _busy
-                                                  ? null
-                                                  : () => _onUnitChanged(unit),
-                                              child: Text(
-                                                unit == WeightUnit.kg
-                                                    ? s.weightUnitKg
-                                                    : s.weightUnitJin,
-                                              ),
-                                            ),
+                            suffixIcon: suggested != null && !_busy
+                                ? WeightSuggestion(
+                                    controller: _controller,
+                                    value: suggested,
+                                    onChanged: (_) =>
+                                        setState(() => _error = null),
+                                  )
+                                : Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      if (inlineUnits)
+                                        TextFieldTapRegion(
+                                          key: const ValueKey(
+                                            'weight.compactUnit',
                                           ),
-                                      ],
-                                    ),
+                                          child: Row(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              for (final unit
+                                                  in WeightUnit.values)
+                                                Semantics(
+                                                  selected: _unit == unit,
+                                                  child: TextButton(
+                                                    key: ValueKey(
+                                                      'weight.unit.${unit.name}',
+                                                    ),
+                                                    style: TextButton.styleFrom(
+                                                      minimumSize: const Size(
+                                                        48,
+                                                        48,
+                                                      ),
+                                                      padding: EdgeInsets.zero,
+                                                      backgroundColor:
+                                                          unit == _unit
+                                                          ? Theme.of(context)
+                                                                .colorScheme
+                                                                .secondaryContainer
+                                                          : null,
+                                                      foregroundColor:
+                                                          unit == _unit
+                                                          ? Theme.of(context)
+                                                                .colorScheme
+                                                                .onSecondaryContainer
+                                                          : colors.textPrimary,
+                                                    ),
+                                                    onPressed: _busy
+                                                        ? null
+                                                        : () => _onUnitChanged(
+                                                            unit,
+                                                          ),
+                                                    child: Text(
+                                                      unit == WeightUnit.kg
+                                                          ? s.weightUnitKg
+                                                          : s.weightUnitJin,
+                                                    ),
+                                                  ),
+                                                ),
+                                            ],
+                                          ),
+                                        ),
+                                      IconButton(
+                                        tooltip: s.nextField,
+                                        icon: const Icon(
+                                          Icons.arrow_forward_rounded,
+                                        ),
+                                        onPressed: () {
+                                          _fatFocus.requestFocus();
+                                          _reveal(_fatKey);
+                                        },
+                                      ),
+                                    ],
                                   ),
-                                IconButton(
-                                  tooltip: s.nextField,
-                                  icon: const Icon(Icons.arrow_forward_rounded),
-                                  onPressed: () {
-                                    _fatFocus.requestFocus();
-                                    _reveal(_fatKey);
-                                  },
-                                ),
-                              ],
-                            ),
                             errorText: _error,
                             errorMaxLines: 4,
                             filled: true,

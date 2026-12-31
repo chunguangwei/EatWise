@@ -171,6 +171,41 @@ void main() {
     expect(find.text('身体档案已同步'), findsNothing);
   });
 
+  testWidgets('前台档案六秒刷新且草稿保持', (tester) async {
+    for (final (version, target) in [(3, 75.375), (4, 75.625), (5, 75.875)]) {
+      adapter.stub(
+        '/users/me',
+        StubResponse.json(
+          200,
+          StubResponse.envelope({
+            'user': {
+              'id': 'u1',
+              'version': version,
+              'weightKg': 80,
+              'targetWeightKg': target,
+            },
+          }),
+        ),
+      );
+    }
+    store.saveProfile(
+      const OnboardingProfile(weightKg: 80, targetWeightKg: 75.375),
+    );
+    await pumpPage(tester, loggedIn: true);
+    final field = find.byKey(const ValueKey('goal.targetWeight'));
+    await tester.enterText(field, '75.12345');
+    await tester.pumpAndSettle();
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    final reads = adapter.requests.length;
+    await tester.pump(const Duration(seconds: 6));
+    await tester.pump(const Duration(milliseconds: 200));
+    await tester.pumpAndSettle();
+    expect(adapter.requests.length, greaterThan(reads));
+    expect(tester.widget<TextField>(field).controller!.text, '75.12345');
+    expect(tester.widget<TextField>(field).focusNode!.hasFocus, isTrue);
+    expect(patchCount(), 0);
+  });
+
   testWidgets('横屏断网核对保留焦点选区和滚动，重试标注超精度草稿', (tester) async {
     for (final (version, target) in [(3, 75.375), (4, 75.625), (5, 75.875)]) {
       if (version == 5) adapter.stub('/users/me', StubResponse.json(503, {}));
@@ -338,6 +373,71 @@ void main() {
       lessThanOrEqualTo(tester.getRect(find.byType(ListView).first).bottom),
     );
     expect(patchCount(), 0);
+  });
+
+  testWidgets('覆盖重试时冲突已解除，保存成功仅提交一次并反馈', (tester) async {
+    void remote(int version, double goal) => adapter.stub(
+      '/users/me',
+      StubResponse.json(
+        200,
+        StubResponse.envelope({
+          'user': {
+            'id': 'u1',
+            'version': version,
+            'weightKg': 80,
+            'targetWeightKg': goal,
+          },
+        }),
+      ),
+    );
+    remote(3, 75.375);
+    remote(4, 75.625);
+    adapter.stub('/users/me', StubResponse.json(503, {}));
+    remote(5, 75.375);
+    store.saveProfile(
+      const OnboardingProfile(weightKg: 80, targetWeightKg: 75.375),
+    );
+    await pumpPage(tester, loggedIn: true);
+    final field = find.byKey(const ValueKey('goal.targetWeight'));
+    await tester.enterText(field, '75.8');
+    await tester.pumpAndSettle();
+    tester.testTextInput.hide();
+    expect(tester.widget<TextField>(field).focusNode!.hasFocus, isTrue);
+    tester.view.physicalSize = const Size(2532, 1170);
+    await tester.pumpAndSettle();
+    const key = ValueKey('settings.bodyProfile.save');
+    await tapVisible(tester, key);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('75.625 kg'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('profile.accept')));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.byKey(const ValueKey('profile.reload')).hitTestable(),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('冲突已解除，身体档案已同步'), findsOneWidget);
+    expect(patchCount(), 1);
+  });
+
+  testWidgets('点选超限建议保留焦点，不自动提交', (tester) async {
+    await pumpPage(tester, loggedIn: false);
+    final field = find.byKey(const ValueKey('goal.targetWeight'));
+    await tester.ensureVisible(field);
+    await tester.pumpAndSettle();
+    await tester.tap(field);
+    await tester.pump();
+    tester.testTextInput.enterText('75.123456');
+    await tester.pumpAndSettle();
+    final input = tester.widget<TextField>(field);
+    expect(input.controller!.text, '75.123456');
+    await tester.tap(
+      find.byKey(const ValueKey('weight.suggestion')).hitTestable(),
+    );
+    await tester.pumpAndSettle();
+    expect(input.controller!.text, '75.12346');
+    expect(input.focusNode!.hasFocus, isTrue);
+    expect(patchCount(), 0);
+    expect(find.textContaining('最多输入'), findsNothing);
   });
 
   testWidgets('高精度历史值可查看，新增超限小数不能保存', (tester) async {
