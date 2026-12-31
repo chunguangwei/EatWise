@@ -8,6 +8,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// 体重单位（公斤/斤）换算与偏好持久化（真机走查防呆：按斤填体重）。
 void main() {
   test('精度限制兼容中文小数、原值与换算产生的额外位数', () {
+    expect(excessWeightPrecision('150.77356', WeightUnit.jin, null), isFalse);
+    expect(excessWeightPrecision('150，77358', WeightUnit.jin, null), isFalse);
+    expect(excessWeightPrecision('150.77357', WeightUnit.jin, null), isTrue);
+    expect(excessWeightPrecision('150.773568', WeightUnit.jin, null), isTrue);
     expect(excessWeightPrecision('150，7734', WeightUnit.jin, null), isFalse);
     expect(excessWeightPrecision('150.77345', WeightUnit.jin, null), isTrue);
     expect(excessWeightPrecision('75.38675', WeightUnit.kg, null), isFalse);

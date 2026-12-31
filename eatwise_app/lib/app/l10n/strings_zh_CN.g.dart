@@ -630,8 +630,8 @@ class Translations$onboarding$profile$zh_CN {
 	/// zh-CN: '请补全小数后再切换单位或保存'
 	String get weightIncomplete => '请补全小数后再切换单位或保存';
 
-	/// zh-CN: '斤最多输入 4 位小数，公斤最多输入 5 位小数'
-	String get weightPrecision => '斤最多输入 4 位小数，公斤最多输入 5 位小数';
+	/// zh-CN: '最多输入 5 位小数。使用斤时，第 5 位须为偶数。'
+	String get weightPrecision => '最多输入 5 位小数。使用斤时，第 5 位须为偶数。';
 
 	/// zh-CN: '请输入完整数字，只能有一个小数点'
 	String get weightFormat => '请输入完整数字，只能有一个小数点';
@@ -3029,6 +3029,9 @@ class Translations$settings$bodyProfile$zh_CN {
 	/// zh-CN: '有更新'
 	String get reviewShort => '有更新';
 
+	/// zh-CN: '重新核对并确认覆盖'
+	String get retryOverwrite => '重新核对并确认覆盖';
+
 	/// zh-CN: '核对失败，点此重试'
 	String get retryReview => '核对失败，点此重试';
 
@@ -5349,7 +5352,7 @@ extension on Translations {
 			'onboarding.profile.weightHint' => '如 60',
 			'onboarding.profile.weightHintJin' => '如 120',
 			'onboarding.profile.weightIncomplete' => '请补全小数后再切换单位或保存',
-			'onboarding.profile.weightPrecision' => '斤最多输入 4 位小数，公斤最多输入 5 位小数',
+			'onboarding.profile.weightPrecision' => '最多输入 5 位小数。使用斤时，第 5 位须为偶数。',
 			'onboarding.profile.weightFormat' => '请输入完整数字，只能有一个小数点',
 			'onboarding.profile.weightInvalid' => '请输入 20–300 之间的体重',
 			'onboarding.profile.weightInvalidJin' => '请输入 40–600 之间的体重（斤）',
@@ -6198,6 +6201,7 @@ extension on Translations {
 			'settings.bodyProfile.saveDraft' => '确认覆盖',
 			'settings.bodyProfile.overwriteWarning' => '保存本机修改将覆盖其他设备的冲突数据。',
 			'settings.bodyProfile.reviewShort' => '有更新',
+			'settings.bodyProfile.retryOverwrite' => '重新核对并确认覆盖',
 			'settings.bodyProfile.retryReview' => '核对失败，点此重试',
 			'settings.bodyProfile.excessPrecision' => '小数位数超限',
 			'settings.bodyProfile.savingProfile' => '正在保存…',
@@ -6291,9 +6295,9 @@ extension on Translations {
 			'settings.onDevice.downloadConfirmBody' => '模型文件约 2.4GB，建议在 Wi-Fi 环境下载，继续将消耗移动数据。模型为 Gemma（Google），下载并使用即表示你同意遵守 Gemma Terms of Use 与 Prohibited Use Policy。',
 			'settings.onDevice.downloadConfirmAction' => '下载',
 			'settings.onDevice.downloadTermsLink' => '查看 Gemma 使用条款',
-			'settings.chain.title' => '估算生效链路',
 			_ => null,
 		} ?? switch (path) {
+			'settings.chain.title' => '估算生效链路',
 			'settings.chain.onDevice' => '端侧小模型',
 			'settings.chain.userApi' => '自定义 API',
 			'settings.chain.statusEnabled' => '已启用',

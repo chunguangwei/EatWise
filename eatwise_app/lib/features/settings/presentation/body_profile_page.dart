@@ -71,7 +71,7 @@ class _ProfileEditorState extends ConsumerState<_ProfileEditor> {
     _clearSuccess();
     _units = WeightFormUnits(ref.read(weightUnitProvider));
     _needsVerification = false;
-    _reviewFailed = false;
+    _failedSaveIntent = null;
     _baseline = initial;
     _profile = initial;
     _targetWeightKg = initial.targetWeightKg;
@@ -110,7 +110,18 @@ class _ProfileEditorState extends ConsumerState<_ProfileEditor> {
 
   bool _reviewing = false;
   bool _needsVerification = false;
-  bool _reviewFailed = false;
+  // null: no failure. Preserve the action across connectivity changes.
+  bool? _failedSaveIntent;
+  bool get _reviewFailed => _failedSaveIntent != null;
+
+  void _retryReview() {
+    if (_failedSaveIntent == true) {
+      if (_valid && _goalValid) unawaited(_checkAndSave());
+    } else {
+      unawaited(_review(saving: false));
+    }
+  }
+
   bool _opened = false;
   bool _leaving = false;
   bool _discarding = false;
@@ -118,7 +129,7 @@ class _ProfileEditorState extends ConsumerState<_ProfileEditor> {
     if (_saving || _reviewing || _discarding || _leaving) return;
     _discarding = true;
     final labels = Translations.of(context).settings.bodyProfile;
-    FocusScope.of(context).unfocus();
+    FocusManager.instance.primaryFocus?.unfocus();
     final leave = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -183,28 +194,36 @@ class _ProfileEditorState extends ConsumerState<_ProfileEditor> {
     return true;
   }
 
-  void _showReviewFailure({bool keepEditor = false}) {
+  void _showReviewFailure({required bool saving}) {
     if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
-    if (!keepEditor) FocusScope.of(context).unfocus();
+    final pinSave = saving && MediaQuery.viewInsetsOf(context).bottom == 0;
     setState(() {
-      _reviewFailed = true;
+      _failedSaveIntent = saving;
       _clearSuccess();
       _needsVerification = true;
-      _feedback = Translations.of(context).settings.bodyProfile.reviewFailed;
+      _feedback = null;
     });
-    if (keepEditor) return;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted && _scroll.hasClients && _feedback != null) {
-        _scroll.jumpTo(_scroll.position.maxScrollExtent);
-      }
-    });
+    if (pinSave) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted &&
+            _reviewFailed &&
+            _scroll.hasClients &&
+            MediaQuery.viewInsetsOf(context).bottom == 0) {
+          _scroll.jumpTo(_scroll.position.maxScrollExtent);
+        }
+      });
+    }
   }
 
   Future<void> _review({required bool saving}) async {
     if (_reviewing || _saving) return;
     _reviewing = true;
     final focus = FocusManager.instance.primaryFocus;
-    final restore = _editorFocus.hasFocus && focus != null && focus.hasFocus;
+    final restore =
+        MediaQuery.viewInsetsOf(context).bottom > 0 &&
+        _editorFocus.hasFocus &&
+        focus != null &&
+        focus.hasFocus;
     final scroll = _scroll.hasClients ? _scroll.offset : null;
     final generation = _generation;
     final field = _units.focus.entries
@@ -250,7 +269,7 @@ class _ProfileEditorState extends ConsumerState<_ProfileEditor> {
       // Keep the active editor connected until a comparison is available.
       if (!saving && !await _refresh()) {
         if (mounted && generation == _generation) {
-          _showReviewFailure(keepEditor: _editorFocus.hasFocus);
+          _showReviewFailure(saving: false);
         }
         return;
       }
@@ -260,8 +279,8 @@ class _ProfileEditorState extends ConsumerState<_ProfileEditor> {
           (restore && !identical(focus, FocusManager.instance.primaryFocus))) {
         return;
       }
-      FocusScope.of(context).unfocus();
-      _reviewFailed = false;
+      FocusManager.instance.primaryFocus?.unfocus();
+      _failedSaveIntent = null;
       if (mounted && _feedback != null) {
         final atEnd = _scroll.hasClients && _scroll.position.extentAfter < 1;
         setState(() => _feedback = null);
@@ -356,7 +375,7 @@ class _ProfileEditorState extends ConsumerState<_ProfileEditor> {
         }
         if (!await _refresh()) {
           if (mounted && generation == _generation) {
-            _showReviewFailure(keepEditor: restore);
+            _showReviewFailure(saving: saving);
             restoreEditor();
           }
           return;
@@ -498,9 +517,8 @@ class _ProfileEditorState extends ConsumerState<_ProfileEditor> {
       _load(initial);
     }
     final conflict =
-        me.hasValue &&
-        !_saving &&
-        (_reviewFailed || _changed(initial) || _pendingConflict());
+        _reviewFailed ||
+        (me.hasValue && (_changed(initial) || _pendingConflict()));
 
     final queue = ref.watch(profileQueueProvider);
     if (widget.reviewConflict &&
@@ -551,6 +569,13 @@ class _ProfileEditorState extends ConsumerState<_ProfileEditor> {
         MediaQuery.viewInsetsOf(context).bottom > 0;
     final keyboard = MediaQuery.viewInsetsOf(context).bottom > 0;
     final fields = t.onboarding.profile;
+    final retryAction =
+        _saving || (_failedSaveIntent == true && (!_valid || !_goalValid))
+        ? null
+        : _retryReview;
+    final retryLabel = _failedSaveIntent == true
+        ? t.settings.bodyProfile.retryOverwrite
+        : t.settings.bodyProfile.retryReview;
 
     return PopScope<Object?>(
       canPop: _leaving || (!dirty && !_saving),
@@ -569,9 +594,9 @@ class _ProfileEditorState extends ConsumerState<_ProfileEditor> {
                               liveRegion: true,
                               child: TextButton(
                                 key: const ValueKey('profile.retryReview'),
-                                onPressed: () => _review(saving: false),
+                                onPressed: retryAction,
                                 child: Text(
-                                  t.settings.bodyProfile.retryReview,
+                                  retryLabel,
                                   maxLines: 2,
                                   overflow: TextOverflow.ellipsis,
                                 ),
@@ -623,16 +648,16 @@ class _ProfileEditorState extends ConsumerState<_ProfileEditor> {
             if (conflict && keyboard && !compact)
               TextButton(
                 key: const ValueKey('profile.reload'),
-                onPressed: () => _review(saving: false),
+                onPressed: retryAction,
                 child: Text(
                   _reviewFailed
-                      ? t.settings.bodyProfile.retryReview
+                      ? retryLabel
                       : t.settings.bodyProfile.reloadPlan,
                 ),
               )
             else if (conflict || compact)
               Visibility(
-                visible: conflict,
+                visible: conflict && !_reviewFailed,
                 maintainSize: true,
                 maintainAnimation: true,
                 maintainState: true,
@@ -671,7 +696,7 @@ class _ProfileEditorState extends ConsumerState<_ProfileEditor> {
                           ],
                         )
                       : const Icon(Icons.sync_problem_rounded),
-                  onPressed: () => _review(saving: false),
+                  onPressed: retryAction,
                 ),
               ),
             if (MediaQuery.viewInsetsOf(context).bottom > 0)
@@ -679,7 +704,7 @@ class _ProfileEditorState extends ConsumerState<_ProfileEditor> {
                 key: const ValueKey('profile.hideKeyboard'),
                 tooltip: t.record.weight.hideKeys,
                 icon: const Icon(Icons.keyboard_hide_outlined),
-                onPressed: () => FocusScope.of(context).unfocus(),
+                onPressed: () => FocusManager.instance.primaryFocus?.unfocus(),
               ),
           ],
         ),
@@ -846,13 +871,20 @@ class _ProfileEditorState extends ConsumerState<_ProfileEditor> {
                                 : t.settings.bodyProfile.pendingSave,
                           ),
                         if (conflict && !keyboard) ...[
-                          Text(t.settings.bodyProfile.remoteChange),
-                          TextButton(
-                            key: const ValueKey('profile.reload'),
-                            onPressed: () => _review(saving: false),
+                          Semantics(
+                            liveRegion: true,
                             child: Text(
                               _reviewFailed
-                                  ? t.settings.bodyProfile.retryReview
+                                  ? t.settings.bodyProfile.reviewFailed
+                                  : t.settings.bodyProfile.remoteChange,
+                            ),
+                          ),
+                          TextButton(
+                            key: const ValueKey('profile.reload'),
+                            onPressed: retryAction,
+                            child: Text(
+                              _reviewFailed
+                                  ? retryLabel
                                   : t.settings.bodyProfile.reloadPlan,
                             ),
                           ),
@@ -893,6 +925,9 @@ class _ProfileEditorState extends ConsumerState<_ProfileEditor> {
     final uid = ref.read(authUserIdProvider);
     // A failed provider refresh can clear the cached version. Keep the
     // collision signal across the await, but never use stale values to review.
+    if (MediaQuery.viewInsetsOf(context).bottom == 0 && _editorFocus.hasFocus) {
+      FocusManager.instance.primaryFocus?.unfocus();
+    }
     final knownConflict = _overwrites(_latest());
     final generation = _generation;
     setState(() => _saving = true);
@@ -910,13 +945,14 @@ class _ProfileEditorState extends ConsumerState<_ProfileEditor> {
     }
     final conflict = _overwrites(_latest());
     if (!verified && (_needsVerification || knownConflict || conflict)) {
-      _showReviewFailure();
+      _showReviewFailure(saving: true);
       return;
     }
     _needsVerification = conflict;
     if (conflict) {
       await _review(saving: true);
     } else {
+      _failedSaveIntent = null;
       await _save(context);
     }
   }
@@ -924,7 +960,7 @@ class _ProfileEditorState extends ConsumerState<_ProfileEditor> {
   Future<void> _save(BuildContext context) async {
     final t = Translations.of(context);
     if (_saving) return;
-    FocusScope.of(context).unfocus();
+    FocusManager.instance.primaryFocus?.unfocus();
     _clearSuccess();
     _feedback = null;
     setState(() => _saving = true);

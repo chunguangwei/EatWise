@@ -225,6 +225,7 @@ void main() {
     tester.view.viewInsets = FakeViewPadding.zero;
     await tester.pumpAndSettle();
     expect(find.textContaining('75.123456 kg · 小数位数超限'), findsOneWidget);
+    expect(find.text('确认覆盖'), findsNothing);
     expect(find.textContaining('75.875 kg'), findsOneWidget);
     expect(patchCount(), 0);
   });
@@ -301,6 +302,10 @@ void main() {
     final field = find.byKey(const ValueKey('goal.targetWeight'));
     await tester.enterText(field, '75.8');
     await tester.pumpAndSettle();
+    tester.testTextInput.hide();
+    expect(tester.widget<TextField>(field).focusNode!.hasFocus, isTrue);
+    tester.view.physicalSize = const Size(2532, 1170);
+    await tester.pumpAndSettle();
     const key = ValueKey('settings.bodyProfile.save');
     await tapVisible(tester, key);
     await tester.pumpAndSettle();
@@ -313,13 +318,18 @@ void main() {
       expect(message, findsOneWidget);
       expect(
         tester.getRect(find.byKey(key)).bottom,
-        lessThanOrEqualTo(tester.getRect(message).top),
+        lessThanOrEqualTo(tester.getRect(find.byType(ListView).first).bottom),
       );
       expect(tester.widget<TextField>(field).controller!.text, '75.8');
-      await tester.tap(find.byKey(key).hitTestable());
+      expect(tester.testTextInput.isVisible, isFalse);
+      expect(find.textContaining('核对失败，点此重试'), findsNothing);
+      await tester.tap(
+        find.byKey(const ValueKey('profile.reload')).hitTestable(),
+      );
     }
     await tester.pumpAndSettle();
     expect(find.textContaining('72.25 kg'), findsOneWidget);
+    expect(find.text('确认覆盖'), findsOneWidget);
     expect(find.textContaining('75.625 kg'), findsNothing);
     await tester.tap(find.byKey(const ValueKey('profile.keep')));
     await tester.pumpAndSettle();
@@ -337,14 +347,14 @@ void main() {
     await pumpPage(tester, loggedIn: false);
     final field = find.byKey(const ValueKey('goal.targetWeight'));
     expect(tester.widget<TextField>(field).controller!.text, '75.386912');
-    expect(find.textContaining('斤最多输入'), findsNothing);
+    expect(find.textContaining('最多输入'), findsNothing);
     await tester.enterText(field, '75.386913');
     await tester.pumpAndSettle();
-    expect(find.textContaining('斤最多输入'), findsOneWidget);
+    expect(find.textContaining('最多输入'), findsOneWidget);
     expect(tester.widget<TextField>(field).controller!.text, '75.386913');
     await tester.enterText(field, '75.38691');
     await tester.pumpAndSettle();
-    expect(find.textContaining('斤最多输入'), findsNothing);
+    expect(find.textContaining('最多输入'), findsNothing);
   });
 
   testWidgets('保存直接核对新版本响应，不能用旧缓存搭配新版本号', (tester) async {
